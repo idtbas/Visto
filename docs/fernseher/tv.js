@@ -102,7 +102,7 @@ const DEFS = [
  ['nroll', 'neo', 'Rolling Shutter', 't', 1],
  ['nmode', 'neo', 'Strahl', 's', 0, null, ['Pupillen', 'Rundstrahl']],
  ['nviews', 'neo', 'Richtungen', 's', 1, null, ['1', '9', '25']],
- ['nlines', 'neo', 'Zeilen', 's', 2, null, ['120', '240', '480', '720']],
+ ['nlines', 'neo', 'Zeilen', 's', 2, null, ['180', '1080', '4K', '8K']],
  ['nstereo', 'neo', '3D für dich', 's', 0, null, ['Aus', 'Rot-Cyan', 'Kreuzblick', 'Wackeln']],
  ['nguest', 'neo', 'Gast', 't', 0],
  ['nsplit', 'neo', 'Zwei Programme', 't', 0],
@@ -110,9 +110,9 @@ const DEFS = [
  ['nshade', 'neo', 'Sonnenbrille', 't', 0],
  ['nbox', 'neo', 'Strahlbreite', 'k', 0.3, v => Math.round(0.012 * Math.pow(10, v) * 619) + ' mm'],
  ['ntrk', 'neo', 'Nachführung', 'k', 0.8, v => { const f = 1 / (2 * Math.PI * 0.3 * Math.pow(10, -2.5 * v)); return (f < 10 ? fmt1(f) : Math.round(f)) + ' Hz'; }],
- ['nrpm', 'neo', 'Drehzahl', 'k', 0.444, v => Math.round((10 + 90 * v) * 60).toLocaleString('de-DE') + ' U/min'],
+ ['nrpm', 'neo', 'Drehzahl', 'k', 0.75, v => Math.round((60 + 240 * v) * 60).toLocaleString('de-DE') + ' U/min'],
  ['nfoc', 'neo', 'Fleck', 'k', 0.55, v => Math.round((0.16 + 0.5 * (1 - v)) * 235) + ' % Zeile'],
- ['nbw', 'neo', 'Laser-Umschaltung', 'k', 0.75, v => { const b = Math.pow(10, -1 + 4 * v); return b < 1 ? Math.round(b * 1000) + ' kHz' : b < 1000 ? (b < 10 ? fmt1(b) : Math.round(b)) + ' MHz' : fmt1(b / 1000) + ' GHz'; }],
+ ['nbw', 'neo', 'Modulator', 'k', 0.825, v => { const b = Math.pow(10, 4 * v); return b < 1 ? Math.round(b * 1000) + ' kHz' : b < 1000 ? (b < 10 ? fmt1(b) : Math.round(b)) + ' MHz' : fmt1(b / 1000) + ' GHz'; }],
  ['nrel', 'neo', 'Video-Relief', 'k', 0.35, v => pct(v)],
  ['nspk', 'neo', 'Entspeckeln', 't', 1],
  ['nach', 'neo', 'Farbabgleich', 't', 1],
@@ -146,7 +146,7 @@ let hasVid = false, hasAud = false, hasMicF = false;
 const V = { tOn: 0, tOff: 99, heat: 0, heatOff: 0, degT: 99, swT: 99, roll: 0, audPh: 0, drop: 1, dropT: 0, magS: 0, magOn: false, magX: 0.5, magY: 0.5, lp: 0, lpX: 0, lpY: 0, lpOn: false, scanB: 0, scanF: 0, seed: 0, t: 0, aplS: 0.4, white: 0, motSpd: 0, mph: 0, osdT: 0, osdK: '', osdV: 0, vis: new Array(32).fill(0.4) };
 function curSys() { return ext > 0 ? SPK[ext].sys : M.snd.sysI; }
 // Televisor Λ: disc phase, modulator phase, observer
-const NV = { t: 0, ph: 0, sph: 0, rps: 0, del: 0, laser: 0, near: false, lock: false, th: 0, idle: 99, drag: null, Nl: 0, K: 0, oledT: 0, s: 1, jaw: 0, slowPaused: null, osc: null, oscG: null };
+const NV = { t: 0, ph: 0, sph: 0, rps: 0, del: 0, laser: 0, near: false, lock: false, th: 0, idle: 99, drag: null, Nl: 0, Nn: 0, B: 1, rev: 0, q: 1, K: 0, oledT: 0, s: 1, jaw: 0, slowPaused: null, osc: null, oscG: null };
 let NEO = null, OS = null;
 
 /* ---------- knobs in the service panel ---------- */
@@ -498,7 +498,7 @@ function selectModel(i) {
  applyParams(); relevance();
  if (G) { G.setLines(M.std.SW, activeLines(M.std.lines)); G.magF.fill(0); G.magDirty = true; }
  remote.hidden = !M.remote; remoteL.hidden = !M.neo;
- demoStop(); const neo = !!M.neo; lab.hidden = !neo; segTool.hidden = neo; NV.led = null; NV.oled = null;
+ demoStop(); const neo = !!M.neo; lab.hidden = !neo; hero.hidden = !neo; if (!neo) { labCap.hidden = true; if (window.TVXPL) TVXPL.close(); } segTool.hidden = neo; NV.led = null; NV.oled = null;
  Object.assign(NV, { t: 0, ph: 0, sph: 0, rps: 0, del: 0, laser: 0, near: false, lock: false, Nl: 0, K: 0 });
  if (neo && !OS && window.LOS) OS = window.LOS(osApi);
  if (OS) OS.reset(); NV.booted = false; NV.op = 0;
@@ -691,7 +691,31 @@ new ResizeObserver(resizeGL).observe(scr);
 new IntersectionObserver(es => { for (const e of es) visible = e.isIntersecting; if (visible) wake(); }, { rootMargin: '100px' }).observe(stage);
 // full screen view of the picture
 const bFull = $('tvFull'), xFull = $('tvXFull');
-function setFull(f) { scr.classList.toggle('full', f); root.classList.toggle('isfull', f); xFull.hidden = !f; bFull.setAttribute('aria-pressed', String(f)); requestAnimationFrame(resizeGL); }
+/* The picture takes the whole display: the browser's own full screen where it has one (not on an
+   iPhone, and not always inside another page), and in any case every pixel of the window. Call it
+   from a tap or a click, browsers allow it only then. */
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+let wakeL = null, idleT = 0;
+function setFull(f) {
+ f = !!f; const was = scr.classList.contains('full');
+ scr.classList.toggle('full', f); root.classList.toggle('isfull', f); document.documentElement.classList.toggle('tvfs', f); xFull.hidden = !f; bFull.setAttribute('aria-pressed', String(f));
+ const hf = $('heroFull'); if (hf) hf.setAttribute('aria-pressed', String(f));
+ if (f && !was) {
+  const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (rq && !fsEl()) { try { const p = rq.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the window fills up anyway */ } }
+  if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(l => { wakeL = l; if (!scr.classList.contains('full')) { l.release(); wakeL = null; } }).catch(() => {});
+  fullPoke();
+ } else if (!f && was) {
+  if (fsEl()) { try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { /* already out */ } }
+  if (wakeL) { wakeL.release().catch(() => {}); wakeL = null; }
+  root.classList.remove('idle'); clearTimeout(idleT);
+ }
+ requestAnimationFrame(resizeGL); setTimeout(resizeGL, 350); wake();
+}
+// in full screen everything but the picture steps back after a moment
+function fullPoke() { if (!scr.classList.contains('full')) return; root.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (scr.classList.contains('full')) root.classList.add('idle'); }, 2600); }
+for (const ev of ['pointermove', 'pointerdown', 'keydown']) window.addEventListener(ev, fullPoke, { passive: true });
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!fsEl() && scr.classList.contains('full')) setFull(false); else requestAnimationFrame(resizeGL); });
 bFull.addEventListener('click', () => setFull(!scr.classList.contains('full')));
 xFull.addEventListener('click', e => { e.stopPropagation(); setFull(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && scr.classList.contains('full') && !(M.neo && OS && OS.open && on)) setFull(false); });
@@ -711,8 +735,15 @@ cv.addEventListener('pointermove', e => {
  if (M.neo) {
   const r = cv.getBoundingClientRect();
   if (e.pointerId === scrPid && NV.uiDrag) { const u = scrUi(e); if (u) OS.drag(u); }
-  else if (e.pointerId === scrPid && NV.drag) { NV.drag.mv = Math.max(NV.drag.mv, Math.hypot(e.clientX - NV.drag.x, e.clientY - NV.drag.y)); if (NV.drag.mv > 6) NV.th = clamp(NV.drag.th + (e.clientX - NV.drag.x) / r.width * 0.9, -0.5, 0.5); }
-  else if (e.pointerType === 'mouse' && scrPid === null) { if (!camLive()) NV.th += (clamp(((e.clientX - r.left) / r.width - 0.5) * (OS && OS.open ? 0.45 : 0.8), -0.5, 0.5) - NV.th) * 0.35; if (OS && OS.open && on && osMine()) { const u = scrUi(e); if (u) OS.hover(u); } }
+  else if (e.pointerId === scrPid && NV.drag) {
+   NV.drag.mv = Math.max(NV.drag.mv, Math.hypot(e.clientX - NV.drag.x, e.clientY - NV.drag.y));
+   if (NV.drag.mv > 6) { if (NV.lp.on) loupeTo(e, r); else if (!camLive()) NV.th = clamp(NV.drag.th + (e.clientX - NV.drag.x) / r.width * 0.9, -0.5, 0.5); }
+  }
+  else if (e.pointerType === 'mouse' && scrPid === null) {
+   if (NV.lp.on) loupeTo(e, r);
+   else if (!camLive()) NV.th += (clamp(((e.clientX - r.left) / r.width - 0.5) * (OS && OS.open ? 0.45 : 0.8), -0.5, 0.5) - NV.th) * 0.35;
+   if (OS && OS.open && on && osMine()) { const u = scrUi(e); if (u) OS.hover(u); }
+  }
   NV.idle = 0; wake(); return;
  } const [x, y] = scrPos(e); if (e.pointerId === scrPid) { if (tool === 0) { V.lpX = x; V.lpY = y; } else { V.magX = x; V.magY = y; } } else if (e.pointerType === 'mouse' && tool === 0 && scrPid === null) { V.lpX = x; V.lpY = y; } });
 const scrEnd = e => {
@@ -720,11 +751,13 @@ const scrEnd = e => {
  if (M.neo) { if (NV.uiDrag) { OS.up(); NV.uiDrag = false; } else if (NV.drag && e.type === 'pointerup' && NV.drag.mv < 8 && performance.now() - NV.drag.t < 700) neoTap(e); }
  NV.drag = null; V.lpOn = false; V.magOn = false;
 };
+// the loupe follows the mouse, or sits a little above the finger so that the finger does not cover it
+function loupeTo(e, r) { NV.lp.follow = false; NV.lp.x = clamp((e.clientX - r.left) / r.width, 0, 1); NV.lp.y = clamp((e.clientY - r.top) / r.height - (e.pointerType === 'mouse' ? 0 : 0.2), 0.02, 1); }
 /* ---------- Televisor Λ: its operating surface (tv-os.js) and how one reaches it ---------- */
 const APPIDS = ['media', 'studio', 'room', 'test', 'window'];
 function appName(n) { const a = LOS.APPS.find(x => x.id === APPIDS[n]); return a ? a.n : ''; }
 const osApi = {
- info() { const T = NV.top || {}, m = T.mode, S = T.slots ? T.slots.length : 0, ok = m === 'pup'; return { ok, short: !NV.lock ? 'Scheibe läuft an' : ok ? S + (S === 1 ? ' Ziel' : ' Pupillen') + ' · ' + mwTxt(T.mw) : m === 'bc' ? 'Rundstrahl · ' + mwTxt(T.mw) : m === 'block' ? 'Kamera gesperrt' : 'Suche Pupillen …', who: (P.nuiown && ok ? 'Menü nur für: ' : 'Bedient: ') + PPL[NV.op].n, long: Math.round(NV.rps * 60).toLocaleString('de-DE') + ' U/min · ' + NV.Nl + ' Zeilen · ' + (m === 'pup' || m === 'bc' ? mwTxt(T.mw) : '–'), takt: (() => { const r = NV.rps * NV.Nl * neoNs(), n = m === 'pup' ? S + 1 : m === 'bc' ? Math.max(1, T.K || 1) : 0; if (!NV.lock || !n || !(r > 0)) return '–'; const ns = 1e9 / (r * n); return fmt1(r / 1e6) + ' MHz Bildpunkte · ' + (ns >= 10 ? Math.round(ns) : fmt1(ns)) + ' ns je Strahlsprung'; })() }; },
+ info() { const T = NV.top || {}, m = T.mode, S = T.slots ? T.slots.length : 0, ok = m === 'pup'; return { ok, short: !NV.lock ? 'Scheibe läuft an' : ok ? S + (S === 1 ? ' Ziel' : ' Pupillen') + ' · ' + mwTxt(T.mw) : m === 'bc' ? 'Rundstrahl · ' + mwTxt(T.mw) : m === 'block' ? 'Kamera gesperrt' : 'Suche Pupillen …', who: (P.nuiown && ok ? 'Menü nur für: ' : 'Bedient: ') + PPL[NV.op].n, long: Math.round(NV.rps * 60).toLocaleString('de-DE') + ' U/min · ' + NV.Nl.toLocaleString('de-DE') + ' Zeilen · ' + (m === 'pup' || m === 'bc' ? mwTxt(T.mw) : '–'), takt: (() => { const n = m === 'pup' ? Math.max(1, S) : m === 'bc' ? Math.max(1, T.K || 1) : 0; if (!NV.lock || !n || !(NV.rps > 0)) return '–'; const mhz = NV.rps * NV.Nn * neoNs() / 0.85 / 1e6; return Math.round(NV.rps / n) + ' Bilder/s je ' + (m === 'pup' ? 'Auge' : 'Richtung') + ' · ' + NV.B + (NV.B === 1 ? ' Strahl' : ' Strahlen') + ' · ' + (mhz >= 100 ? Math.round(mhz) : fmt1(mhz)) + ' MHz'; })(), rim: Math.round(NV.rps * 2 * Math.PI * 0.15 * 3.6) + ' km/h' }; },
  app() { return APPIDS[prog]; },
  appState(id) { return id === 'music' ? hasAud : id === APPIDS[prog]; },
  launch(id) {
@@ -868,47 +901,70 @@ for (const b of lab.querySelectorAll('[data-act=blink]')) b.addEventListener('cl
 function slowFor(s) { return clamp(-Math.log10(s) / SLOWX, 0, 1); }
 function labPreset(k) {
  if (k !== 'rt') neoSettle();
+ // in the slowest slow motion the loupe rides on the brush, so the single beams can be told apart
+ if (k === 'dot' && !P.nstereo) { setLoupe(2); NV.lp.follow = true; } else if (NV.lp.follow) { NV.lp.follow = false; setLoupe(0); }
  if (k === 'rt') { setP('nslow', 0); setP('nobs', 0); setP('nexp', 0.3); }
- else if (k === 'dot') { setP('nobs', 0); setP('nexp', 0.3); setP('nslow', slowFor(1 / (neoRps() * neoNl()) / 1.6)); }
+ else if (k === 'dot') { setP('nobs', 0); setP('nexp', 0.3); setP('nslow', slowFor(1 / (neoRps() * neoNn()) / 1.6)); }
  else if (k === 'paint') { setP('nobs', 0); setP('nexp', 0.92); setP('nslow', slowFor(1 / neoRps() / 5)); }
- else if (k === 'hop') { setP('nobs', 0); setP('nexp', 0.3); setP('nslow', slowFor(0.85 / (neoRps() * neoNl()) / neoNs() / 1.5)); }
+ else if (k === 'hop') { setP('nobs', 0); setP('nexp', 0.8); setP('nslow', slowFor(1 / neoRps() / 2.4)); }
  else if (k === 'cam') { setP('nslow', 0); setP('nobs', 1); setP('nexp', 0.372); setP('nroll', 1); }
 }
 labPre.addEventListener('click', e => {
  const b = e.target.closest('button'); if (!b) return; ensureAudio(); if (!on) setPower(true);
- const k = b.dataset.k;
- if (k === 'demo') { if (demo) demoStop(); else { b.setAttribute('aria-pressed', 'true'); b.textContent = '■ Stopp'; demoGo(0); } sendEv('click'); return; }
- labPreset(k); sendEv('click');
+ labPreset(b.dataset.k); sendEv('click');
+});
+/* the big buttons under the set: what one would want to try first */
+const hero = $('neoHero'), heroDemo = $('heroDemo'), heroLoupe = $('heroLoupe');
+heroDemo.addEventListener('click', () => {
+ ensureAudio(); if (!on) setPower(true);
+ if (demo) demoStop(); else { heroDemo.setAttribute('aria-pressed', 'true'); heroDemo.firstElementChild.textContent = '■ Stopp'; demoGo(0); }
+ sendEv('click');
+});
+$('heroFull').addEventListener('click', () => { ensureAudio(); if (!on) setPower(true); setFull(!scr.classList.contains('full')); });
+$('heroHow').addEventListener('click', () => { if (window.TVXPL) TVXPL.open(); });
+NV.lp = { on: false, lv: 1, x: 0.5, y: 0.42 };
+/* the loupe has two steps: close enough to see what 4K is good for, then so close that single lines show */
+function setLoupe(v) {
+ NV.lp.on = !!v; if (v) NV.lp.lv = v === 2 ? 2 : 1; else NV.lp.follow = false;
+ heroLoupe.setAttribute('aria-pressed', String(NV.lp.on)); heroLoupe.lastElementChild.textContent = !NV.lp.on ? '4K aus der Nähe' : NV.lp.lv > 1 ? 'Ganz nah: einzelne Zeilen' : 'Nah · noch mal: ganz nah';
+ cv.style.cursor = NV.lp.on ? 'zoom-in' : ''; wake();
+}
+heroLoupe.addEventListener('click', () => {
+ ensureAudio(); if (!on) setPower(true); setLoupe(!NV.lp.on ? 1 : NV.lp.lv > 1 ? 0 : 2);
+ if (NV.lp.on && NV.lp.lv === 1) { if (P.nstereo) setP('nstereo', 0); if (OS && on && NV.booted) OS.toast('Lupe', 'Zieh sie übers Bild. Unter Bild · Zeilen stellst du von 180 bis 8K um.', undefined, 4); }
+ sendEv('click');
 });
 /* a guided run through the experiments: each step sets the lab up and says in one line what to look at */
 var demo = null;
 const labCap = $('labCap'), labCapT = $('labCapT'), labCapB = $('labCapB');
 const DEMO = [
- [6.5, 'Die Glasscheibe läuft im Vakuum hoch. Ein unsichtbarer Suchstrahl tastet den Raum ab.', () => {
-  for (const [id, v] of [['nslow', 0], ['nobs', 0], ['nexp', 0.3], ['nretro', 0], ['nmode', 0], ['nsplit', 0], ['nguest', 0], ['nstereo', 0], ['nshade', 0], ['nach', 1], ['nsync', 1], ['nlines', 2], ['nuiown', 1], ['nuiz', 0.5], ['nbox', 0.3], ['nbw', 0.75]]) setP(id, v);
-  neoSel(0); NV.op = 0; NV.booted = true; OS.close(); setProg(1); NV.th = 0; NV.idle = 0; NV.rps = Math.min(NV.rps, 6); NV.near = false; NV.lock = false; NV.laser = 0; }],
+ [6.5, 'Die Glasscheibe läuft im Vakuum hoch, auf 240 Umdrehungen in der Sekunde. Ein unsichtbarer Suchstrahl tastet den Raum ab.', () => {
+  for (const [id, v] of [['nslow', 0], ['nobs', 0], ['nexp', 0.3], ['nretro', 0], ['nmode', 0], ['nsplit', 0], ['nguest', 0], ['nstereo', 0], ['nshade', 0], ['nach', 1], ['nsync', 1], ['nlines', 2], ['nrpm', 0.75], ['nuiown', 1], ['nuiz', 0.5], ['nbox', 0.3], ['nbw', 0.825]]) setP(id, v);
+  setLoupe(false); neoSel(0); NV.op = 0; NV.booted = true; OS.close(); setProg(1); NV.th = 0; NV.idle = 0; NV.rps = Math.min(NV.rps, 6); NV.near = false; NV.lock = false; NV.laser = 0; }],
  [5, 'Pupillen werfen Licht zurück wie Katzenaugen. Das Echo verrät, wo sie sind: zwei Zacken unten.', null, () => { NV.idle = 0; }],
  [4, 'Ohne dieses Echo müsste das Gerät in alle Richtungen strahlen: 1,3 Watt Laserlicht.', () => setP('nmode', 1), () => { NV.idle = 0; }],
  [5, 'Mit Echo trifft es nur die Pupillen: 31 Milliwatt, schärfer, und niemand sonst sieht mit.', () => setP('nmode', 0), () => { NV.idle = 0; }],
- [7, 'Jedes Auge bekommt genau seine Perspektive: Der Schirm wird zum Fenster.', () => setProg(4), t => { NV.th = 0.3 * Math.sin(t * 1.1); NV.idle = 0; }],
+ [5, 'Unter der Lupe, mit einem Strahl je Linse: 180 Zeilen. So grob wäre eine Scheibe von früher.', () => { NV.lp.x = 0.5; NV.lp.y = 0.4; setLoupe(true); setP('nlines', 0); }, t => { NV.idle = 0; NV.lp.x = 0.5 + 0.06 * Math.sin(t * 0.9); }],
+ [6, 'Jetzt zwölf Strahlen je Linse, wie ein Pinsel: 2160 Zeilen, also 4K. Mit 24 Strahlen wird es 8K.', () => setP('nlines', 2), t => { NV.idle = 0; NV.lp.x = 0.5 + 0.06 * Math.sin((t + 5) * 0.9); }],
+ [7, 'Jedes Auge bekommt genau seine Perspektive: Der Schirm wird zum Fenster.', () => { setLoupe(false); setProg(4); }, t => { NV.th = 0.3 * Math.sin(t * 1.1); NV.idle = 0; }],
  [7, 'Das Menü ist kein Bild auf dem Glas. Es hängt davor im Raum, die gewählte Kachel noch weiter vorn.', () => OS.home(), t => { NV.th = 0.3 * Math.sin(t * 1.1 + 1.5); NV.idle = 0; }],
- [6, 'Alles wird am Gerät selbst eingestellt. Auch das Menü schreibt der Strahl Punkt für Punkt.', () => { NV.th = 0.04; OS.settings(1); OS.key('right'); }, t => { NV.idle = 0; if (t > 2 && t < 2.1) OS.key('down'); if (t > 3.6 && t < 3.7) OS.key('down'); }],
- [5, 'Ein Gast setzt sich dazu: vier Pupillen, vier Strahlen.', () => { OS.home(); NV.th = 0.1; setP('nguest', 1); }, () => { NV.idle = 0; }],
+ [6, 'Alles wird am Gerät selbst eingestellt. Auch das Menü malt die Scheibe, Zeile für Zeile.', () => { NV.th = 0.04; OS.settings(1); OS.key('right'); }, t => { NV.idle = 0; if (t > 2 && t < 2.1) OS.key('down'); if (t > 3.6 && t < 3.7) OS.key('down'); }],
+ [5, 'Ein Gast setzt sich dazu: vier Pupillen. Jede bekommt reihum eine Umdrehung, 60 Bilder in der Sekunde.', () => { OS.home(); NV.th = 0.1; setP('nguest', 1); }, () => { NV.idle = 0; }],
  [7, 'Das Menü geht nur an deine Pupillen. So sieht es der Gast: sein eigenes Programm, kein Menü.', () => { PPL[1].prog = 2; setP('nsplit', 1); neoSel(1); }, () => { NV.idle = 0; }],
  [6, 'Ein Handy? Eine Linse blitzt heller zurück als ein Auge: Kameras bekommen kein Bild.', () => { neoSel(0); OS.close(); setP('npriv', 1); setP('nobs', 1); }, () => { NV.idle = 0; }],
- [6.5, 'Zeitlupe: Ein einziger Lichtpunkt schreibt das ganze Bild, Zeile für Zeile.', () => { setP('nsplit', 0); labPreset('dot'); }, () => { NV.idle = 0; }],
- [8, 'Noch tausendmal langsamer: In jedem Bildpunkt springt der Strahl von Pupille zu Pupille.', () => labPreset('hop'), () => { NV.idle = 0; }],
+ [6.5, 'Zeitlupe, 70 000-mal langsamer: Jede Linse zieht ihren Pinsel aus zwölf Strahlen einmal quer übers Glas.', () => { setP('nsplit', 0); labPreset('dot'); }, () => { NV.idle = 0; }],
+ [8, 'Etwas schneller: Eine Umdrehung malt ein ganzes Bild für ein Auge, die nächste das Bild fürs nächste.', () => labPreset('hop'), () => { NV.idle = 0; }],
  [6, 'Zweimal zwinkern öffnet das Menü. Auch das hört das Gerät am Echo, ganz ohne Kamera.', () => { setP('nguest', 0); labPreset('rt'); setP('nblink', 1); NV.th = 0.05; }, t => { NV.idle = 0; if (t > 1.2 && t < 1.3 && NV.blk < 0 && !OS.open) NV.blk = 0; }],
  [6, 'Jetzt du: Tippe auf den Schirm, wische für deinen Kopf, stell im Menü alles um.', () => { OS.home(); NV.idle = 0; }]
 ];
 function demoGo(i) { demo = { i, t: 0 }; const st = DEMO[i]; labCap.hidden = false; labCapT.textContent = st[1]; if (st[2]) st[2](); wake(); }
-function demoStop(keep) { if (!demo) return; demo = null; const b = labPre.querySelector('[data-k=demo]'); b.setAttribute('aria-pressed', 'false'); b.textContent = '▶ Vorführung'; if (!keep) labCap.hidden = true; }
+function demoStop(keep) { if (!demo) return; demo = null; heroDemo.setAttribute('aria-pressed', 'false'); heroDemo.firstElementChild.textContent = '▶ Vorführung'; if (!keep) labCap.hidden = true; }
 function demoTick(dt) {
  if (!demo) return; const st = DEMO[demo.i]; demo.t += dt; if (st[3]) st[3](demo.t);
  labCapB.style.transform = `scaleX(${(demo.i + Math.min(1, demo.t / st[0])) / DEMO.length})`;
  if (demo.t >= st[0]) { if (demo.i + 1 < DEMO.length) demoGo(demo.i + 1); else { demoStop(true); setTimeout(() => { if (!demo) labCap.hidden = true; }, 7000); } }
 }
-root.addEventListener('pointerdown', e => { if (demo && !(e.target.closest && e.target.closest('[data-k=demo]'))) demoStop(); }, true);
+root.addEventListener('pointerdown', e => { if (demo && !(e.target.closest && e.target.closest('#heroDemo'))) demoStop(); }, true);
 /* who sits in front of the set: you, and a guest if you like. NV.th is the head angle of the
    person whose eyes this screen shows; tapping the other one in the top view swaps. */
 const ND = 3.2, IPD = 0.105, Z3 = [0, 0, 0];   // in screen heights (62 cm): you sit 2 m away, eyes 65 mm apart
@@ -947,25 +1003,36 @@ root.addEventListener('pointerdown', () => { if (M.neo && !tiltOK && window.Devi
 const camBox = $('camBox'), camBtn = $('camBtn'), camGain = $('camGain'), camFull = $('camFull');
 let camHello = false;
 function camLive() { return !!(window.TVCAM && TVCAM.on && TVCAM.face); }
+// how large a CSS pixel really is on this kind of device, in millimetres (tablet, phone, notebook, desk monitor)
+const MMPX = (() => { const coarse = window.matchMedia && matchMedia('(pointer:coarse)').matches, m = Math.min(screen.width, screen.height); return coarse ? (m >= 700 ? 0.192 : 0.157) : (window.devicePixelRatio || 1) >= 2 && screen.width <= 1800 ? 0.205 : 0.265; })();
+let camRead = 0;
 function camStep() {
  if (!camLive() || !M.neo) return;
- const hm = Math.max(0.04, cv.clientHeight * 0.00026), g = +camGain.value, full = camFull.checked;   // about 0.26 mm per CSS pixel
- NV.th = clamp(Math.atan(TVCAM.x / hm * g / ND), -0.5, 0.5);
- NV.ey = full ? clamp(TVCAM.y / hm * g, -1, 1) : 0;
- NV.dz = full ? clamp(1 + (TVCAM.z - 1) * g, 0.45, 2.2) : 1;
+ /* The screen as a real window: your eye is put where it really is, measured in heights of the picture
+    you see. Not where the camera saw it, but where it will be when this frame lights up (TVCAM.at). */
+ const hm = Math.max(0.03, cv.clientHeight * MMPX / 1000), g = +camGain.value, full = camFull.checked, p = TVCAM.at(performance.now());
+ NV.th = clamp(Math.atan(p[0] / hm * g / ND), -0.5, 0.5);
+ NV.ey = full ? clamp(p[1] / hm * g, -1.5, 1.5) : 0;
+ NV.dz = full ? clamp(p[3] / hm / ND, 0.3, 3) : 1;
  NV.idle = 0;
- const cm = v => { const r = Math.round(v * 100); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + ' cm'; };
- $('camPos').textContent = cm(TVCAM.x) + ' seitlich · ' + cm(TVCAM.y) + ' hoch · Abstand ' + Math.round(TVCAM.z * 100) + ' % · ' + Math.round(TVCAM.fps) + ' fps';
+ if (++camRead % 8 === 0) {
+  const cm = v => { const r = Math.round(v * 100); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + ' cm'; };
+  $('camPos').textContent = cm(p[0]) + ' seitlich · ' + cm(p[1]) + ' hoch · ' + Math.round(p[3] * 100) + ' cm weit · ' + Math.round(TVCAM.fps) + ' Bilder/s · gleicht ' + Math.round((TVCAM.lag + 0.022) * 1000) + ' ms aus';
+ }
 }
 if (window.TVCAM) {
  TVCAM.attach(camBox);
  TVCAM.onState = C => {
   $('camMsg').textContent = C.msg || (C.on ? 'Kamera an' : 'Kamera aus'); camBtn.setAttribute('aria-pressed', String(C.on));
   if (C.state === 'err') camBox.hidden = false;
-  if (C.msg === 'Kopf erkannt' && !camHello && OS && on && NV.booted) { camHello = true; OS.toast('Kamera folgt deinem Kopf', 'Bewege dich. Am besten in Fenster oder Raum 3D.', undefined, 4); }
+  if (C.msg === 'Kopf erkannt' && !camHello && OS && on && NV.booted) { camHello = true; OS.toast('Kamera folgt deinem Kopf', 'Zweimal blinzeln ist OK. Am schönsten: Raum 3D im Vollbild.', undefined, 5); }
  };
+ // you really blink twice: the set takes it as OK, just as it would hear it in the echo of your pupils
+ TVCAM.onBlink2 = () => { if (!M.neo || !on || !OS || !NV.booted || OS.screen === 'boot' || !P.nblink) return; if (!osTake()) OS.key('ok'); uiTick(); NV.msg = ['BLINZELN ×2', 'OK']; NV.msgT = 1.6; wake(); };
  TVCAM.onPose = C => { if (!C.on) { NV.ey = 0; NV.dz = 1; $('camPos').textContent = ''; } wake(); };
- camBtn.addEventListener('click', e => { if (TVCAM.on) { TVCAM.stop(); camBox.hidden = true; } else { camBox.hidden = false; camHello = false; TVCAM.start(); scr.scrollIntoView({ block: 'center', behavior: 'smooth' }); } if (e.detail) camBtn.blur(); });
+ camBtn.addEventListener('click', e => { if (TVCAM.on) { TVCAM.stop(); camBox.hidden = true; } else { ensureAudio(); if (!on) setPower(true); camBox.hidden = false; camHello = false; TVCAM.start(); if (!scr.classList.contains('full')) scr.scrollIntoView({ block: 'center', behavior: 'smooth' }); } if (e.detail) camBtn.blur(); });
+ // inside another page (the artifact viewer) the camera is refused: do not offer it there
+ if (window.self !== window.top || !navigator.mediaDevices) camBtn.hidden = true;
  $('camOff').addEventListener('click', () => { TVCAM.stop(); camBox.hidden = true; });
  $('camMid').addEventListener('click', () => TVCAM.recenter());
  $('camFs').addEventListener('click', e => { setFull(!scr.classList.contains('full')); if (e.detail) e.currentTarget.blur(); });
@@ -990,8 +1057,8 @@ function drawTop() {
    if (res) { if (T.spotX === null) return; c.strokeStyle = `hsla(${hue},95%,66%,.95)`; ray(T.spotX, sl.x, ey); }
    else { c.fillStyle = `hsla(${hue},90%,58%,.32)`; c.beginPath(); c.moveTo(X(-a2), sy); c.lineTo(X(a2), sy); c.lineTo(X(sl.x), ey); c.closePath(); c.fill(); }
   });
-  // one slot of every picture point belongs to the invisible search beam that keeps listening
-  if (res && T.spotX !== null && T.curSlot === T.slots.length) { const th = -0.5 + T.slotFrac; c.strokeStyle = 'rgba(255,40,24,.85)'; ray(T.spotX, T.spotX + Math.tan(th) * Z, sy + Z * uy); }
+  // the invisible search beam rides along through the same lens all the time and keeps listening
+  if (res && T.spotX !== null && T.curSlot >= 0) { const th = -0.5 + (T.slotFrac * 7) % 1; c.strokeStyle = 'rgba(255,40,24,.6)'; ray(T.spotX, T.spotX + Math.tan(th) * Z, sy + Z * uy); }
   else if (T.curSlot < 0 && !T.blank) { c.fillStyle = 'rgba(255,30,20,.045)'; for (const th of [-0.4, -0.2, 0, 0.2, 0.4]) band(th, -a2, a2); }
  } else if (lit && (T.mode === 'search' || T.mode === 'block')) {
   const th = -0.5 + ((V.t * 1.7) % 1); c.fillStyle = 'rgba(255,40,24,.3)'; band(th, -a2, a2);
@@ -1069,7 +1136,7 @@ function drawCut() {
  // which wavelength offset is on the wire right now
  const S = T.slots.length, cs = T.curSlot, lamOf = x => Math.atan(x / ND) / 0.133;
  let lamNow = null;
- if (lit && pup) lamNow = cs >= 0 ? (cs < S ? lamOf(T.slots[cs].x) : -3 + 6 * T.slotFrac) : null;
+ if (lit && pup) lamNow = cs >= 0 && cs < S ? lamOf(T.slots[cs].x) : null;
  else if (lit && T.mode === 'bc' && T.K > 1) lamNow = cs >= 0 ? (T.th0 + cs * T.dth) / 0.133 : null;
  else if (lit && srch) lamNow = -3 + 6 * ((V.t * 1.7) % 1);
  // lasers, or the neon lamp of 1930
@@ -1103,9 +1170,9 @@ function drawCut() {
  c.fillStyle = 'rgba(150,185,215,.10)'; c.strokeStyle = 'rgba(210,235,255,.5)'; c.lineWidth = 1; c.beginPath(); c.ellipse(dcx, yA, rx, ry, 0, 0, 7); c.fill(); c.stroke();
  c.fillStyle = '#30353d'; c.beginPath(); c.ellipse(dcx, yA, 9, 2.6, 0, 0, 7); c.fill();
  if (T.fast) { c.strokeStyle = 'rgba(200,225,255,.35)'; c.lineWidth = 3; c.beginPath(); c.ellipse(dcx, yA, rx - 6, ry - 2, 0, 0, 7); c.stroke(); }
- else for (let i = 0; i < nL; i++) { const a = -ang * NV.Nl / nL + i / nL * Math.PI * 2, px = dcx + Math.cos(a) * (rx - 6), py = yA + Math.sin(a) * (ry - 2); c.fillStyle = `hsla(${190 + 150 * i / nL},85%,75%,.9)`; c.beginPath(); c.arc(px, py, 1.7, 0, 7); c.fill(); }
+ else for (let i = 0; i < nL; i++) { const a = -ang + i / nL * Math.PI * 2, px = dcx + Math.cos(a) * (rx - 6), py = yA + Math.sin(a) * (ry - 2); c.fillStyle = `hsla(${190 + 150 * i / nL},85%,75%,.9)`; c.beginPath(); c.arc(px, py, 1.7, 0, 7); c.fill(); }
  lab2(retro ? 'Lochscheibe' : 'Scheibe im Vakuum', dcx, yA + ry + 11);
- lab2((retro ? 'Loch ' : 'Linse ') + (Math.floor(NV.ph * NV.Nl) % NV.Nl + 1) + ' von ' + NV.Nl, dcx, yA + ry + 23, 'center', 'rgba(230,236,242,.4)');
+ lab2((retro ? 'Loch ' : 'Linse ') + (Math.floor(NV.ph * NV.Nn) % NV.Nn + 1) + ' von ' + NV.Nn + (NV.B > 1 ? ' · ' + NV.B + ' Strahlen' : ''), dcx, yA + ry + 23, 'center', 'rgba(230,236,242,.4)');
  // the lens: it bends by wavelength
  const xl = xD + 4;
  c.fillStyle = 'rgba(190,225,255,.85)'; c.beginPath(); c.ellipse(xl, yA, 3.2, 9, 0, 0, 7); c.fill();
@@ -1118,7 +1185,7 @@ function drawCut() {
  if (T.blank) { /* between two lenses the laser is dark */ }
  else if (lit && pup) {
   T.slots.forEach((sl, j) => { if (cs >= 0 && cs !== j) return; c.strokeStyle = `hsla(${SLOTHUE[sl.i]},95%,64%,${cs >= 0 ? 0.95 : 0.6})`; line(xl, yA, xE - 7, yRow(EYES[sl.i])); });
-  if (cs === S) { c.strokeStyle = 'rgba(255,40,24,.85)'; line(xl, yA, xE - 7, yA + (-1 + 2 * T.slotFrac) * sp); }
+  if (cs >= 0) { c.strokeStyle = 'rgba(255,40,24,.55)'; line(xl, yA, xE - 7, yA + (-1 + 2 * ((T.slotFrac * 7) % 1)) * sp); }
  } else if (lit && srch) { c.strokeStyle = 'rgba(255,40,24,.85)'; line(xl, yA, xE - 7, yA + (-1 + 2 * ((V.t * 1.7) % 1)) * sp); }
  else if (lit && T.mode === 'bc') {
   if (T.K === 1) { c.fillStyle = 'hsla(205,80%,62%,.16)'; c.beginPath(); c.moveTo(xl, yA); c.lineTo(xE - 7, yA - sp); c.lineTo(xE - 7, yA + sp); c.closePath(); c.fill(); }
@@ -1159,28 +1226,49 @@ function drawCut() {
  }
 }
 const PCOL = [235, 242, 255], NEON = [255, 122, 40], IRCOL = [255, 70, 50];
-function neoRps() { return P.nretro ? 12.5 : 10 + 90 * P.nrpm; }
-function neoNl() { if (P.nretro) return 30; const n = [120, 240, 480, 720][P.nlines]; return P.nviews === 2 ? Math.min(n, 480) : n; }
-function neoNs() { return P.nretro ? 72 : Math.round(neoNl() * 1.8); }
+/* The disc is a part, not a setting: 180 lenses of 4.5 mm on a 30 cm disc of toughened glass. What can
+   be set is how many beams go through each lens side by side (a brush of 1, 6, 12 or 24 points), and how
+   fast it turns: 14,400 rpm by default, its rim then moves at 226 m/s. */
+const NLENS = 180, BEAMS = [1, 6, 12, 24];
+function neoRps() { return P.nretro ? 12.5 : 60 + 240 * P.nrpm; }
+function neoNn() { return P.nretro ? 30 : NLENS; }
+function neoB() { return P.nretro ? 1 : BEAMS[P.nlines]; }
+function neoNl() { return neoNn() * neoB(); }
+function neoNs() { return P.nretro ? 72 : Math.round(neoNl() * 16 / 9); }
+function neoBw() { return Math.pow(10, 4 * P.nbw) * 1e6; }
 function neoSettle() { // as if one had waited for the disc to come up to speed, lock, and find the pupils
  NV.rps = neoRps(); NV.near = true; NV.sph = NV.ph; NV.del = 0; NV.laser = 1; NV.snap = true; NV.srchT = 9; NV.booted = true;
 }
+/* keep the frame rate: a device that cannot draw the pictures this finely gets them a little coarser,
+   and is asked again later, with growing patience */
+const QG = { acc: 0, n: 0, hold: 0, back: 15 };
+function qGov(raw) {
+ if (window.__Q) { NV.q = window.__Q; return; }
+ if (!(raw > 0) || raw > 0.25) return;
+ QG.acc += raw; QG.n++; QG.hold -= raw;
+ if (QG.n < 24) return;
+ const avg = QG.acc / QG.n; QG.acc = 0; QG.n = 0;
+ if (avg > 0.03 && NV.q > 0.4) { NV.q = Math.max(0.4, NV.q * 0.8); QG.hold = QG.back; QG.back = Math.min(240, QG.back * 2); }
+ else if (avg < 0.0195 && NV.q < 1 && QG.hold <= 0) { NV.q = Math.min(1, NV.q / 0.8); QG.hold = 5; }
+}
 function neoStep(dt) {
  demoTick(dt);
- const retro = !!P.nretro, Nl = neoNl(), Ns = neoNs(), Kb = retro ? 1 : [1, 9, 25][P.nviews];
- if (Nl !== NV.Nl) { NV.Nl = Nl; NV.near = false; NV.lock = false; NV.discDirty = true; }
+ const retro = !!P.nretro, Nn = neoNn(), B = neoB(), Nl = Nn * B, Ns = neoNs(), Kb = retro ? 1 : [1, 9, 25][P.nviews];
+ if (Nn !== NV.Nn) { NV.Nn = Nn; NV.near = false; NV.lock = false; NV.discDirty = true; }
+ NV.Nl = Nl; NV.B = B;
  const s = slowS(P.nslow), dts = dt * s, cam = P.nobs === 1; NV.s = s;
  const rpsT = neoRps(), tgt = on ? rpsT : 0;
- // the motor: torque-limited; in vacuum nothing but the motor itself brakes the disc
- NV.rps = NV.rps < tgt ? Math.min(tgt, NV.rps + 30 * dts) : Math.max(tgt, NV.rps - 20 * dts);
+ // the motor gives constant power: quick off the mark, slower towards the top. In vacuum nothing but the motor brakes the disc
+ NV.rps = NV.rps < tgt ? Math.min(tgt, NV.rps + (retro ? 30 : 9600 / Math.max(30, NV.rps)) * dts) : Math.max(tgt, NV.rps - (retro ? 20 : 120) * dts);
  const near = on && Math.abs(NV.rps - rpsT) < 0.004 * rpsT;
  if (near && !NV.near) NV.sph = NV.ph + 0.15 + Math.random() * 0.5;
  NV.near = near;
- NV.ph = (NV.ph + NV.rps * (1 + (near && !P.nsync ? 0.0021 : 0)) * dts) % 1;
+ let ph = NV.ph + NV.rps * (1 + (near && !P.nsync ? 0.15 / Math.max(10, NV.rps) : 0)) * dts;
  NV.sph = (NV.sph + rpsT * dts) % 1;
- let dp = NV.sph - NV.ph; dp -= Math.round(dp);
- if (near && P.nsync) { const k = 1 - Math.exp(-dts * 6); NV.ph = (NV.ph + dp * k + 1) % 1; dp *= 1 - k; }
- NV.del = near ? dp * Nl : 0;
+ let dp = NV.sph - ph; dp -= Math.round(dp);
+ if (near && P.nsync) { const k = 1 - Math.exp(-dts * 6); ph += dp * k; dp *= 1 - k; }
+ const wr = Math.floor(ph); NV.ph = ph - wr; NV.rev = (((NV.rev || 0) + wr) % 3600 + 3600) % 3600;   // whole turns, counted: every pupil owns one
+ NV.del = near ? dp * Nn : 0;
  const lock = near && P.nsync && Math.abs(NV.del) < 0.25;
  if (lock !== NV.lock) { NV.lock = lock; if (lock) sendEv('click'); if (NV.led) NV.led.classList.toggle('on', lock); }
  // laser interlock: no light unless the disc spins at speed
@@ -1208,13 +1296,13 @@ function neoStep(dt) {
  let lvl = 0; if (anIn && on && frameN % 2 === 0) { if (!waveIn) { waveIn = new Float32Array(anIn.fftSize); } anIn.getFloatTimeDomainData(waveIn); let q = 0; for (let i = 0; i < waveIn.length; i += 8) q += waveIn[i] * waveIn[i]; lvl = Math.sqrt(q / (waveIn.length / 8)); NV.jaw += (clamp(lvl * 7 - 0.08, 0, 1) - NV.jaw) * 0.5; }
  // the motor's whine (BLDC, 8 poles), heard straight from the set
  if (AC && !NV.osc) { NV.osc = AC.createOscillator(); NV.osc2 = AC.createOscillator(); NV.oscG = AC.createGain(); NV.oscG2 = AC.createGain(); NV.oscG.gain.value = NV.oscG2.gain.value = 0; NV.osc.connect(NV.oscG); NV.osc2.connect(NV.oscG2); NV.oscG.connect(AC.destination); NV.oscG2.connect(AC.destination); NV.osc.start(); NV.osc2.start(); }
- if (NV.osc) { const fq = NV.rps * s * 8, a = fq > 30 && !mute ? 0.006 * Math.min(1, NV.rps / 50) * (0.4 + P.vol) : 0, tt = AC.currentTime; NV.osc.frequency.setTargetAtTime(Math.max(1, fq), tt, 0.03); NV.osc2.frequency.setTargetAtTime(Math.max(1, fq * 3.02), tt, 0.03); NV.oscG.gain.setTargetAtTime(a, tt, 0.08); NV.oscG2.gain.setTargetAtTime(a * 0.25, tt, 0.08); }
+ if (NV.osc) { const fq = NV.rps * s * (retro ? 8 : 2), a = fq > 30 && !mute ? 0.006 * Math.min(1, NV.rps / 50) * (0.4 + P.vol) * (NV.lock && !retro ? 0.3 : 1) : 0, tt = AC.currentTime; NV.osc.frequency.setTargetAtTime(Math.max(1, fq), tt, 0.03); NV.osc2.frequency.setTargetAtTime(Math.max(1, fq * 3.02), tt, 0.03); NV.oscG.gain.setTargetAtTime(a, tt, 0.08); NV.oscG2.gain.setTargetAtTime(a * 0.25, tt, 0.08); }
  /* the pupil tracker. An eye throws the light that enters it straight back; the photodiode
     hears that as a peak at the eye's direction. A lens does the same, only stronger: a camera. */
  const pupWanted = !retro && P.nmode === 0, lightOK = NV.laser > 0.5;
  const tauT = 0.3 * Math.pow(10, -2.5 * P.ntrk), boxW = 0.012 * Math.pow(10, P.nbox), invS = 1 / (2 * (boxW / 2) * (boxW / 2));
  if (pupWanted && lightOK) NV.srchT += dt; else NV.srchT = 0;
- let nServed = 0, nAcq = 0, camBlocked = false;
+ let nServed = 0, nAcq = 0, camBlocked = false; const live = camLive();
  for (const E of EYES) {
   const present = E.p === 0 || !!P.nguest, isCam = cam && E.p === NV.sel;
   if (E.cam !== isCam) { E.tr = 0; E.acq = 0; }
@@ -1226,7 +1314,7 @@ function neoStep(dt) {
   if (!pupWanted || !lightOK || !E.on) { E.tr = 0; E.acq = 0; E.lost = 0; continue; }
   if (NV.snap && E.echo) { E.tr = 1; E.xe = E.xt; }
   if (!E.tr) { if (E.echo) { E.acq += dt; nAcq++; if (E.acq > 0.55) { E.tr = 1; E.xe = E.xt; E.lost = 0; nAcq--; } } else E.acq = 0; }
-  else if (E.echo) { E.xe += (E.xt - E.xe) * (1 - Math.exp(-dt / tauT)); E.lost = 0; }
+  else if (E.echo) { E.xe = live ? E.xt : E.xe + (E.xt - E.xe) * (1 - Math.exp(-dt / tauT)); E.lost = 0; }   // with your real head the lag of the real camera is all there is
   else { E.lost += dt; if (E.lost > 1.2) { E.tr = 0; E.acq = 0; } }
   E.blocked = !!E.tr && isCam && !!P.npriv;
   if (E.tr && !E.blocked) nServed++; if (E.blocked) camBlocked = true;
@@ -1260,12 +1348,12 @@ function neoStep(dt) {
   if (OS.tick(dt) && NEO) NEO.setUi(OS.A, OS.B);
  }
  const uiA = OS && on && NV.booted && !retro ? OS.alpha : 0, uiZ = 0.03 + 0.42 * P.nuiz, uiKey = uiA > 0.003 ? 'u' + OS.ver + '.' + uiA.toFixed(2) + '.' + P.nuiz.toFixed(2) : 'u';
- const slots = pup ? EYES.filter(E => E.tr && !E.blocked) : [], S = slots.length, nSlot = pup ? S + 1 : K;
+ const slots = pup ? EYES.filter(E => E.tr && !E.blocked) : [], S = slots.length, nSlot = pup ? Math.max(1, S) : K, turn = NV.rev % nSlot;
  // programme pictures
  const vready = hasVid && vid.readyState >= 2 && vid.videoWidth;
  const sceneOf = pr => pr === 0 ? (vready ? 0 : 5) : pr, progOf = pi => P.nsplit && pup && pi !== NV.sel ? PPL[pi].prog : prog;
- const Ac = cw2 / Math.max(1, ch2), asp = retro ? 3 / 7 : Ac * 0.97 / 0.96;
- const img = retro ? (() => { const h = 0.86, w = h * (3 / 7) / Ac; return [(1 - w) / 2, 0.07, w, h]; })() : [0.015, 0.02, 0.97, 0.96];
+ const Ac = cw2 / Math.max(1, ch2), IM = scr.classList.contains('full') ? [0, 0, 1, 1] : [0.015, 0.02, 0.97, 0.96], asp = retro ? 3 / 7 : Ac * IM[2] / IM[3];
+ const img = retro ? (() => { const h = 0.86, w = h * (3 / 7) / Ac; return [(1 - w) / 2, 0.07, w, h]; })() : IM;
  let vmap = [0, 0, 1, 1];
  if (G && NEO) {
   if (vready && (prog === 0 || (P.nsplit && P.nguest && PPL[1 - NV.sel].prog === 0))) {
@@ -1284,13 +1372,14 @@ function neoStep(dt) {
  const dth = K === 9 ? 0.085 : K === 25 ? 0.03 : 0, th0 = -(K - 1) / 2 * dth, disp = retro || P.nach ? 0 : 1;
  const views = []; let tiles = NV.tiles || 4;
  if (pup) {
-  tiles = 4; const need = new Set();
+  tiles = P.nguest ? 4 : 2; const need = new Set();
   for (const o of obs) {
    const n3 = slots.map(E => ({ E, d: Math.abs(o.x - E.xe) })).sort((a, b) => a.d - b.d).slice(0, 3);
    o.sx = [0, 0, 0]; o.se = [0, 0, 0]; o.st = [0, 0, 0]; o.sa = [0, 0, 0];
-   n3.forEach((q, i) => { const ti = EYES.indexOf(q.E); o.sx[i] = q.E.xe; o.se[i] = o.x - q.E.xe; o.st[i] = ti; o.sa[i] = 1; if (disp || Math.exp(-q.d * q.d * invS) > 0.002) need.add(ti); });
+   o.ss = [0, 0, 0];
+   n3.forEach((q, i) => { const ti = EYES.indexOf(q.E); o.sx[i] = q.E.xe; o.se[i] = o.x - q.E.xe; o.st[i] = ti; o.ss[i] = slots.indexOf(q.E); o.sa[i] = 1; if (disp || Math.exp(-q.d * q.d * invS) > 0.002) need.add(ti); });
   }
-  for (const ti of need) { const E = EYES[ti], sc = sceneOf(progOf(E.p)), exq = Math.round(E.xe * 400) / 400, ui = !P.nuiown || E.p === NV.op ? uiA : 0; views.push({ tile: ti, per: 1, ex: exq, scene: sc, map: mapOf(sc), rel: P.nrel, ui, key: keyOf(sc, 'p' + exq + (ui ? uiKey : '')) }); }
+  for (const ti of need) { const E = EYES[ti], sc = sceneOf(progOf(E.p)), qz = live ? 2500 : 400, exq = Math.round(E.xe * qz) / qz, ui = !P.nuiown || E.p === NV.op ? uiA : 0; views.push({ tile: ti, per: 1, ex: exq, scene: sc, map: mapOf(sc), rel: P.nrel, ui, key: keyOf(sc, 'p' + exq + (ui ? uiKey : '')) }); }
  } else if (bc) {
   tiles = K; const sc = sceneOf(prog);
   let v0 = 0, v1 = K - 1;
@@ -1303,25 +1392,22 @@ function neoStep(dt) {
  }
  NV.tiles = tiles; NV.K = K;
  // the integration window of the eye (or the camera), in line periods
- const lensRate = NV.rps * Nl, tauR = cam ? 0 : expS(P.nexp, false), shut = expS(P.nexp, true);
+ const lensRate = NV.rps * Nn, tauR = cam ? 0 : expS(P.nexp, false), shut = expS(P.nexp, true);
  const dtv = clamp(dt, 1 / 130, 1 / 20);   // what this screen shows per frame: never less than a 120 Hz frame, whatever the timer says
  const win = cam ? shut * lensRate : dtv * s * lensRate, tau = tauR * s * lensRate;
  NV.lpf = dtv * s * lensRate;
  const sigOf = im => Math.max(0.16 + 0.5 * (1 - P.nfoc), 0.42 * Nl / Math.max(1, im[3] * ch2));
- // every picture point is shared out in time: one slot per direction, or per pupil plus one for the search beam
- const tL = 0.85 / Math.max(1, rpsT * Nl), bwHz = Math.pow(10, -1 + 4 * P.nbw) * 1e6, blur = 0.35 / bwHz / (tL / nSlot) * Ns * (retro ? 0.4 : 1);
+ /* time is shared out by whole turns: one revolution for each pupil (or each direction). The laser only
+    has to change its wavelength in the gap between two lenses, a few microseconds, not within a picture point.
+    Rise time of the modulator against the time one picture point lasts: */
+ const tL = 0.85 / Math.max(1, rpsT * Nn), blur = 0.35 / neoBw() / tL * Ns * (retro ? 0.4 : 1);
  const integ = cam ? shut : (dtv + tauR) * s, dwell = tL / Ns;
- const spk = retro ? 0 : P.nspk ? 1 / Math.sqrt(1 + 300 * Math.min(1, integ / dwell)) : 0.72;
+ // speckle: the chirp inside a picture point gives about 185 independent patterns, and every further pass of the line a fresh set
+ const spk = retro ? 0 : P.nspk ? 1 / Math.sqrt(1 + 185 * Math.min(1, integ / dwell) * Math.max(1, integ * NV.rps / nSlot)) : 0.72;
  const glare = clamp(0.5 / Math.max(win, 0.02), 0, 1.4) * (win < 30 ? 1 : 0);
- // where the spot is right now, and whose slot it is in
- const curL = NV.ph * Nl, cf = curL - Math.floor(curL), cu = cf / 0.85, onLine = cu < 1, spotX = (cu - 0.5) * asp;
- const slotPos = ((cu * Ns) % 1) * nSlot, ws = win * Ns / 0.85 * nSlot;
- const seen = w => { // share of the spot's light that reaches an eye during the window, 1 = long-term average
-  if (ws >= nSlot) { let a = 0; for (const x of w) a += x; return a; }
-  let a = 0; const t0 = slotPos - ws;
-  for (let j = Math.floor(t0); j <= Math.floor(slotPos); j++) { const lo = Math.max(t0, j), hi = Math.min(slotPos, j + 1); if (hi > lo) a += (w[((j % nSlot) + nSlot) % nSlot] || 0) * (hi - lo); }
-  return a / Math.max(ws, 1e-9) * nSlot;
- };
+ // where the brush is right now, and whose turn it is
+ const curL = (turn + NV.ph) * Nn, cl1 = NV.ph * Nn, cf = cl1 - Math.floor(cl1), cu = cf / 0.85, onLine = cu < 1, spotX = (cu - 0.5) * asp;
+ const seen = w => w[turn] || 0;   // does the brush paint for this eye right now
  for (const o of obs) {
   let w, tile = 0;
   if (pup) { w = slots.map(E => Math.exp(-(o.x - E.xe) * (o.x - E.xe) * invS)); w.push(0); tile = o.st[0]; }
@@ -1331,30 +1417,58 @@ function neoStep(dt) {
  }
  // what the laser has to deliver for 300 cd/m² on 0.68 m², spread ±14° vertically
  const hAng = pup ? S * boxW * 1.25 / ND : K > 1 ? K * dth : 0.8, mw = 1634 * hAng;
- const curSlot = ws < nSlot * 0.8 && onLine ? Math.floor(slotPos) : -1;
+ const curSlot = nSlot > 1 && NV.lpf < Nn * 0.45 ? turn : -1;   // shown one by one only when a frame of this screen is shorter than half a turn
  const mineE = slots.find(E => E.p === NV.sel && (E.cam || E.e > 0)) || null;
- NV.top = { fast: NV.lpf > 0.2 * Nl / 20, blank: NV.lpf < 0.5 && !onLine, mode: retro ? 'retro' : pup ? 'pup' : dark ? (camBlocked ? 'block' : 'search') : 'bc', K, th0, dth, asp: retro ? 0.5 : asp, cam, nSlot, curSlot, slotFrac: slotPos - Math.floor(slotPos),
+ NV.top = { fast: NV.lpf > 0.2 * Nn / 20, blank: NV.lpf < 0.5 && !onLine, mode: retro ? 'retro' : pup ? 'pup' : dark ? (camBlocked ? 'block' : 'search') : 'bc', K, th0, dth, asp: retro ? 0.5 : asp, cam, nSlot, curSlot, slotFrac: NV.ph, fps: NV.rps / nSlot,
   spotX: NV.lpf < 0.5 ? (onLine ? (retro ? 0 : spotX) : null) : undefined, slots: slots.map(E => ({ x: E.xe, i: EYES.indexOf(E) })), mw, lam: mineE ? Math.atan(mineE.xe / ND) / 0.133 : null,
   ui: dark ? 0 : uiA, uiZ, uiFor: pup && P.nuiown ? 'Menü: nur ' + PPL[NV.op].n : 'Menü: für alle' };
+ if (NV.lp.follow && NV.lp.on && NV.lpf < 0.5 && onLine && !retro) { NV.lp.x = IM[0] + cu * IM[2]; NV.lp.y = IM[1] + ((Math.floor(cl1) % Nn + 0.5) / Nn) * IM[3]; }
  if (NEO && G && visible && cw2 > 2) {
   const full = [0, 0, cw2, ch2], scan = searching ? NV.laser : 0;
-  const mk = (o, vp, mask, im) => ({ vp, mask, img: im, ex: o.x, mode: pup ? 1 : 0, sx: o.sx || Z3, se: o.se || Z3, st: o.st || Z3, sa: o.sa || Z3, gl: o.gl, sig: sigOf(im), spkS: o.x * 20 + 1000, holo: Math.atan(o.x / ND), scan });
+  const mk = (o, vp, mask, im) => ({ vp, mask, img: im, ex: o.x, mode: pup ? 1 : 0, sx: o.sx || Z3, se: o.se || Z3, st: o.st || Z3, ss: o.ss || Z3, sa: o.sa || Z3, gl: o.gl, sig: sigOf(im), spkS: o.x * 20 + 1000, holo: Math.atan(o.x / ND), scan });
   let passes;
   if (stereo === 1) passes = [mk(obs[0], full, [1, 0, 0], img), mk(obs[1], full, [0, 1, 1], img)];
   else if (stereo === 2) { const hw = Math.floor(cw2 / 2), ih = Math.min(0.96, 0.96 * hw / asp / ch2), im = [0.02, (1 - ih) / 2, 0.96, ih]; passes = [mk(obs[1], [0, 0, hw, ch2], [1, 1, 1], im), mk(obs[0], [hw, 0, cw2 - hw, ch2], [1, 1, 1], im)]; }
   else passes = [mk(obs[stereo === 3 ? Math.floor(V.t * 5) % 2 : 0], full, [1, 1, 1], img)];
   NV.rend = { asp, img, uiZ, ex: stereo && stereo !== 3 ? selX : passes[0].ex, sbs: stereo === 2, im2: passes[0].img, exR: obs[obs.length - 1].x, exL: obs[0].x };
+  /* the pictures are drawn as finely as the set writes them or as this screen can show them, whichever is
+     less; NV.q takes that back a little on a device that cannot keep up */
+  let pw = 0, phh = 0; for (const e of passes) { pw = Math.max(pw, e.vp[2] * e.img[2]); phh = Math.max(phh, e.vp[3] * e.img[3]); }
+  const q = NV.q || 1, tw = retro ? Ns : Math.max(96, Math.min(Math.round(Nl * asp), Math.ceil(pw * q))), th = retro ? Nl : Math.max(54, Math.min(Nl, Math.ceil(phh * q)));
+  NV.tile = [tw, th];
+  /* the loupe: a patch of the picture, drawn as finely as the set writes it, seen so much closer that
+     the lines of 4K can be told apart on this screen */
+  let loupe = null;
+  if (NV.lp.on && !retro && !stereo && on) {
+   const e0 = passes[0], im = e0.img, r = Math.round(Math.min(cw2, ch2) * 0.23), ih = Math.max(1, ch2 * im[3]), zoom = NV.lp.lv > 1 ? clamp(Math.round(9000 / ih), 8, 24) : clamp(Math.round(2600 / ih), 4, 8), LS = clamp(2 * r, 256, 640);
+   const pcx = (NV.lp.x - im[0]) / im[2], pcy = (NV.lp.y - im[1]) / im[3], hx = r / zoom / (cw2 * im[2]), hy = r / zoom / (ch2 * im[3]);
+   const crop = [pcx - hx, pcy - hy, 2 * hx, 2 * hy];
+   let tv = 0; if (pup) tv = obs[0].st[0]; else if (K > 1) tv = clamp(Math.round((Math.atan((obs[0].x - (pcx - 0.5) * asp) / ND) - th0) / dth), 0, K - 1);
+   const v0 = views.find(v => v.tile === tv) || NV.lpView;
+   if (v0) {
+    if (v0.tile === tv) NV.lpView = v0;
+    const sp = 0.16 + 0.5 * (1 - P.nfoc), sT = sp * LS / (crop[3] * Nl), bT = blur * LS / (crop[2] * Ns);
+    // riding on the brush: a finer focus tells the single beams apart, and dark glasses keep the point from blinding
+    const ride = NV.lp.follow && NV.lpf < 0.5, per = nSlot * Nn;
+    // the glass looks at the spot (sx, sy); riding on the brush it stays whole on the screen even when the brush is at the edge
+    const sx = NV.lp.x * cw2, sy = (1 - NV.lp.y) * ch2;
+    loupe = { sx, sy, x: ride ? clamp(sx, r + 2, cw2 - r - 2) : sx, y: ride ? clamp(sy, r + 2, ch2 - r - 2) : sy, r, zoom, crop, S: LS, v: tv, exp: ride ? clamp(1.6 * Math.max(tau, win) / per, 0.004, 1) : 1, sig: Math.max(ride ? Math.min(sp, 0.26) : sp, 0.42 * Nl * crop[3] / (2 * r)), lod: Math.max(0, Math.log2(1.25 * Math.hypot(sT, bT))),
+     view: Object.assign({}, v0, { key: v0.key + '|L' + LS + crop.map(x => x.toFixed(4)).join() }) };
+    NV.lpZoom = zoom;
+   }
+  }
   NEO.render({
+   loupe,
    uiZ, cw: cw2, ch: ch2, tC, ey: NV.ey || 0, Dsc: ND * (NV.dz || 1), jaw: NV.jaw, yaw: 0.34 * Math.sin(tC * 0.37), blink: bl < 0.035 ? Math.sin(bl / 0.035 * Math.PI) : 0,
-   Ns, Nl, tiles, views, K, asp, D: ND, th0, dth, retro: retro ? 1 : 0, duty: 0.85, invS,
-   cur: curL, win, tau, rs: cam && P.nroll ? 0.033 * lensRate : 0, del: NV.del, bow: P.nbow ? 0 : 0.1, disp, blur,
+   tw, th, Nl, Nn, B, per: nSlot * Nn, tiles, views, K, asp, D: ND, th0, dth, retro: retro ? 1 : 0, duty: 0.85, invS,
+   cur: curL, win, tau, rs: cam && P.nroll ? 0.033 * lensRate : 0, del: NV.del, bow: P.nbow ? 0 : 0.1, disp, blur: blur * tw / Ns,
    spk, glare, on: dark || (myBlink && !cam) ? 0 : NV.laser, bri: 0.55 + 0.9 * P.bri, sat: P.sat * 1.8, con: 0.5 + 0.83 * P.con, t: V.t, monoC: [1.15, 0.42, 0.13], passes
   });
  }
  // the chamber with the spinning disc
  if (L.d && (NV.rps > 0 || NV.laser > 0 || NV.discDirty)) {
   NV.discDirty = false;
-  TVNEO.drawChamber(cvDisc.getContext('2d'), { k: L.k * L.d, laser: NV.laser * (dark ? 0.35 : pup ? 0.7 : 1), ang: -NV.ph * Math.PI * 2, smear: NV.rps * dtv * s * Math.PI * 2, Nn: Nl, K: 1, cur: curL, lensPerFrame: NV.lpf, th: NV.th, col: retro ? NEON : dark ? IRCOL : PCOL });
+  TVNEO.drawChamber(cvDisc.getContext('2d'), { k: L.k * L.d, laser: NV.laser * (dark ? 0.35 : pup ? 0.7 : 1), ang: -NV.ph * Math.PI * 2, smear: NV.rps * dtv * s * Math.PI * 2, Nn, K: 1, cur: cl1, lensPerFrame: NV.lpf, th: NV.th, col: retro ? NEON : dark ? IRCOL : PCOL });
  }
  // little screen on the base
  NV.oledT -= dt;
@@ -1369,7 +1483,7 @@ function neoStep(dt) {
   else if (NV.msgT > 0 && NV.msg) { a = NV.msg[0]; b = NV.msg[1]; }
   else if (searching) { a = 'SUCHE …'; b = 'IR 850 nm'; }
   else if (dark) { a = 'KAMERA'; b = 'GESPERRT'; }
-  else { a = pup ? '<b>' + S + '</b> ' + (S === 1 ? 'ZIEL' : 'PUPILLEN') : 'RUNDSTRAHL'; b = s < 0.996 ? Nl + 'Z ' + slowMini(s) : (pup ? '' : K + '× ') + mwTxt(mw); }
+  else { a = pup ? '<b>' + S + '</b> ' + (S === 1 ? 'ZIEL' : 'PUPILLEN') : 'RUNDSTRAHL'; b = s < 0.996 ? slowMini(s) : (pup ? '' : K + '× ') + mwTxt(mw); }
   const t = (a ? '<span>' + a + '</span>' : '') + (b ? '<span>' + b + '</span>' : '');
   if (t !== NV.oledTxt) { NV.oledTxt = t; NV.oled.innerHTML = t; }
  }
@@ -1386,8 +1500,8 @@ const onAir = $('onAir'), micMeter = $('tvMicMeter');
 studio.addEventListener('click', () => { if (mic) return; ensureAudio(); setMic(M.y < 1945 ? 1 : M.y < 1962 ? 3 : M.y < 1985 ? 5 : 6); });
 function frame(now) {
  raf = 0;
- const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; frameN++;
- V.t += dt;
+ const raw = (now - last) / 1000, dt = Math.min(0.05, Math.max(0, raw)); last = now; frameN++;
+ V.t += dt; if (M.neo && on) qGov(raw);
  const st = M.std, tb = M.tube, mech = !!st.mech, warm = M.snd.warm || 4;
  let dot = 0, deg = 0;
  if (M.neo) neoStep(dt);

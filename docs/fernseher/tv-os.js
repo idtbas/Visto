@@ -22,21 +22,21 @@ const CATS = [
  { n: 'Privat', rows: [['npriv', 't', 'Kamera-Sperre'], ['nsplit', 't', 'Eigenes Programm je Person'], ['nuiown', 't', 'Menü nur für mich'], ['nblink', 't', 'Zweimal zwinkern = OK']] },
  { n: '3D', rows: [['nstereo', 'c', '3D auf deinem Bildschirm'], ['nuiz', 's', 'Menü schwebt'], ['nrel', 's', 'Tiefe im Video']] },
  { n: 'Ton', rows: [['vol', 's', 'Lautstärke'], ['klang', 's', 'Klang']] },
- { n: 'System', rows: [['nrpm', 's', 'Drehzahl'], ['nsync', 't', 'Phasenregelung'], ['nbw', 's', 'Laser-Umschaltung'], ['*info', 'i', 'Zustand'], ['*takt', 'i', 'Takt']] },
+ { n: 'System', rows: [['nrpm', 's', 'Drehzahl'], ['nsync', 't', 'Phasenregelung'], ['nbw', 's', 'Modulator'], ['*info', 'i', 'Zustand'], ['*takt', 'i', 'Takt']] },
  { n: 'Über Λ', rows: [
-  ['*1', 'x', 'Eine Scheibe schreibt das Bild', 'Glas im Vakuum, eine Metalinse je Zeile. Ein einziger Lichtpunkt malt alles.'],
+  ['*1', 'x', 'Eine Scheibe schreibt das Bild', 'Glas im Vakuum, 180 Metalinsen am Rand. Jede zieht ein Bündel aus bis zu 24 Zeilen.'],
   ['*2', 'x', 'Die Wellenlänge lenkt', 'In der Linse läuft das Licht 100-mal hin und her. Schon 0,05 nm lenken es ein Auge weiter.'],
   ['*3', 'x', 'Pupillen antworten', 'Sie werfen Licht zurück. Eine Photodiode hört dieses Echo. Keine Kamera.'],
   ['*4', 'x', 'Licht nur für Augen', '*'],
-  ['*5', 'x', 'Was noch fehlt', 'Laser, die in Nanosekunden die Wellenlänge wechseln. Linsen, die dabei kaum Licht verlieren.'],
+  ['*5', 'x', 'Was noch fehlt', 'Linsen, die kaum Licht verlieren. Und Dutzende sehr schnelle Lichtschalter auf einem Chip.'],
   ['*6', 'x', 'Ein Konzept', 'Λ kann man nicht kaufen. Die Physik dahinter ist echt, der Weg dorthin ist weit.']] }
 ];
 const HELP = {
- npic: 'Setzt Helligkeit, Kontrast und Farbe gemeinsam.', bri: 'Mittlere Laserleistung.', con: 'Wie weit Hell und Dunkel auseinanderliegen.', sat: 'Die drei Laser liefern sehr reine Farben. Hier nimmst du sie zurück.', nlines: 'So viele Metalinsen trägt die Scheibe: eine je Zeile.',
+ npic: 'Setzt Helligkeit, Kontrast und Farbe gemeinsam.', bri: 'Mittlere Laserleistung.', con: 'Wie weit Hell und Dunkel auseinanderliegen.', sat: 'Die drei Laser liefern sehr reine Farben. Hier nimmst du sie zurück.', nlines: 'Die Scheibe trägt 180 Linsen. Durch jede laufen 1, 6, 12 oder 24 Strahlen nebeneinander.',
  nspk: 'Laserlicht körnt. Ein winziges Zittern der Wellenlänge mittelt das weg.',
  nmode: 'Pupillen: Licht nur in erkannte Augen. Rundstrahl: in alle Richtungen.',
  nbox: 'Schmal spart Licht. Breit verzeiht schnelle Bewegungen, mischt aber die Augen.',
- ntrk: 'Wie schnell der Strahl dem Kopf folgt.', nviews: 'Nur im Rundstrahl: Jede Richtung kostet Zeit je Bildpunkt.',
+ ntrk: 'Wie schnell der Strahl dem Kopf folgt.', nviews: 'Jede Richtung braucht eine eigene Umdrehung. Bei 25 bleiben 10 Bilder je Sekunde.',
  nach: 'Rot, Grün und Blau werden verschieden stark gelenkt. Der Abgleich gleicht das aus.',
  npriv: 'Eine Linse blitzt heller zurück als ein Auge. Sie bekommt kein Bild.',
  nsplit: 'Jede Person wählt selbst. Tippe unten in der Draufsicht auf den Gast.',
@@ -44,9 +44,9 @@ const HELP = {
  nblink: 'Das Echo setzt zweimal kurz aus: Das Gerät nimmt es als Tastendruck.',
  nstereo: 'Dein echter Bildschirm ist flach. So zeigt er dir beide Augenbilder.',
  nuiz: 'Abstand des Menüs vor dem Glas. Bewege den Kopf, dann siehst du es.', vol: 'Auch der Drehknopf am Sockel stellt die Lautstärke.', klang: 'Dumpf bis hell.', nrel: 'Helles nach vorn, Dunkles nach hinten.',
- nrpm: 'Eine Umdrehung schreibt ein Bild.', nsync: 'Hält die Scheibe im Takt des Bildsignals.',
- nbw: 'Wie schnell der Laser zwischen den Pupillen wechselt.',
- '*info': 'Was die Scheibe gerade tut.', '*takt': 'So oft wechselt der Laser die Wellenlänge. Das ist die härteste Aufgabe im Gerät.'
+ nrpm: 'Eine Umdrehung schreibt ein ganzes Bild für ein Auge. Schneller heißt: ruhiger.', nsync: 'Hält die Scheibe im Takt des Bildsignals.',
+ nbw: 'Wie schnell jeder Strahl hell und dunkel schaltet. Zu langsam, und das Bild verwischt.',
+ '*info': 'Was die Scheibe gerade tut.', '*takt': 'Jede Umdrehung gehört einem Auge. Die Farbe wechselt nur zwischen zwei Linsen.'
 };
 function LOS(api) {
  const A = document.createElement('canvas'), B = document.createElement('canvas'); A.width = B.width = UW; A.height = B.height = UH;

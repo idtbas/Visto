@@ -1,10 +1,14 @@
 /* tv-neo.js · Televisor Λ, a concept: the 1930 Nipkow principle rebuilt with today's parts.
-   One glass disc spins in vacuum on a magnetic bearing. Instead of 30 holes it carries one
-   spiral of resonant metasurface lenses (the light makes about 100 round trips in a thin
-   cavity layer, which is where the strong dispersion of 0.133 rad/nm comes from), one per line; instead of a neon lamp,
-   three wavelength-agile lasers (638/520/450 nm, each tunable by a few nanometres). The
-   disc writes the lines; the wavelength steers the direction the light leaves the screen
-   in. The colour hardly changes over 6 nm, the direction does: Λ steers.
+   One disc of toughened glass, 30 cm across, spins in vacuum on a magnetic bearing at 14,400 rpm.
+   Instead of 30 holes it carries one spiral of 180 resonant metasurface lenses (the light makes
+   about 100 round trips in a thin cavity layer, which is where the strong dispersion of
+   0.133 rad/nm comes from); instead of a neon lamp, three wavelength-agile lasers
+   (638/520/450 nm, each tunable by a few nanometres), each split into up to 24 beams with a
+   modulator of their own. The beams pass every lens side by side, a brush of points: one lens
+   writes a band of lines, 180 lenses times 12 beams are the 2160 lines of 4K. The wavelength
+   steers the direction the light leaves the screen in. The colour hardly changes over 6 nm,
+   the direction does: Λ steers. Time is shared by whole turns: one revolution per pupil, so the
+   wavelength only has to change in the gap between two lenses.
 
    Light that enters a pupil is thrown back by the retina along its own path (the red-eye
    effect). A photodiode behind the disc hears that echo, so the set knows where pupils are
@@ -12,7 +16,9 @@
    perspective. Without an echo it falls back to sweeping all directions.
 
    Pass 1 (scene): each picture that leaves the screen ("view": a fixed direction, or the
-   exact perspective of one tracked pupil) is rendered into a tile of an atlas of lines.
+   exact perspective of one tracked pupil) is rendered into a tile of an atlas, as finely as
+   the set writes it or as this screen can show it, whichever is less. A loupe gets a tile of
+   its own that holds only the patch under the glass, at the set's full resolution.
    Pass 2 (physics): for every pixel of the screen and the observer's eye we add up the
    lens passes that reach it: which line, which beam and how well it is aimed (per colour,
    if the colours are not matched), when it was written (closed form of the eye's or the
@@ -28,7 +34,7 @@ void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Posit
 const FS_SRC = `#version 300 es
 precision highp float;
 uniform sampler2D uSrc,uUiA,uUiB;
-uniform vec4 uMap;
+uniform vec4 uMap,uCrop;
 uniform vec2 uTile,uTS;
 uniform float uScene,uT,uAsp,uD,uTh,uPer,uEx,uEy,uRetro,uRel,uJaw,uYaw,uBlink,uUi,uUiZ;
 out vec4 o;
@@ -209,8 +215,8 @@ vec3 windowScene(vec3 rd,vec3 p3){
  return col;
 }
 void main(){
- vec2 f=gl_FragCoord.xy-uTile;float su=f.x/uTS.x,sl=floor(f.y)+.5,Nl=uTS.y;
- vec2 p=uRetro>.5?vec2((sl/Nl-.5)*uAsp,.5-su):vec2((su-.5)*uAsp,.5-sl/Nl);
+ vec2 f=gl_FragCoord.xy-uTile;float su=uCrop.x+f.x/uTS.x*uCrop.z,sv=uCrop.y+(floor(f.y)+.5)/uTS.y*uCrop.w;
+ vec2 p=uRetro>.5?vec2((sv-.5)*uAsp,.5-su):vec2((su-.5)*uAsp,.5-sv);
  // a view is either all rays of one direction, or the exact perspective of one pupil
  vec3 p3=vec3(p,0.),E=vec3(uEx,uEy,uD),rd=uPer>.5?normalize(p3-E):normalize(vec3(-uD*tan(uTh),p.y,-uD));
  float L=uD*.5;vec3 ro=p3-rd*L,vdir=uPer>.5?normalize(E-HC):normalize(vec3(sin(uTh),0.,cos(uTh)));
@@ -232,61 +238,80 @@ void main(){
 /* ---------------- pass 2: what reaches the eye (or a camera) ---------------- */
 const FS_SIM = `#version 300 es
 precision highp float;
-uniform sampler2D uAt;
+uniform sampler2D uAt,uLt;
 uniform vec2 uRes,uTN,uTS,uOff,uGl;
-uniform vec4 uImg;
-uniform float uAsp,uD,uEx,uK,uTh0,uDth,uNl,uN,uDuty,uCur,uWin,uTau,uRS,uDel,uBow,uDisp,uSig,uBlur,uSpk,uSpkS,uGlare,uRetro,uOn,uBri,uSat,uCon,uHolo,uT,uMode,uInvS,uScan;
-uniform vec3 uMonoC,uSX,uSE,uST,uSA;
+uniform vec4 uImg,uLoupe,uLc;uniform vec2 uLs;
+uniform float uAsp,uD,uEx,uK,uTh0,uDth,uNl,uN,uB,uPer,uDuty,uCur,uWin,uTau,uRS,uDel,uBow,uDisp,uSig,uSigL,uLodL,uLv,uLexp,uBlur,uSpk,uSpkS,uGlare,uRetro,uOn,uBri,uSat,uCon,uHolo,uT,uMode,uInvS,uScan;
+uniform vec3 uMonoC,uSX,uSE,uST,uSS,uSA;
 const vec3 RC=vec3(1.227,1.,.865);
 out vec4 o;
+bool gL;
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+/* what line l of picture v carries at u along the line. The atlas holds the picture at the
+   resolution of this screen; under the loupe a tile of its own holds the patch at full
+   resolution, read through the size of the spot (a mip level) */
 vec3 tapA(float v,float l,float u){
+ float y=(l+.5)/uNl;
+ if(gL&&v==uLv){vec3 c=textureLod(uLt,vec2((u-uLc.x)/uLc.z,(y-uLc.y)/uLc.w),uLodL).rgb;return c*c;}
  vec2 tile=vec2(mod(v,uTN.x),floor(v/uTN.x));
- vec2 px=tile*uTS+vec2(clamp(u*uTS.x,.5,uTS.x-.5),l+.5);
+ vec2 px=tile*uTS+vec2(clamp(u*uTS.x,.5,uTS.x-.5),clamp(y*uTS.y,.5,uTS.y-.5));
  vec3 c=texture(uAt,px/(uTN*uTS)).rgb;return c*c;
 }
 vec3 sig(float v,float l,float u){
- if(uBlur<.35)return tapA(v,l,u);
+ if(gL||uBlur<.35)return tapA(v,l,u);
  float b=uBlur/uTS.x;if(uBlur<1.5)return tapA(v,l,u-b)*.25+tapA(v,l,u)*.5+tapA(v,l,u+b)*.25;
  b*=.7071;return (tapA(v,l,u-2.*b)+tapA(v,l,u+2.*b))*.0625+(tapA(v,l,u-b)+tapA(v,l,u+b))*.25+tapA(v,l,u)*.375;
 }
 /* brightness of one periodic pass relative to its long-term mean, seen through an integration
-   window of length win that ends now and an exponential memory tau (all in lens periods) */
+   window of length win that ends now and an exponential memory tau (all in lens periods).
+   A pass comes back every uPer lens periods: one turn of the disc for every pupil it serves. */
 float tfac(float a,float win,float tau){
- win=max(win,1e-4);float m=floor(win/uN),r=win-m*uN;
- if(tau<1e-4){float cnt=m+(a<r?1.:0.);return cnt*uN/max(win,uN);}
- float q=exp(-uN/tau),S;
- if(r<=a)S=exp(-(a-r)/tau)-exp(-a/tau);else S=(1.-exp(-a/tau))+(exp(-(uN-r+a)/tau)-q);
- return uN/win*(m+S/max(1.-q,1e-6));
+ win=max(win,1e-4);float m=floor(win/uPer),r=win-m*uPer;
+ if(tau<1e-4){float cnt=m+(a<r?1.:0.);return cnt*uPer/max(win,uPer);}
+ float q=exp(-uPer/tau),S;
+ if(r<=a)S=exp(-(a-r)/tau)-exp(-a/tau);else S=(1.-exp(-a/tau))+(exp(-(uPer-r+a)/tau)-q);
+ return uPer/win*(m+S/max(1.-q,1e-6));
 }
 /* light arriving at image point p for this eye. Up to three pictures can reach it: the
    neighbouring directions of the fan, or the beams aimed at pupils (the eye's own one and
    what spills over from others). Their weights are per colour: wavelength steers the
    direction, so unmatched colours miss the eye by different amounts. */
 vec3 field(vec2 p,float pxs,float thPix,float cur){
- float u=uRetro>.5?p.y:p.x,yl=uRetro>.5?p.x:p.y;
+ float u=uRetro>.5?p.y:p.x,yl=uRetro>.5?p.x:p.y,sg=gL?uSigL:uSig;
  if(u<0.||u>1.)return vec3(0.);
  float lf=(yl-uBow*(u-.5)*(u-.5))*uNl-.5,l0=floor(lf);
- vec3 tl=vec3(0.);mat3 W=mat3(0.);
+ vec3 tl=vec3(0.),sl=vec3(0.);mat3 W=mat3(0.);
  if(uMode>.5){
-  tl=uST;
+  tl=uST;sl=uSS;
   for(int k=0;k<3;k++){if(uSA[k]<.001)continue;vec3 e=vec3(uSE[k])-(uSX[k]-pxs)*(RC-1.)*uDisp;W[k]=uSA[k]*exp(-e*e*uInvS);}
  }else if(uK>1.5){
   vec3 vc=(thPix/(1.+uDisp*(RC-1.))-uTh0)/uDth;float v0=floor(vc.g+.5)-1.;
-  for(int k=0;k<3;k++){float v=v0+float(k);tl[k]=v;if(v<0.||v>uK-1.)continue;vec3 dv=vc-v;W[k]=exp(-dv*dv*2.)/1.2533;}
+  for(int k=0;k<3;k++){float v=v0+float(k);tl[k]=v;sl[k]=v;if(v<0.||v>uK-1.)continue;vec3 dv=vc-v;W[k]=exp(-dv*dv*2.)/1.2533;}
  }else W[0]=vec3(1.);
+ // lines finer than this screen can show simply blend into each other
+ float lin=smoothstep(.45,.62,sg);
  vec3 acc=vec3(0.);
  for(int j=0;j<2;j++){
   float l=l0+float(j);if(l<0.||l>uNl-1.)continue;
-  float dy=lf-l,wy=exp(-dy*dy/(2.*uSig*uSig))/(2.5066*uSig);if(wy<1e-3)continue;
-  float pos=l+u*uDuty,a=mod(cur-pos,uN),tb=tfac(a,uWin,uTau);if(tb<1e-4)continue;
-  float sp=pos+uDel,si=floor(sp),su=(sp-si)/uDuty;if(su>1.)continue;si=mod(si,uN);
-  for(int k=0;k<3;k++){vec3 w=W[k];if(w.r+w.g+w.b<.002)continue;acc+=wy*tb*w*sig(tl[k],si,su);}
+  float dy=lf-l,wy=mix(exp(-dy*dy/(2.*sg*sg))/(2.5066*sg),1.-abs(dy),lin);if(wy<1e-3)continue;
+  // uB beams pass each lens side by side: a lens writes a band of uB lines at once
+  float lens=floor(l/uB),beam=l-lens*uB;
+  float pos=lens+u*uDuty,sp=pos+uDel,si=floor(sp),su=(sp-si)/uDuty;if(su>1.)continue;si=mod(si,uN);
+  float ls=si*uB+beam;
+  for(int k=0;k<3;k++){
+   vec3 w=W[k];if(w.r+w.g+w.b<.002)continue;
+   // each picture is written in a turn of its own
+   float a=mod(cur-pos-sl[k]*uN,uPer),tb=tfac(a,uWin,uTau);if(tb<1e-4)continue;
+   acc+=wy*tb*w*sig(tl[k],ls,su);
+  }
  }
  return acc;
 }
 void main(){
- vec2 q=vec2((gl_FragCoord.x-uOff.x)/uRes.x,1.-(gl_FragCoord.y-uOff.y)/uRes.y);
+ vec2 fc=gl_FragCoord.xy-uOff;gL=false;float rim=0.,lr=0.;
+ // the loupe: inside its circle the screen is looked at uLoupe.w times closer
+ if(uLoupe.w>1.){vec2 dl=fc-uLoupe.xy;lr=length(dl)/uLoupe.z;if(lr<1.){gL=true;fc=uLs+dl/uLoupe.w;rim=smoothstep(1.-3.5/uLoupe.z,1.-1.5/uLoupe.z,lr);}}
+ vec2 q=vec2(fc.x/uRes.x,1.-fc.y/uRes.y);
  vec2 p=(q-uImg.xy)/uImg.zw;
  // the holographic screen itself: nearly black glass with a faint diffractive sheen
  float hue=fract(q.x*.55+q.y*.35+uHolo*.6);
@@ -301,17 +326,23 @@ void main(){
   // the spot that is lit right now: its glare (visible when time runs slowly, and only
   // while the beam is on its way to this eye)
   if(uGlare>.001&&uGl.y>.001){
-   float ci=floor(uCur),cf=uCur-ci;
+   float cl=mod(uCur,uN),ci=floor(cl),cf=cl-ci;
    if(cf<uDuty){
     float cu=cf/uDuty;
-    vec2 nn=uRetro>.5?vec2((ci+.5)/uNl,cu):vec2(cu,(ci+.5)/uNl+uBow*(cu-.5)*(cu-.5));
+    vec2 nn=uRetro>.5?vec2((ci+.5)/uN,cu):vec2(cu,(ci+.5)/uN+uBow*(cu-.5)*(cu-.5));
     float sp=ci+cu*uDuty+uDel,si=floor(sp),su=(sp-si)/uDuty;si=mod(si,uN);
-    vec3 s=su<=1.?sig(uGl.x,si,su):vec3(0.);
+    // the brush: uB points one above the other, each with the colour of its own line
+    float lb=clamp(floor((uRetro>.5?p.x:p.y)*uNl)-ci*uB,0.,uB-1.);
+    vec3 s=su<=1.?sig(uGl.x,si*uB+lb,su):vec3(0.);
     if(uRetro>.5)s=vec3(dot(s,vec3(.3,.59,.11)))*uMonoC;
-    vec2 d=(p-nn)*vec2(uAsp,1.);float r2=dot(d,d);
+    vec2 d=(p-nn)*vec2(uAsp,1.);float hb=.5/uN*(1.-1./uB);
+    if(uRetro<.5)d.y=sign(d.y)*max(abs(d.y)-hb,0.);
+    float r2=dot(d,d);
     acc+=s*uGl.y*uGlare*(exp(-r2*12000.)*9.+exp(-sqrt(r2)*30.)*.7+exp(-sqrt(r2)*7.)*.12);
    }
   }
+  // riding on the brush the loupe wears dark glasses: the point is that much brighter than the picture it adds up to
+  if(gL)acc*=uLexp;
   // laser speckle: interference grain, decorrelated by the observer's angle and by the chirp
   if(uSpk>.001&&uRetro<.5){
    vec2 cell=floor(gl_FragCoord.xy/1.35);float k0=floor(uSpkS),fr=uSpkS-k0;
@@ -328,6 +359,8 @@ void main(){
  // soft shoulder: the laser can be far brighter than this screen
  col=mix(col,.8+.2*(1.-exp(-(col-.8)/.2)),step(.8,col));
  col=col/(1.+max(col-1.,0.));
+ // the loupe's glass: a little darker towards its edge, a bright rim
+ if(gL){col*=1.-.3*lr*lr*lr*lr;col=mix(col,vec3(.62,.66,.7),rim);}
  o=vec4(sqrt(clamp(col,0.,1.)),1.);
 }`;
 
@@ -337,11 +370,17 @@ function TVNEO(G) {
  const pg = fs => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u }; };
  const src = pg(FS_SRC), sim = pg(FS_SIM);
  const set = (u, U) => { for (const k in U) { const v = U[k], loc = u[k]; if (!loc) continue; if (typeof v === 'number') gl.uniform1f(loc, v); else if (v.length === 4) gl.uniform4f(loc, v[0], v[1], v[2], v[3]); else if (v.length === 3) gl.uniform3f(loc, v[0], v[1], v[2]); else gl.uniform2f(loc, v[0], v[1]); } };
- const A = { tex: null, fb: null, Ns: 0, Nl: 0, K: 0, cols: 0, rows: 0, stamp: [] };
- function atlas(Ns, Nl, K) {
+ const A = { tex: null, fb: null, Ns: 0, Nl: 0, K: 0, cols: 0, rows: 0, stamp: [], rw: 0, rh: 0 };
+ const MAXT = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096, 8192);
+ function atlas(tw, th, K) {
+  if (A.tex && A.rw === tw && A.rh === th && A.K === K) return;
+  A.rw = tw; A.rh = th;
+  // no tile larger than a texture may be, and the whole atlas within a budget of pixels
+  const cols = Math.max(1, Math.ceil(Math.sqrt(K))), rows = Math.ceil(K / cols);
+  const k = Math.min(1, MAXT / (cols * tw), MAXT / (rows * th), Math.sqrt(22e6 / (cols * rows * tw * th)));
+  const Ns = Math.max(8, Math.floor(tw * k)), Nl = Math.max(8, Math.floor(th * k));
   if (A.tex && A.Ns === Ns && A.Nl === Nl && A.K === K) return;
   if (A.tex) { gl.deleteTexture(A.tex); gl.deleteFramebuffer(A.fb); }
-  const cols = Math.max(1, Math.min(Math.ceil(Math.sqrt(K)), Math.floor(4096 / Ns))), rows = Math.ceil(K / cols);
   A.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, A.tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cols * Ns, rows * Nl, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -349,6 +388,18 @@ function TVNEO(G) {
   A.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, A.tex, 0);
   gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   Object.assign(A, { Ns, Nl, K, cols, rows, stamp: new Array(K).fill('') });
+ }
+ // the loupe's own picture: only the patch under the glass
+ const LP = { tex: null, fb: null, S: 0, key: '' };
+ function loupeTex(S) {
+  if (LP.tex && LP.S === S) return;
+  if (LP.tex) { gl.deleteTexture(LP.tex); gl.deleteFramebuffer(LP.fb); }
+  LP.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, LP.tex);
+  gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(S)) + 1, gl.RGBA8, S, S);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  LP.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, LP.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, LP.tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); LP.S = S; LP.key = '';
  }
  // the test card has its own texture, so that one viewer can watch it while another watches the video
  const testTex = gl.createTexture(); let testOK = false;
@@ -374,9 +425,10 @@ function TVNEO(G) {
   },
   /* o: everything the frame needs, see tv.js.
      o.views: pictures to (re)draw into the atlas: {tile, per, ex, th, scene, map, rel, ui, key}
-     o.passes: one per eye that looks: {vp, mask, img, ex, mode, sx, se, st, sa, gl, spkS, scan} */
+     o.passes: one per eye that looks: {vp, mask, img, ex, mode, sx, se, st, ss, sa, gl, spkS, scan}
+     o.loupe: {x, y, r (pixels of the first pass's viewport), zoom, crop, S, v, sig, lod, view} or nothing */
   render(o) {
-   atlas(o.Ns, o.Nl, o.tiles);
+   atlas(o.tw, o.th, o.tiles);
    gl.bindVertexArray(G.vao);
    gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true);
    // pass 1: pictures that can reach an eye and whose content changed
@@ -384,7 +436,7 @@ function TVNEO(G) {
    gl.uniform1i(src.u.uUiA, 1); gl.uniform1i(src.u.uUiB, 2);
    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, uiTex[0]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, uiTex[1]);
    gl.activeTexture(gl.TEXTURE0); gl.uniform1i(src.u.uSrc, 0);
-   set(src.u, { uUiZ: o.uiZ || 0, uTS: [A.Ns, A.Nl], uT: o.tC, uAsp: o.asp, uD: o.Dsc || o.D, uEy: o.ey || 0, uRetro: o.retro, uJaw: o.jaw, uYaw: o.yaw, uBlink: o.blink });
+   set(src.u, { uUiZ: o.uiZ || 0, uTS: [A.Ns, A.Nl], uT: o.tC, uAsp: o.asp, uD: o.Dsc || o.D, uEy: o.ey || 0, uRetro: o.retro, uJaw: o.jaw, uYaw: o.yaw, uBlink: o.blink, uCrop: [0, 0, 1, 1] });
    let n = 0;
    for (const v of o.views) {
     if (v.tile < 0 || v.tile >= A.K || A.stamp[v.tile] === v.key) continue; A.stamp[v.tile] = v.key; n++;
@@ -394,24 +446,40 @@ function TVNEO(G) {
     set(src.u, { uTile: [tx, ty], uScene: v.scene, uMap: v.map, uRel: v.rel, uPer: v.per ? 1 : 0, uEx: v.ex || 0, uTh: v.th || 0, uUi: uiOK ? v.ui || 0 : 0 });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
    }
+   const lp = o.loupe && o.loupe.view ? o.loupe : null;
+   if (lp) {
+    loupeTex(lp.S);
+    if (LP.key !== lp.view.key) {
+     LP.key = lp.view.key; const v = lp.view;
+     gl.bindFramebuffer(gl.FRAMEBUFFER, LP.fb); gl.viewport(0, 0, LP.S, LP.S);
+     gl.bindTexture(gl.TEXTURE_2D, v.scene === 3 && testOK ? testTex : G.src);
+     set(src.u, { uTile: [0, 0], uTS: [LP.S, LP.S], uCrop: lp.crop, uScene: v.scene, uMap: v.map, uRel: v.rel, uPer: v.per ? 1 : 0, uEx: v.ex || 0, uTh: v.th || 0, uUi: uiOK ? v.ui || 0 : 0 });
+     gl.drawArrays(gl.TRIANGLES, 0, 3);
+     gl.bindTexture(gl.TEXTURE_2D, LP.tex); gl.generateMipmap(gl.TEXTURE_2D);
+    }
+   }
    // pass 2: the physics of the scan, once per eye that looks
    gl.useProgram(sim.p); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
    gl.viewport(0, 0, o.cw, o.ch); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lp ? LP.tex : A.tex); gl.uniform1i(sim.u.uLt, 1);
    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.uniform1i(sim.u.uAt, 0);
    set(sim.u, {
     uTN: [A.cols, A.rows], uTS: [A.Ns, A.Nl], uAsp: o.asp, uD: o.D, uK: o.K, uTh0: o.th0, uDth: o.dth,
-    uNl: o.Nl, uN: o.Nl, uDuty: o.duty, uCur: o.cur, uWin: o.win, uTau: o.tau, uRS: o.rs, uDel: o.del, uBow: o.bow, uDisp: o.disp, uBlur: o.blur,
+    uNl: o.Nl, uN: o.Nn, uB: o.B, uPer: o.per, uDuty: o.duty, uCur: o.cur, uWin: o.win, uTau: o.tau, uRS: o.rs, uDel: o.del, uBow: o.bow, uDisp: o.disp, uBlur: o.blur * A.Ns / o.tw,
+    uLc: lp ? lp.crop : [0, 0, 1, 1], uLv: lp ? lp.v : -1, uSigL: lp ? lp.sig : 1, uLodL: lp ? lp.lod : 0, uLexp: lp && lp.exp ? lp.exp : 1,
     uSpk: o.spk, uGlare: o.glare, uRetro: o.retro, uOn: o.on, uBri: o.bri, uSat: o.sat, uCon: o.con, uT: o.t, uMonoC: o.monoC, uInvS: o.invS
    });
    for (const e of o.passes) {
     gl.viewport(e.vp[0], e.vp[1], e.vp[2], e.vp[3]); gl.colorMask(!!e.mask[0], !!e.mask[1], !!e.mask[2], true);
-    set(sim.u, { uOff: [e.vp[0], e.vp[1]], uRes: [e.vp[2], e.vp[3]], uImg: e.img, uEx: e.ex, uMode: e.mode, uSX: e.sx, uSE: e.se, uST: e.st, uSA: e.sa, uGl: e.gl, uSig: e.sig, uSpkS: e.spkS, uHolo: e.holo, uScan: e.scan });
+    set(sim.u, { uOff: [e.vp[0], e.vp[1]], uRes: [e.vp[2], e.vp[3]], uImg: e.img, uEx: e.ex, uMode: e.mode, uSX: e.sx, uSE: e.se, uST: e.st, uSS: e.ss || [0, 0, 0], uSA: e.sa, uGl: e.gl, uSig: e.sig, uSpkS: e.spkS, uHolo: e.holo, uScan: e.scan,
+     uLoupe: lp && e === o.passes[0] ? [lp.x, lp.y, lp.r, lp.zoom] : [0, 0, 1, 0], uLs: lp ? [lp.sx, lp.sy] : [0, 0] });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
    }
    gl.colorMask(true, true, true, true);
    return n;
   },
-  invalidate() { A.stamp.fill(''); }
+  invalidate() { A.stamp.fill(''); LP.key = ''; },
+  tile() { return [A.Ns, A.Nl, A.cols, A.rows]; }
  };
  return N;
 }
@@ -427,7 +495,7 @@ function discSprite(R, Nn, K, blurred) {
  g.addColorStop(0, 'rgba(190,215,235,0.10)'); g.addColorStop(0.85, 'rgba(150,180,210,0.16)'); g.addColorStop(1, 'rgba(210,235,255,0.42)');
  c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill();
  c.strokeStyle = 'rgba(230,245,255,0.55)'; c.lineWidth = Math.max(1, R * 0.008); c.beginPath(); c.arc(0, 0, R - c.lineWidth / 2, 0, 7); c.stroke();
- const rin = R * 0.58, rout = R * 0.93;
+ const spiral = Nn < 100, rin = R * (spiral ? 0.58 : 0.8), rout = R * (spiral ? 0.93 : 0.97), rOf = i => spiral ? rin + (rout - rin) * (i + 0.5) / Nn : (rin + rout) / 2;
  if (blurred) {
   // spinning: every lens is everywhere along its circle, the track shimmers as a whole
   g = c.createRadialGradient(0, 0, rin, 0, 0, rout);
@@ -445,13 +513,13 @@ function discSprite(R, Nn, K, blurred) {
   if (step > 1.6) {
    const dot = Math.max(0.7, Math.min(step * 0.32, R * 0.02));
    for (let i = 0; i < Nn; i++) {
-    const a = (i / Nn) * Math.PI * 2 - Math.PI / 2, r = rin + (rout - rin) * (i + 0.5) / Nn, v = K - 1 - (i % K), hue = K > 1 ? 190 + 150 * v / Math.max(1, K - 1) : 190 + 150 * i / Nn;
+    const a = (i / Nn) * Math.PI * 2 - Math.PI / 2, r = rOf(i), v = K - 1 - (i % K), hue = K > 1 ? 190 + 150 * v / Math.max(1, K - 1) : 190 + 150 * i / Nn;
     c.fillStyle = `hsla(${hue},85%,80%,0.95)`; c.beginPath(); c.arc(Math.cos(a) * r, Math.sin(a) * r, dot, 0, 7); c.fill();
    }
   } else {
    c.lineWidth = Math.max(0.8, (rout - rin) / Nn * 0.9 + 0.6);
    c.strokeStyle = 'hsla(250,70%,85%,0.8)'; c.beginPath();
-   for (let i = 0; i <= Nn; i += Math.max(1, Math.floor(Nn / 1200))) { const a = (i / Nn) * Math.PI * 2 - Math.PI / 2, r = rin + (rout - rin) * (i + 0.5) / Nn; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+   for (let i = 0; i <= Nn; i += Math.max(1, Math.floor(Nn / 1200))) { const a = (i / Nn) * Math.PI * 2 - Math.PI / 2, r = rOf(i); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
    c.stroke();
   }
  }
@@ -493,17 +561,17 @@ function drawChamber(c, st) {
  if (c.createConicGradient) {
   const cg = c.createConicGradient(st.th * 5 + (mix < 1 ? st.ang : 0), 0, 0);
   for (let i = 0; i <= 12; i++) cg.addColorStop(i / 12, `hsla(${i * 30},90%,65%,${i % 2 ? 0.0 : 0.16})`);
-  c.globalCompositeOperation = 'screen'; c.fillStyle = cg; c.beginPath(); c.arc(0, 0, R * 0.93, 0, 7); c.arc(0, 0, R * 0.58, 0, 7, true); c.fill(); c.globalCompositeOperation = 'source-over';
+  c.globalCompositeOperation = 'screen'; c.fillStyle = cg; c.beginPath(); c.arc(0, 0, R * (Nn < 100 ? 0.93 : 0.97), 0, 7); c.arc(0, 0, R * (Nn < 100 ? 0.58 : 0.8), 0, 7, true); c.fill(); c.globalCompositeOperation = 'source-over';
  }
  // where the beam meets the lens track (back of the disc): one spot, or a streak when fast
  if (st.laser > 0.01) {
-  const rin = R * 0.58, rout = R * 0.93, [r, g2, b] = st.col, a = -Math.PI / 2;
+  const spiral = Nn < 100, rin = R * (spiral ? 0.58 : 0.8), rout = R * (spiral ? 0.93 : 0.97), [r, g2, b] = st.col, a = -Math.PI / 2;
   c.globalCompositeOperation = 'lighter';
   if (st.lensPerFrame > 1.2) {
    const gr = c.createLinearGradient(0, -rin, 0, -rout); gr.addColorStop(0, `rgba(${r},${g2},${b},0)`); gr.addColorStop(0.15, `rgba(${r},${g2},${b},${0.75 * st.laser})`); gr.addColorStop(0.85, `rgba(${r},${g2},${b},${0.75 * st.laser})`); gr.addColorStop(1, `rgba(${r},${g2},${b},0)`);
    c.fillStyle = gr; c.fillRect(-1.4 * k, -rout, 2.8 * k, rout - rin);
   } else {
-   const rr2 = rin + (rout - rin) * ((st.cur % Nn) + 0.5) / Nn, px = Math.cos(a) * rr2, py = Math.sin(a) * rr2;
+   const rr2 = spiral ? rin + (rout - rin) * ((st.cur % Nn) + 0.5) / Nn : (rin + rout) / 2, px = Math.cos(a) * rr2, py = Math.sin(a) * rr2;
    const gr = c.createRadialGradient(px, py, 0, px, py, 3.2 * k); gr.addColorStop(0, `rgba(255,255,255,${st.laser})`); gr.addColorStop(0.12, `rgba(${r},${g2},${b},${0.9 * st.laser})`); gr.addColorStop(1, `rgba(${r},${g2},${b},0)`);
    c.fillStyle = gr; c.beginPath(); c.arc(px, py, 3.2 * k, 0, 7); c.fill();
   }
