@@ -1000,41 +1000,86 @@ root.addEventListener('pointerdown', () => { if (M.neo && !tiltOK && window.Devi
 /* your real head, seen by the front camera (only where the page may use it: https, not inside a sandbox).
    The camera gives your head in metres (tv-cam.js). The set lives in screen heights, so a step to the
    side becomes that many heights of the picture you really see; the strength slider scales it. */
-const camBox = $('camBox'), camBtn = $('camBtn'), camGain = $('camGain'), camFull = $('camFull');
+const camBox = $('camBox'), camBtn = $('camBtn'), camGain = $('camGain'), camFull = $('camFull'), camMidB = $('camMid');
 let camHello = false;
 function camLive() { return !!(window.TVCAM && TVCAM.on && TVCAM.face); }
-// how large a CSS pixel really is on this kind of device, in millimetres (tablet, phone, notebook, desk monitor)
-const MMPX = (() => { const coarse = window.matchMedia && matchMedia('(pointer:coarse)').matches, m = Math.min(screen.width, screen.height); return coarse ? (m >= 700 ? 0.192 : 0.157) : (window.devicePixelRatio || 1) >= 2 && screen.width <= 1800 ? 0.205 : 0.265; })();
-let camRead = 0;
+/* Which device is this? For a true window three things must be known in millimetres: how large a CSS pixel is,
+   where the camera sits, and how wide it sees. The 11″ iPad Pro (M4, M5) is known exactly: 2420 × 1668 points at
+   264 per inch, the camera in the middle of a long edge, 84.5 mm from the centre of the glass. Others are guessed. */
+const DEV = (() => {
+ const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height), dpr = window.devicePixelRatio || 1;
+ const touch = (navigator.maxTouchPoints || 0) > 1 || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
+ // 2420 x 1668 points of light on 160.5 mm: no other tablet has this shape, whatever display zoom is set
+ if (touch && Math.abs(b / a - 2420 / 1668) < 0.003 && a >= 700 && a <= 1100) return { n: 'iPad Pro 11″', mm: 1668 / 264 * 25.4 / a, edge: 'long', cam: 84.5, focal: 0.7, a, b, touch };
+ if (touch && a === 1032 && b === 1376) return { n: 'iPad Pro 13″', mm: 25.4 / 132, edge: 'long', cam: 103.6, focal: 0.7, a, b, touch };
+ if (touch && b <= 1400) return a >= 700 ? { n: /iPad|Macintosh/.test(navigator.userAgent) ? 'iPad' : 'Tablet', mm: 0.192, edge: 'top', cam: 0, focal: 0.7, a, b, touch } : { n: 'Telefon', mm: 0.157, edge: 'short', cam: 0, focal: 0.68, a, b, touch };
+ return { n: '', mm: dpr >= 2 && screen.width <= 1800 ? 0.205 : 0.265, edge: 'top', cam: 0, focal: 0.85, a: screen.width, b: screen.height, touch: false };
+})();
+DEV.apple = DEV.touch && /iPad|iPhone|Macintosh/.test(navigator.userAgent);
+const MMPX = DEV.mm;
+// the screen as it lies now, in CSS pixels (a tablet reports its upright size whichever way it is turned)
+/* how the device is turned: 0 upright, 90 turned to the left, -90 to the right, 180 on its head. A window that
+   shares the screen with another app can be tall on a tablet that lies flat, so the device is asked, not the window */
+function oriNow() { return typeof window.orientation === 'number' ? window.orientation : screen.orientation ? (screen.orientation.angle === 270 ? -90 : screen.orientation.angle) : null; }
+function isLand() { const o = DEV.apple ? oriNow() : null; return o !== null ? Math.abs(o) === 90 : innerWidth > innerHeight; }
+function scrSize() { return !DEV.touch ? [screen.width, screen.height] : isLand() ? [DEV.b, DEV.a] : [DEV.a, DEV.b]; }
+// where the camera sits, seen from the centre of the screen: metres to the right and up
+function camAt() {
+ const o = DEV.apple || DEV.edge === 'short' ? oriNow() : null, sz = scrSize();
+ if (DEV.edge === 'long') {   // the edge that is on the right when the tablet stands upright; turned to the left it is on top
+  const d = DEV.cam / 1000, land = isLand();
+  return o === 90 ? [0, d] : o === -90 ? [0, -d] : o === 180 ? [-d, 0] : o === 0 ? [d, 0] : land ? [0, d] : [d, 0];
+ }
+ if (DEV.edge === 'short') { const d = (DEV.b * DEV.mm / 2 + 4) / 1000; return o === 90 ? [-d, 0] : o === -90 ? [d, 0] : o === 180 ? [0, -d] : [0, d]; }
+ return [0, (sz[1] * DEV.mm / 2 + 6) / 1000];   // in the frame above the picture
+}
+// where the centre of the picture sits, seen from the centre of the screen: metres to the right and up
+function picAt() {
+ const r = cv.getBoundingClientRect(), sz = scrSize(), fs = !!fsEl();
+ let vx = fs ? 0 : DEV.touch ? (sz[0] - innerWidth) / 2 : (window.screenX || 0) + ((window.outerWidth || innerWidth) - innerWidth) / 2;
+ let vy = fs ? 0 : DEV.touch ? sz[1] - innerHeight : (window.screenY || 0) + ((window.outerHeight || innerHeight) - innerHeight);   // the browser's bars are on top
+ const x = (vx + r.left + r.width / 2 - sz[0] / 2) * DEV.mm / 1000, y = -(vy + r.top + r.height / 2 - sz[1] / 2) * DEV.mm / 1000;
+ return Math.abs(x) < sz[0] * DEV.mm / 1000 && Math.abs(y) < sz[1] * DEV.mm / 1000 ? [x, y] : [0, 0];   // a window on a second monitor tells nothing
+}
+let camRead = 0, camGeo = null, camGeoT = 0;
 function camStep() {
  if (!camLive() || !M.neo) return;
  /* The screen as a real window: your eye is put where it really is, measured in heights of the picture
-    you see. Not where the camera saw it, but where it will be when this frame lights up (TVCAM.at). */
- const hm = Math.max(0.03, cv.clientHeight * MMPX / 1000), g = +camGain.value, full = camFull.checked, p = TVCAM.at(performance.now());
- NV.th = clamp(Math.atan(p[0] / hm * g / ND), -0.5, 0.5);
- NV.ey = full ? clamp(p[1] / hm * g, -1.5, 1.5) : 0;
+    you see, from the centre of that picture. Not where the camera saw it, but where it will be when this
+    frame lights up (TVCAM.at). The camera tells where the eye is seen from the camera; the device tells
+    where the camera is seen from the picture. */
+ const now = performance.now(), full = camFull.checked, g = +camGain.value, p = TVCAM.at(now);
+ if (!camGeo || now - camGeoT > 500) { const c = camAt(), q = picAt(); camGeo = [c[0] - q[0], c[1] - q[1]]; camGeoT = now; }
+ const hm = Math.max(0.03, cv.clientHeight * (scr.classList.contains('full') ? 1 : 0.96) * MMPX / 1000);
+ const ex = p[0] + (TVCAM.centred ? 0 : camGeo[0]), ey = p[1] + (TVCAM.centred ? 0 : camGeo[1]);
+ NV.th = clamp(Math.atan(ex / hm * g / ND), -0.62, 0.62);
+ NV.ey = full ? clamp(ey / hm * g, -2.2, 2.2) : 0;
  NV.dz = full ? clamp(p[3] / hm / ND, 0.3, 3) : 1;
+ NV.ipdL = 0.063 / hm;   // your own eyes, in heights of this picture
  NV.idle = 0;
  if (++camRead % 8 === 0) {
   const cm = v => { const r = Math.round(v * 100); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + ' cm'; };
-  $('camPos').textContent = cm(p[0]) + ' seitlich · ' + cm(p[1]) + ' hoch · ' + Math.round(p[3] * 100) + ' cm weit · ' + Math.round(TVCAM.fps) + ' Bilder/s · gleicht ' + Math.round((TVCAM.lag + 0.022) * 1000) + ' ms aus';
+  $('camPos').textContent = cm(ex) + ' seitlich · ' + cm(ey) + ' hoch · ' + Math.round(p[3] * 100) + ' cm weit · ' + Math.round(TVCAM.fps) + ' Bilder/s · gleicht ' + Math.round((TVCAM.lag + 0.022) * 1000) + ' ms aus';
+  camMidB.setAttribute('aria-pressed', String(!!TVCAM.centred));
  }
 }
 if (window.TVCAM) {
- TVCAM.attach(camBox);
+ TVCAM.attach(camBox); TVCAM.focal = DEV.focal;
+ { const h = $('camHint'); if (h) { h.textContent = DEV.n.startsWith('iPad') ? (DEV.cam ? DEV.n + ' erkannt · ' : '') + 'Folgemodus (Center Stage) im Kontrollzentrum ausschalten, sonst schwenkt die Kamera mit' : ''; h.hidden = !h.textContent; } }
  TVCAM.onState = C => {
   $('camMsg').textContent = C.msg || (C.on ? 'Kamera an' : 'Kamera aus'); camBtn.setAttribute('aria-pressed', String(C.on));
   if (C.state === 'err') camBox.hidden = false;
-  if (C.msg === 'Kopf erkannt' && !camHello && OS && on && NV.booted) { camHello = true; OS.toast('Kamera folgt deinem Kopf', 'Zweimal blinzeln ist OK. Am schönsten: Raum 3D im Vollbild.', undefined, 5); }
+  if (C.msg === 'Kopf erkannt' && !camHello && OS && on && NV.booted) { camHello = true; OS.toast('Kamera folgt deinem Kopf', 'Am schönsten: Raum 3D im Vollbild. Zweimal blinzeln ist OK.', undefined, 5); }
  };
  // you really blink twice: the set takes it as OK, just as it would hear it in the echo of your pupils
  TVCAM.onBlink2 = () => { if (!M.neo || !on || !OS || !NV.booted || OS.screen === 'boot' || !P.nblink) return; if (!osTake()) OS.key('ok'); uiTick(); NV.msg = ['BLINZELN ×2', 'OK']; NV.msgT = 1.6; wake(); };
- TVCAM.onPose = C => { if (!C.on) { NV.ey = 0; NV.dz = 1; $('camPos').textContent = ''; } wake(); };
+ TVCAM.onPose = C => { if (!C.on) { NV.ey = 0; NV.dz = 1; NV.th = 0; $('camPos').textContent = ''; } wake(); };
  camBtn.addEventListener('click', e => { if (TVCAM.on) { TVCAM.stop(); camBox.hidden = true; } else { ensureAudio(); if (!on) setPower(true); camBox.hidden = false; camHello = false; TVCAM.start(); if (!scr.classList.contains('full')) scr.scrollIntoView({ block: 'center', behavior: 'smooth' }); } if (e.detail) camBtn.blur(); });
  // inside another page (the artifact viewer) the camera is refused: do not offer it there
  if (window.self !== window.top || !navigator.mediaDevices) camBtn.hidden = true;
  $('camOff').addEventListener('click', () => { TVCAM.stop(); camBox.hidden = true; });
- $('camMid').addEventListener('click', () => TVCAM.recenter());
+ camMidB.addEventListener('click', e => { TVCAM.recenter(); camMidB.setAttribute('aria-pressed', String(!!TVCAM.centred)); if (e.detail) camMidB.blur(); });
+ window.addEventListener('orientationchange', () => { camGeo = null; }); window.addEventListener('resize', () => { camGeo = null; });
  $('camFs').addEventListener('click', e => { setFull(!scr.classList.contains('full')); if (e.detail) e.currentTarget.blur(); });
  camFull.addEventListener('change', () => { if (!camFull.checked) { NV.ey = 0; NV.dz = 1; } wake(); });
 }
@@ -1362,10 +1407,12 @@ function neoStep(dt) {
   }
   if (!NEO.hasTest()) { testCard(pcx, true); NEO.setTest(PC); progDirty = true; }
  }
- const stampOf = sc => sc === 0 ? 'v' + G.vidT : sc === 1 || sc === 2 || sc === 4 ? 'c' + Math.floor(NV.t * 30) : sc === 3 ? 't' : 'b';
+ const stampOf = sc => sc === 0 ? 'v' + G.vidT : sc === 1 || sc === 2 || sc === 4 ? 'c' + (live ? frameN : Math.floor(NV.t * 30)) : sc === 3 ? 't' : 'b';
  const cardW = (4 / 3) / asp, cmap = [(1 - cardW) / 2, 0, 1 / cardW, 1], mapOf = sc => sc === 0 ? vmap : sc === 3 ? cmap : [0, 0, 1, 1];
- const keyOf = (sc, x) => sc + '|' + asp.toFixed(3) + '|' + stampOf(sc) + '|' + (retro ? 1 : 0) + '|' + P.nrel.toFixed(2) + '|' + (sc === 0 ? vmap.map(v => v.toFixed(3)).join() : '') + '|' + x + '|' + (NV.ey || 0).toFixed(3) + ',' + (NV.dz || 1).toFixed(3);
+ const keyOf = (sc, x) => sc + '|' + asp.toFixed(3) + '|' + stampOf(sc) + '|' + (retro ? 1 : 0) + '|' + P.nrel.toFixed(2) + '|' + (sc === 0 ? vmap.map(v => v.toFixed(3)).join() : '') + '|' + x + '|' + (NV.ey || 0).toFixed(live ? 5 : 3) + ',' + (NV.dz || 1).toFixed(live ? 5 : 3);
  const tC = NV.t, bl = (tC / 4.3) % 1;
+ // the clock on the wall of the room shows your own time of day (seconds since the last noon or midnight)
+ const dNow = new Date(), clockS = window.__CLK !== undefined ? window.__CLK : (dNow.getHours() % 12) * 3600 + dNow.getMinutes() * 60 + dNow.getSeconds() + dNow.getMilliseconds() / 1000;
  // the eyes this screen shows: one eye, both (3D for you), or a phone
  const selX = ND * Math.tan(NV.th), stereo = !retro && !cam ? P.nstereo : 0;
  const obs = cam ? [{ x: selX }] : stereo ? [{ x: selX - IPD / 2 }, { x: selX + IPD / 2 }] : [{ x: selX + IPD / 2 }];
@@ -1379,7 +1426,10 @@ function neoStep(dt) {
    o.ss = [0, 0, 0];
    n3.forEach((q, i) => { const ti = EYES.indexOf(q.E); o.sx[i] = q.E.xe; o.se[i] = o.x - q.E.xe; o.st[i] = ti; o.ss[i] = slots.indexOf(q.E); o.sa[i] = 1; if (disp || Math.exp(-q.d * q.d * invS) > 0.002) need.add(ti); });
   }
-  for (const ti of need) { const E = EYES[ti], sc = sceneOf(progOf(E.p)), qz = live ? 2500 : 400, exq = Math.round(E.xe * qz) / qz, ui = !P.nuiown || E.p === NV.op ? uiA : 0; views.push({ tile: ti, per: 1, ex: exq, scene: sc, map: mapOf(sc), rel: P.nrel, ui, key: keyOf(sc, 'p' + exq + (ui ? uiKey : '')) }); }
+  /* with your real head the picture is drawn for your real eyes: for the point between them, or with 3D glasses
+     for each eye where it really is (they are further apart, in heights of a tablet, than in heights of a big set) */
+  const mine = E => live && E.p === NV.sel && !E.cam && stereo !== 3 ? E.e * ((stereo ? (NV.ipdL || IPD) : 0) - IPD) / 2 : 0;
+  for (const ti of need) { const E = EYES[ti], sc = sceneOf(progOf(E.p)), qz = live ? 40000 : 400, exq = Math.round((E.xe + mine(E)) * qz) / qz, ui = !P.nuiown || E.p === NV.op ? uiA : 0; views.push({ tile: ti, per: 1, ex: exq, scene: sc, map: mapOf(sc), rel: P.nrel, ui, key: keyOf(sc, 'p' + exq + (ui ? uiKey : '')) }); }
  } else if (bc) {
   tiles = K; const sc = sceneOf(prog);
   let v0 = 0, v1 = K - 1;
@@ -1403,7 +1453,7 @@ function neoStep(dt) {
  const tL = 0.85 / Math.max(1, rpsT * Nn), blur = 0.35 / neoBw() / tL * Ns * (retro ? 0.4 : 1);
  const integ = cam ? shut : (dtv + tauR) * s, dwell = tL / Ns;
  // speckle: the chirp inside a picture point gives about 185 independent patterns, and every further pass of the line a fresh set
- const spk = retro ? 0 : P.nspk ? 1 / Math.sqrt(1 + 185 * Math.min(1, integ / dwell) * Math.max(1, integ * NV.rps / nSlot)) : 0.72;
+ const spk = retro || (live && P.nspk) ? 0 : P.nspk ? 1 / Math.sqrt(1 + 185 * Math.min(1, integ / dwell) * Math.max(1, integ * NV.rps / nSlot)) : 0.72;
  const glare = clamp(0.5 / Math.max(win, 0.02), 0, 1.4) * (win < 30 ? 1 : 0);
  // where the brush is right now, and whose turn it is
  const curL = (turn + NV.ph) * Nn, cl1 = NV.ph * Nn, cf = cl1 - Math.floor(cl1), cu = cf / 0.85, onLine = cu < 1, spotX = (cu - 0.5) * asp;
@@ -1459,7 +1509,7 @@ function neoStep(dt) {
   }
   NEO.render({
    loupe,
-   uiZ, cw: cw2, ch: ch2, tC, ey: NV.ey || 0, Dsc: ND * (NV.dz || 1), jaw: NV.jaw, yaw: 0.34 * Math.sin(tC * 0.37), blink: bl < 0.035 ? Math.sin(bl / 0.035 * Math.PI) : 0,
+   uiZ, cw: cw2, ch: ch2, tC, clk: clockS, ey: NV.ey || 0, Dsc: ND * (NV.dz || 1), jaw: NV.jaw, yaw: 0.34 * Math.sin(tC * 0.37), blink: bl < 0.035 ? Math.sin(bl / 0.035 * Math.PI) : 0,
    tw, th, Nl, Nn, B, per: nSlot * Nn, tiles, views, K, asp, D: ND, th0, dth, retro: retro ? 1 : 0, duty: 0.85, invS,
    cur: curL, win, tau, rs: cam && P.nroll ? 0.033 * lensRate : 0, del: NV.del, bow: P.nbow ? 0 : 0.1, disp, blur: blur * tw / Ns,
    spk, glare, on: dark || (myBlink && !cam) ? 0 : NV.laser, bri: 0.55 + 0.9 * P.bri, sat: P.sat * 1.8, con: 0.5 + 0.83 * P.con, t: V.t, monoC: [1.15, 0.42, 0.13], passes

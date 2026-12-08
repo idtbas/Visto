@@ -10,7 +10,7 @@ const UW = 1280, UH = 712, F = 'Barlow, system-ui, sans-serif', MINT = '#8dffb8'
 const APPS = [
  { id: 'media', n: 'Mediathek', d: 'Dein eigenes Video, mit echter Tiefe', i: 'play' },
  { id: 'studio', n: 'Studio', d: 'Live aus dem Studio: der Kopf, der mitspricht', i: 'face' },
- { id: 'room', n: 'Raum 3D', d: 'Ein Zimmer hinter dem Glas, Kugeln davor', i: 'cube' },
+ { id: 'room', n: 'Raum 3D', d: 'Ein Wohnzimmer hinter dem Glas, der Ballon schwebt davor', i: 'cube' },
  { id: 'window', n: 'Fenster', d: 'Der Schirm wird zum Fenster in die Berge', i: 'mount' },
  { id: 'test', n: 'Testbild', d: 'Drei Ebenen in der Tiefe, zum Einstellen', i: 'test' },
  { id: 'music', n: 'Musik', d: 'Eigene Musik laden und dazu laufen lassen', i: 'note' },
