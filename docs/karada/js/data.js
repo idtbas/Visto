@@ -1,0 +1,85 @@
+// Laedt die kompakten Binaerdateien (quantisierte Meshes) und Texturen.
+import * as THREE from './three.module.min.js';
+const TYPES = { uint16: Uint16Array, uint8: Uint8Array, int8: Int8Array };
+const here = new URL('../data/', import.meta.url).href;
+let manifest = null;
+
+export async function loadManifest() {
+  manifest ??= await (await fetch(here + 'manifest.json')).json();
+  return manifest;
+}
+
+// Fortschritt ueber alle laufenden Downloads
+export const progress = { done: 0, total: 0, cb: null };
+async function fetchBin(name) {
+  const r = await fetch(here + name + '.json');
+  if (!r.ok) throw new Error(name + ' fehlt (' + r.status + ')');
+  const s = atob((await r.json()).d), a = new Uint8Array(s.length); // Base64 -> Bytes
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const b = a.buffer;
+  progress.done += b.byteLength;
+  progress.cb?.(progress.done);
+  return b;
+}
+
+function reader(buffer, heads) {
+  return (key, scale = true) => {
+    const h = heads[key];
+    if (!h) return null;
+    const raw = new TYPES[h.t](buffer, h.o, h.n);
+    if (h.lo) {
+      const out = new Float32Array(h.n);
+      for (let i = 0; i < h.n; i++) out[i] = raw[i] * h.sc[i % 3] + h.lo[i % 3];
+      return out;
+    }
+    if (h.q && scale) {
+      const out = new Float32Array(h.n);
+      for (let i = 0; i < h.n; i++) out[i] = raw[i] * h.q;
+      return out;
+    }
+    return raw;
+  };
+}
+const uvs = (u) => {
+  const o = new Float32Array(u.length);
+  for (let i = 0; i < u.length; i++) o[i] = (u[i] - 8192) / 8192;
+  return o;
+};
+
+const cache = new Map();
+const once = (key, fn) => {
+  if (!cache.has(key)) cache.set(key, fn().catch((e) => { cache.delete(key); throw e; }));
+  return cache.get(key);
+};
+
+/** Grundfigur 'f' oder 'm': Koerper, Schuhe, Gesicht */
+export const loadBase = (b) => once('base' + b, async () => {
+  const man = await loadManifest();
+  const [bb, hb] = await Promise.all([fetchBin(b), fetchBin(b + '_head')]);
+  const g = reader(bb, man[b].buf), h = reader(hb, man[b + 'h'].buf), hm = man[b + 'h'];
+  const mesh = (k) => ({ P: g(k + 'P'), U: uvs(g(k + 'U')), J: g(k + 'J'), W: g(k + 'W'), I: g(k + 'I') });
+  return {
+    id: b, bones: man[b].bones, parent: man[b].parent, joint: man[b].joint,
+    body: { ...mesh('body'), H: g('bodyH') },
+    head: {
+      P: h('P'), U: uvs(h('U')), J: h('J'), W: h('W'), I: h('I'), G: h('G'), groups: hm.groups, eye: hm.eye,
+      presets: hm.presets.map((_, i) => ({ d: h('S' + i), eye: hm.peye[i] })),
+      expr: Object.fromEntries(hm.expr.map((e) => [e, h('E_' + e)])), RB: h('RB'), RF: h('RF'),
+    },
+  };
+});
+
+export const loadHair = (n) => once('hair' + n, async () => {
+  const man = await loadManifest(), m = man.hair[n], g = reader(await fetchBin('hair_' + n), m.buf);
+  return { ...m, P: g('P'), U: uvs(g('U')), J: g('J'), W: g('W'), M: g('M'), I: g('I') };
+});
+
+export function loadTex(name, repeat = false) {
+  const key = 'tex' + name;
+  if (cache.has(key)) return cache.get(key);
+  const t = new THREE.TextureLoader().load(here + name + '.webp', () => { progress.cb?.(progress.done); });
+  t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  cache.set(key, t);
+  return t;
+}

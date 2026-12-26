@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Karada: Anime-Körper formen</title>
+<meta name="claude:search" content="Karada ist ein 3D-Figureneditor fürs Handy im Anime-Stil. Man formt Körper, Muskeln, Gesicht, Augen, Haare und Kleidung über Regler, wählt Posen und Bewegungen, und Haare, Stoff, Umhang, Schal und Rock schwingen mit echter Physik mit. Auch Character Creator, Avatar-Editor oder Anime-Modellblatt. Himmelblaue Bühne mit Kopfhöhen-Linien und weißem Bedienfeld.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5cc3e6">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage" tabindex="0" role="application" aria-label="3D-Figur. Wischen dreht, zwei Finger zoomen, Tippen stupst an. Mit den Pfeiltasten drehen.">
+    <canvas id="sheet" aria-hidden="true"></canvas>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div id="note" aria-hidden="true"><svg><path id="noteL"/><circle id="noteD" r="4"/></svg><div id="noteT"><b></b><span></span></div></div>
+    <button type="button" id="part" hidden></button>
+    <p id="tip" role="status"></p>
+  </div>
+
+  <header>
+    <div class="line">
+      <h1 id="name">Karada</h1>
+      <button type="button" class="ic" id="undo" aria-label="Rückgängig" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h7a4.500 4.500 0 0 1 0 9H8M8 8l3.500-3.500M8 8l3.500 3.500"/></svg></button>
+      <button type="button" class="ic" id="redo" aria-label="Wiederholen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8H9a4.500 4.500 0 0 0 0 9h7M16 8l-3.500-3.500M16 8l-3.500 3.500"/></svg></button>
+      <button type="button" class="ic" id="photo" aria-label="Foto machen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.300l1.500-2.500h6.400L16.700 8H20v11H4zM12 16.700a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg></button>
+      <button type="button" class="ic" id="menu" aria-label="Menü: speichern und teilen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+    <p id="sum" aria-live="off"></p>
+  </header>
+
+  <section id="dock">
+    <div id="tools">
+      <div class="views" role="group" aria-label="Ansicht"><button type="button" id="vorn">Vorn</button><button type="button" id="seite">Seite</button><button type="button" id="hinten">Hinten</button></div>
+      <button type="button" class="tool" id="hand" aria-pressed="false" aria-label="Anfassen: an Haaren und Stoff ziehen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6.200a1.400 1.400 0 0 1 2.800 0V11m0-6.300a1.400 1.400 0 0 1 2.800 0V11m0-5.300a1.400 1.400 0 0 1 2.800 0V11.500m0-3.300a1.400 1.400 0 0 1 2.800 0V14c0 4-2.300 6.500-5.900 6.500-2.700 0-4.200-1.300-5.500-3.500L4.200 13.500c-.7-1.300.9-2.500 2.100-1.400L8 13.800"/></svg></button>
+      <button type="button" class="tool" id="gust" aria-label="Windstoß"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500h10.400a2.500 2.500 0 1 0-2.500-2.500M3 13.500h15a2.500 2.500 0 1 1-2.500 2.500M3 17.500h7.300a1.900 1.900 0 1 1-1.900 1.900"/></svg></button>
+    </div>
+    <div id="panel">
+      <div class="bar"><div id="tabs" role="tablist" aria-label="Bereiche"></div><button type="button" class="ic" id="fold" aria-expanded="true" aria-controls="page" aria-label="Bedienfeld einklappen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg></button></div>
+      <div id="page" role="tabpanel" tabindex="-1"></div>
+    </div>
+  </section>
+
+  <div id="load"><b>Karada</b><span>Anime-Körper formen</span><i></i><p id="loadT" role="status">Modell wird geladen</p></div>
+</div>
+
+<dialog id="photoD" aria-labelledby="photoH">
+  <div class="dh"><h2 id="photoH">Foto</h2><button type="button" class="ic shut" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <img id="ph-img" alt="Foto deiner Figur">
+  <div class="opts"><label><input type="checkbox" id="ph-lines" checked> Maßlinien</label><label><input type="checkbox" id="ph-clear"> Ohne Hintergrund</label></div>
+  <button type="button" class="act main" id="ph-save" hidden>Bild sichern</button>
+  <p class="hint" id="ph-msg" role="status"></p>
+</dialog>
+
+<dialog id="menuD" aria-labelledby="menuH">
+  <div class="dh"><h2 id="menuH">Deine Figuren</h2><button type="button" class="ic shut" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="join"><input id="slotName" maxlength="24" placeholder="Name der Figur" aria-label="Name der Figur" autocomplete="off"><button type="button" class="act main" id="keep">Speichern</button></div>
+  <p class="hint" id="empty">Noch nichts gespeichert. Gespeicherte Figuren bleiben auf diesem Gerät.</p>
+  <ul id="slots"></ul>
+  <h3>Figur als Code weitergeben</h3>
+  <div class="join"><input id="code" readonly aria-label="Code deiner Figur"><button type="button" class="act" id="copy">Kopieren</button></div>
+  <div class="join"><input id="codeIn" placeholder="Code einfügen" aria-label="Code einfügen" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="act" id="paste">Laden</button></div>
+  <p class="hint" id="codeMsg" role="status"></p>
+  <claude-share hidden><button type="button" class="act wide">Seite teilen</button></claude-share>
+  <p class="hint credit">Grundmodelle, Gesichter und Haare stammen aus den VRoid-Beispielmodellen von pixiv (CC0) und wurden stark umgebaut. 3D mit three.js.</p>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

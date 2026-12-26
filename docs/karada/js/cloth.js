@@ -1,0 +1,81 @@
+// Stoffsimulation (Position Based Dynamics) fuer Umhang, Schal, Rock und Mantel.
+// Ein Gitter aus Massepunkten: Laengen bleiben erhalten, Koerperkapseln stossen ab, Wind drueckt auf die Flaeche.
+import * as THREE from './three.module.min.js';
+const SUB = 3; // Feinheit der gezeichneten Flaeche je Masche
+
+export class Sheet {
+  /** nx x ny Punkte; closed: Ring (Rock); width(j), drop: Ruhemasse in Metern */
+  constructor({ nx, ny, closed = false, width, drop, thick = .0022, pleats = 0, bend = .25, sub = SUB }) {
+    Object.assign(this, { nx, ny, closed, width, drop, thick, pleats, bend, sub }); const n = nx * ny; this.x = new Float32Array(n * 3); this.p = new Float32Array(n * 3); this.nr = new Float32Array(n * 3); this.fresh = true;
+    this.links();
+    // Zeichennetz: Vorder- und Rueckseite geschlossen, damit die Kontur funktioniert
+    const wx = closed ? nx : nx - 1, gx = (this.gx = wx * sub + 1), gy = (this.gy = (ny - 1) * sub + 1), m = gx * gy; this.P = new Float32Array(m * 6); this.N = new Float32Array(m * 6); const uv = new Float32Array(m * 4), df = new Float32Array(m * 2).fill(1, m), ix = [];
+    for (let s = 0; s < 2; s++) for (let b = 0; b < gy; b++) for (let a = 0; a < gx; a++) { const o = (s * m + b * gx + a) * 2; uv[o] = a / (gx - 1); uv[o + 1] = b / (gy - 1); }
+    for (let b = 0; b < gy - 1; b++) for (let a = 0; a < gx - 1; a++) { const q = b * gx + a; ix.push(q, q + gx, q + 1, q + 1, q + gx, q + gx + 1, m + q, m + q + 1, m + q + gx, m + q + 1, m + q + gx + 1, m + q + gx); }
+    const rim = (a, b) => ix.push(a, b, a + m, b, b + m, a + m); for (let a = 0; a < gx - 1; a++) { rim(a + 1 + (gy - 1) * gx, a + (gy - 1) * gx); rim(a, a + 1); } if (!closed) for (let b = 0; b < gy - 1; b++) { rim((b + 1) * gx, b * gx); rim(b * gx + gx - 1, (b + 1) * gx + gx - 1); }
+    const g = (this.geo = new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(this.N, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('def', new THREE.BufferAttribute(df, 1)); g.setIndex(m * 2 > 65535 ? new THREE.Uint32BufferAttribute(ix, 1) : new THREE.Uint16BufferAttribute(ix, 1));
+  }
+  /** Verbindungen: laengs, quer, diagonal, Biegung */
+  links() {
+    const { nx, ny, closed, width, drop, bend } = this, c = []; const id = (i, j) => (closed ? (i + nx) % nx : i) + j * nx, wx = closed ? nx : nx - 1; const w = (j) => width(j / (ny - 1)) / wx, h = drop / (ny - 1);
+    for (let j = 1; j < ny; j++) for (let i = 0; i < nx; i++) c.push([id(i, j - 1), id(i, j), h, 1, j === 1]);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < wx; i++) if (j) c.push([id(i, j), id(i + 1, j), w(j), .9, 0]);
+    for (let j = 1; j < ny; j++) for (let i = 0; i < wx; i++) { const q = (w(j) + w(j - 1)) / 2, d = Math.hypot(q, h), k = (w(j) - w(j - 1)) / 2; c.push([id(i, j - 1), id(i + 1, j), Math.hypot(q + k * 0, h) || d, .35, j === 1], [id(i + 1, j - 1), id(i, j), d, .35, j === 1]); }
+    for (let j = 2; j < ny; j++) for (let i = 0; i < nx; i++) c.push([id(i, j - 2), id(i, j), h * 2, bend, j === 2]);
+    for (let j = 1; j < ny; j++) for (let i = 0; i < (closed ? nx : nx - 2); i++) c.push([id(i, j), id(i + 2, j), w(j) * 2, bend * .6, 0]);
+    this.c = c;
+  }
+  retune({ width, drop }) { this.width = width; this.drop = drop; this.links(); }
+  /** Impuls auf Punkte in der Naehe */
+  kick(at, dir, r, s) { const { x, p, nx } = this; for (let i = nx; i < x.length / 3; i++) { const q = i * 3, d = Math.hypot(x[q] - at.x, x[q + 1] - at.y, x[q + 2] - at.z), w = Math.max(0, 1 - d / r) ** 1.5 * s + s * .12; p[q] -= dir.x * w; p[q + 1] -= dir.y * w; p[q + 2] -= dir.z * w; } }
+  init(pins, dir) { // haengt zu Beginn gerade nach unten, leicht nach aussen
+    const { nx, ny, x, p } = this, h = (this.drop * this.s) / (ny - 1); let cx = 0, cz = 0; for (const q of pins) { cx += q.x / nx; cz += q.z / nx; }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const o = (i + j * nx) * 3, q = pins[i]; let ox = dir ? dir.x : q.x - cx, oz = dir ? dir.z : q.z - cz; const l = Math.hypot(ox, oz) || 1, f = this.closed || !dir ? .45 : .16; x[o] = q.x + ox / l * h * j * f; x[o + 1] = q.y - h * j * Math.sqrt(1 - f * f); x[o + 2] = q.z + oz / l * h * j * f; } p.set(x); this.fresh = false;
+  }
+  /** cols: [ax,ay,az,bx,by,bz,ra,rb] in Weltkoordinaten */
+  step(dt, pins, cols, o) {
+    this.s = o.scale; if (this.fresh) this.init(pins, o.dir); const { x, p, nx, ny, c, nr } = this, n = nx * ny, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .034) / sub, s = o.scale; if (h <= 0) return;
+    for (let st = 0; st < sub; st++) {
+      this.normalsCoarse(); const g = -9.8 * o.grav * h * h, dm = Math.pow(.972, h * 90), cd = 1.7 * o.light;
+      for (let i = nx; i < n; i++) { const q = i * 3; let vx = (x[q] - p[q]) * dm, vy = (x[q + 1] - p[q + 1]) * dm, vz = (x[q + 2] - p[q + 2]) * dm; const mx = .055 * s * (h * 60); const vl = Math.hypot(vx, vy, vz); if (vl > mx) { const k = mx / vl; vx *= k; vy *= k; vz *= k; }
+        const gust = 1 + .55 * Math.sin(o.t * 5.1 + x[q + 1] * 7 + x[q] * 5) + .3 * Math.sin(o.t * 11.3 + x[q] * 13); const wx = o.wind.x * gust - vx / h, wy = (o.wind.y || 0) - vy / h, wz = o.wind.z * gust - vz / h, d = (nr[q] * wx + nr[q + 1] * wy + nr[q + 2] * wz) * cd * h * h; p[q] = x[q]; p[q + 1] = x[q + 1]; p[q + 2] = x[q + 2]; const lim = .02 * s, dd = Math.max(-lim, Math.min(lim, d)); x[q] += vx + nr[q] * dd; x[q + 1] += vy + g + nr[q + 1] * dd; x[q + 2] += vz + nr[q + 2] * dd; }
+      for (let i = 0; i < nx; i++) { const q = i * 3; p[q] = x[q]; p[q + 1] = x[q + 1]; p[q + 2] = x[q + 2]; x[q] = pins[i].x; x[q + 1] = pins[i].y; x[q + 2] = pins[i].z; }
+      for (let it = 0; it < 5; it++) {
+        for (let k = 0; k < c.length; k++) { const [a, b, L, w, pin] = c[k], i = a * 3, j = b * 3; const dx = x[j] - x[i], dy = x[j + 1] - x[i + 1], dz = x[j + 2] - x[i + 2], l = Math.hypot(dx, dy, dz) || 1e-6; let f = (l - L * s) / l * w; if (w < .5 && f < 0 && w !== .35) f *= .6; if (pin) { x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } else { f *= .5; x[i] += dx * f; x[i + 1] += dy * f; x[i + 2] += dz * f; x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } }
+        if (it > 2) this.collide(cols, o);
+      }
+    }
+    this.draw();
+  }
+  collide(cols, o) {
+    const { x, p, nx, ny, closed } = this, n = nx * ny, m = (o.margin ?? .009) * o.scale, wx = closed ? nx : nx - 1;
+    // Maschenmitten: sonst rutschen Knie und Ellbogen zwischen den Punkten durch
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < wx; i++) { const a = (i + j * nx) * 3, b = ((i + 1) % nx + j * nx) * 3, c = a + nx * 3, d = b + nx * 3; let X = (x[a] + x[b] + x[c] + x[d]) / 4, Y = (x[a + 1] + x[b + 1] + x[c + 1] + x[d + 1]) / 4, Z = (x[a + 2] + x[b + 2] + x[c + 2] + x[d + 2]) / 4, sx = 0, sy = 0, sz = 0;
+      for (let k = 0; k < cols.length; k++) { const q = cols[k], ex = q[3] - q[0], ey = q[4] - q[1], ez = q[5] - q[2], l2 = ex * ex + ey * ey + ez * ez; let t = l2 ? ((X - q[0]) * ex + (Y - q[1]) * ey + (Z - q[2]) * ez) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const dx = X - q[0] - ex * t, dy = Y - q[1] - ey * t, dz = Z - q[2] - ez * t, r = q[6] + (q[7] - q[6]) * t + m * Math.min(.85, .1 + j * .24), d2 = dx * dx + dy * dy + dz * dz; if (d2 < r * r) { const f = r / (Math.sqrt(d2) || 1e-6) - 1; sx += dx * f; sy += dy * f; sz += dz * f; X += dx * f; Y += dy * f; Z += dz * f; } }
+      if (sx || sy || sz) for (const q of j ? [a, b, c, d] : [c, d]) { x[q] += sx; x[q + 1] += sy; x[q + 2] += sz; } }
+    for (let i = nx; i < n; i++) { const q = i * 3, mr = m * Math.min(1, .15 + (i / nx | 0) * .24); let X = x[q], Y = x[q + 1], Z = x[q + 2]; // oben liegt der Stoff enger an
+      for (let k = 0; k < cols.length; k++) { const c = cols[k], ex = c[3] - c[0], ey = c[4] - c[1], ez = c[5] - c[2], l2 = ex * ex + ey * ey + ez * ez; let t = l2 ? ((X - c[0]) * ex + (Y - c[1]) * ey + (Z - c[2]) * ez) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const dx = X - c[0] - ex * t, dy = Y - c[1] - ey * t, dz = Z - c[2] - ez * t, r = c[6] + (c[7] - c[6]) * t + mr, d2 = dx * dx + dy * dy + dz * dz; if (d2 < r * r) { const d = Math.sqrt(d2) || 1e-6, f = r / d - 1; X += dx * f; Y += dy * f; Z += dz * f; const fr = .25; p[q] += (X - p[q]) * fr * .3; p[q + 1] += (Y - p[q + 1]) * fr * .3; p[q + 2] += (Z - p[q + 2]) * fr * .3; } }
+      if (Y < .006) { Y = .006; p[q] += (X - p[q]) * .5; p[q + 2] += (Z - p[q + 2]) * .5; } x[q] = X; x[q + 1] = Y; x[q + 2] = Z; }
+  }
+  normalsCoarse() { const { x, nr, nx, ny, closed } = this; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = (closed ? (i + 1) % nx : Math.min(nx - 1, i + 1)) + j * nx, b = (closed ? (i + nx - 1) % nx : Math.max(0, i - 1)) + j * nx, c = i + Math.min(ny - 1, j + 1) * nx, d = i + Math.max(0, j - 1) * nx; const ux = x[a * 3] - x[b * 3], uy = x[a * 3 + 1] - x[b * 3 + 1], uz = x[a * 3 + 2] - x[b * 3 + 2], vx = x[c * 3] - x[d * 3], vy = x[c * 3 + 1] - x[d * 3 + 1], vz = x[c * 3 + 2] - x[d * 3 + 2]; let X = vy * uz - vz * uy, Y = vz * ux - vx * uz, Z = vx * uy - vy * ux; const l = Math.hypot(X, Y, Z) || 1, o = (i + j * nx) * 3; nr[o] = X / l; nr[o + 1] = Y / l; nr[o + 2] = Z / l; } }
+  /** glatte Flaeche: Catmull-Rom in beide Richtungen */
+  draw() {
+    const { x, nx, ny, gx, gy, closed, sub, P, N } = this, m = gx * gy, T = (this.T ??= new Float32Array(gx * ny * 3)); const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); const ci = (i) => (closed ? (i + nx) % nx : i < 0 ? 0 : i > nx - 1 ? nx - 1 : i);
+    for (let j = 0; j < ny; j++) for (let a = 0; a < gx; a++) { let i = Math.floor(a / sub), t = (a % sub) / sub; if (!closed && i > nx - 2) { i = nx - 2; t = 1; } const q = [ci(i - 1), ci(i), ci(i + 1), ci(i + 2)].map((k) => (k + j * nx) * 3); for (let k = 0; k < 3; k++) T[(j * gx + a) * 3 + k] = cr(x[q[0] + k], x[q[1] + k], x[q[2] + k], x[q[3] + k], t); }
+    for (let b = 0; b < gy; b++) { let j = Math.floor(b / sub), t = (b % sub) / sub; if (j > ny - 2) { j = ny - 2; t = 1; } const J = [Math.max(0, j - 1), j, j + 1, Math.min(ny - 1, j + 2)]; for (let a = 0; a < gx; a++) for (let k = 0; k < 3; k++) P[(b * gx + a) * 3 + k] = cr(T[(J[0] * gx + a) * 3 + k], T[(J[1] * gx + a) * 3 + k], T[(J[2] * gx + a) * 3 + k], T[(J[3] * gx + a) * 3 + k], t); }
+    const nrm = (amp) => { for (let b = 0; b < gy; b++) for (let a = 0; a < gx; a++) { const A = (closed ? (a + 1) % (gx - 1) : Math.min(gx - 1, a + 1)) + b * gx, B = (closed ? (a - 1 + gx - 1) % (gx - 1) : Math.max(0, a - 1)) + b * gx, C = a + Math.min(gy - 1, b + 1) * gx, D = a + Math.max(0, b - 1) * gx; const ux = P[A * 3] - P[B * 3], uy = P[A * 3 + 1] - P[B * 3 + 1], uz = P[A * 3 + 2] - P[B * 3 + 2], vx = P[C * 3] - P[D * 3], vy = P[C * 3 + 1] - P[D * 3 + 1], vz = P[C * 3 + 2] - P[D * 3 + 2]; let X = vy * uz - vz * uy, Y = vz * ux - vx * uz, Z = vx * uy - vy * ux; const l = Math.hypot(X, Y, Z) || 1, o = (b * gx + a) * 3; N[o] = X / l; N[o + 1] = Y / l; N[o + 2] = Z / l; } };
+    nrm(); if (this.pleats) { for (let b = 0; b < gy; b++) for (let a = 0; a < gx; a++) { const o = (b * gx + a) * 3, f = (a / (gx - 1)) * this.pleats % 1, w = (Math.abs(f - .5) * 4 - 1) * .0065 * this.s * Math.min(1, b / gy * 1.6 + .15); for (let k = 0; k < 3; k++) P[o + k] += N[o + k] * w; } nrm(); }
+    const th = this.thick * this.s; for (let i = 0; i < m; i++) { const o = i * 3, q = (i + m) * 3; for (let k = 0; k < 3; k++) { const n = N[o + k], v = P[o + k]; P[q + k] = v - n * th; N[q + k] = -n; P[o + k] = v + n * th; } } this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
+  }
+  dispose() { this.geo.dispose(); }
+}
+
+/** Gedaempfte Feder im Raum: Nachschwingen von Gewebe und Saeumen */
+export class Spring {
+  constructor() { this.x = new THREE.Vector3(); this.v = new THREE.Vector3(); this.o = new THREE.Vector3(); this.fresh = true; }
+  step(target, hz, damp, dt, max, push) {
+    if (this.fresh || this.x.distanceToSquared(target) > 4) { this.x.copy(target); this.v.set(0, 0, 0); this.fresh = false; } const w = hz * 6.283, n = 3, h = Math.min(dt, .034) / n;
+    for (let i = 0; i < n; i++) { for (const k of ['x', 'y', 'z']) { this.v[k] += (w * w * (target[k] - this.x[k]) - 2 * damp * w * this.v[k] + (push ? push[k] : 0)) * h; this.x[k] += this.v[k] * h; } }
+    this.o.copy(this.x).sub(target); const l = this.o.length(); if (l > max) { const soft = max * Math.tanh(l / max); this.o.multiplyScalar(soft / l); this.x.copy(target).add(this.o); } return this.o;
+  }
+}
