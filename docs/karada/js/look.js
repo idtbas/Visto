@@ -10,7 +10,7 @@ export const U = { // gemeinsam fuer alle Materialien
   uPx: { value: 1 }, uSoft: { value: .035 }, uTint: { value: V3(1, 1, 1) }, uShTint: { value: V3(1, 1, 1) }, uRim: { value: 1 },
   uLineW: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   // Kleiderschnitt: siehe wear.js
-  uTopOn: { value: 1 }, uTA: { value: new THREE.Vector4() }, uTB: { value: new THREE.Vector4() }, uBotOn: { value: 1 }, uBA: { value: new THREE.Vector4() }, uShoe: { value: 0 }, uNeck: { value: 0 }, uRand: { value: new THREE.Vector2() }, uPony: { value: V3() }, uVorn: { value: V3() }, uNA: { value: new THREE.Vector4() },
+  uTopOn: { value: 1 }, uTA: { value: new THREE.Vector4() }, uTB: { value: new THREE.Vector4() }, uBotOn: { value: 1 }, uBA: { value: new THREE.Vector4() }, uShoe: { value: 0 }, uNeck: { value: 0 }, uRand: { value: V3() }, uPony: { value: V3() }, uVorn: { value: V3() }, uNA: { value: new THREE.Vector4() },
   uJ: { value: Array.from({ length: 7 }, () => V3()) }, uHem: { value: Array.from({ length: 5 }, () => V3()) }, uWind: { value: new THREE.Vector4() }, // Physik
   uFA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFL: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFT: { value: new THREE.Vector4() }, uFK: { value: new THREE.Vector2(.01, .5) }, // Muskelspiel
   uBendA: { value: new THREE.Vector4() }, uBendB: { value: new THREE.Vector4() }, // Beugung fuer die Falten: Ellenbogen und Knie (links, rechts), gehobene Arme und gebeugte Huefte
@@ -90,6 +90,9 @@ void main(){
   #ifdef FACE
   wd*=zone.w>.5?smoothstep(.055,-.005,zone.z)*.8+.0:0.;
   #endif
+  #ifdef SKIN
+  wd*=1.-.6*exp(-pow((zone.y-2.)/.09,2.)); // Handgelenk
+  #endif
   #if defined(SKIN)||(defined(CLOTH)&&!defined(SHEET)&&!defined(FORM))
   wd*=1.-.95*exp(-pow((zone.y-.04)/.13,2.)-pow((zone.x-2.25)/.38,2.)); // Achsel
   #endif
@@ -140,7 +143,10 @@ vec3 finish(vec3 anime,vec3 fig,float lit,float base){
 uniform vec3 uCol2,uCol2S,uCol3,uCol3S; uniform float uGlow;
 #endif
 #ifdef SKIN
-uniform sampler2D uMap,uMus,uAna,uVeinT; uniform float uGloss,uLines,uBone,uVein,uPat; uniform vec3 uPatC;
+uniform sampler2D uMap,uMus,uAna,uVeinT;
+// Relief in fester Groesse auf der Haut weichzeichnen, egal wie nah die Kamera ist
+vec3 weich(sampler2D t,vec2 u,float l){ vec2 r=vec2(.45,.25)*exp2(l)/1024.; return (texture2DLodEXT(t,u+r,l).rgb+texture2DLodEXT(t,u-r,l).rgb)*.5; }
+uniform float uGloss,uLines,uBone,uVein,uPat; uniform vec3 uPatC;
 #endif
 #ifdef FACE
 uniform sampler2D uMap; uniform vec3 uPony,uVorn; uniform float uGloss,uBlush,uMark,uLipA; uniform vec3 uBlushCol,uLip,uMarkC; uniform vec4 uFU;
@@ -149,7 +155,7 @@ uniform sampler2D uMap; uniform vec3 uPony,uVorn; uniform float uGloss,uBlush,uM
 uniform sampler2D uMap,uCap; uniform vec3 uTip,uTipSh,uAcc,uAccS; uniform float uTipA,uGloss,uCapId,uAccN,uHide,uStrA; uniform vec3 uStr,uStrS; varying float vMat; varying float vHy; uniform vec2 uHR;
 #endif
 #ifdef CLOTH
-uniform float uKind,uFold,uPat,uNeck; uniform vec2 uRand; uniform vec4 uSheet; uniform vec3 uCol2,uCol2S,uCol3,uCol3S;
+uniform float uKind,uFold,uPat,uNeck; uniform vec3 uRand; uniform vec4 uSheet; uniform vec3 uCol2,uCol2S,uCol3,uCol3S;
 float legSide(){ float t=clamp(vZone.z,0.,2.); vec2 c=mix(uSheet.xz,uSheet.yw,min(t,1.)); float a=abs(atan(vRest.z-c.y,abs(vRest.x)-c.x)); return smoothstep(.75,.25,a); }
 float motif(float k,vec4 q,vec3 r,vec3 n){ vec2 p=q.y>.02?vec2(q.y*.26,atan(r.z+.025,r.y-1.36)*.045):vec2(r.y,abs(n.z)>.45?r.x:r.x*.4+r.z*sign(r.x));
   if(k<1.5)return step(.5,fract(p.x*24.)); if(k<2.5)return step(.60,fract(p.y*30.)); if(k<3.5){ vec2 f=fract(p*21.); return clamp(step(.62,f.x)*.6+step(.62,f.y)*.6,0.,1.); }
@@ -252,11 +258,11 @@ void main(){
   vec3 H=normalize(L+V); vec3 emi=vec3(0.);
   #ifdef SKIN
     float ct=uTopOn>.5?cutTop(vZone,vRest.z):-1.,cb=uBotOn>.5?cutBot(vZone):-1.; if(ct>.018||cb>.018)discard; if(uShoe>.5&&vZone.z>uShoe)discard;
-    vec3 d=texture2D(uMap,vUv).rgb*1.02; vec3 m=texture2D(uMus,vUv).rgb; vec2 g=(m.rg-.50196)*1.8;
-    vec3 an=texture2D(uAna,vUv).rgb; g=g*vDef*1.15+(an.rg-.50196)*3.*uBone; float vn=0.; if(uVein>.01){ const float px=1./1024.; vn=texture2D(uVeinT,vUv).r; g-=vec2(texture2D(uVeinT,vUv+vec2(px,0.)).r-texture2D(uVeinT,vUv-vec2(px,0.)).r,texture2D(uVeinT,vUv+vec2(0.,px)).r-texture2D(uVeinT,vUv-vec2(0.,px)).r)*uVein*.85; }
+    vec3 d=texture2D(uMap,vUv).rgb*1.02; vec3 m=texture2D(uMus,vUv).rgb; float lo=log2(max(1.,max(length(dFdx(vUv)),length(dFdy(vUv)))*1024.)); vec3 mw=weich(uMus,vUv,max(1.2,lo)); vec2 g=(mw.rg-.50196)*1.8; // Relief weicher abtasten: ruhige, gezeichnete Schattenkanten
+    vec3 an=texture2D(uAna,vUv).rgb; vec3 aw=weich(uAna,vUv,max(2.3,lo)); g=g*vDef*1.15+(aw.rg-.50196)*3.*uBone; float vn=0.; if(uVein>.01){ const float px=1./1024.; vn=texture2D(uVeinT,vUv).r; g-=vec2(texture2D(uVeinT,vUv+vec2(px,0.)).r-texture2D(uVeinT,vUv-vec2(px,0.)).r,texture2D(uVeinT,vUv+vec2(0.,px)).r-texture2D(uVeinT,vUv-vec2(0.,px)).r)*uVein*.85; }
     N=bump(N,vW,vUv,g); float val=max(m.b*clamp(vDef*1.5,0.,1.),0.);
     d=mix(vec3(1.),d,.80); base*=d; sh1*=mix(vec3(1.),d,.6); sh2*=mix(vec3(1.),d,.5);
-    ao=val*.20*vDef+an.b*uBone*.11; line=max(smoothstep(.42,.92,val)*uLines*.50,smoothstep(.55,1.,an.b)*uLines*uBone*.34); sss=1.; base*=mix(vec3(1.),vec3(.93,.95,1.),vn*uVein*.7);
+    ao=max(mw.b*clamp(vDef*1.5,0.,1.),0.)*.20*vDef+aw.b*uBone*.055; line=max(smoothstep(.42,.92,val)*uLines*.50,smoothstep(.55,1.,an.b)*uLines*uBone*.34); sss=1.; base*=mix(vec3(1.),vec3(.93,.95,1.),vn*uVein*.7);
     if(uPat>.5){ float k=pattern(uPat,vZone,vRest); base=mix(base,base*uPatC*1.12,k); sh1=mix(sh1,sh1*uPatC,k); sh2=mix(sh2,sh2*uPatC,k); }
     float cc=max(ct,cb); ao+=smoothstep(-.016,-.001,cc)*.24;
     spec=smoothstep(.0,1.,pow(max(dot(N,H),0.),36.))*uGloss*.50; soft*=1.15;
@@ -278,7 +284,7 @@ void main(){
     #if defined(SHEET)||defined(FORM)
     float cu=1.;
     #else
-    float cu=uKind<9.?cutTop(vZone,vRest.z):cutBot(vZone); if(cu<0.||uNeck>.5&&uKind<9.&&cu<.004&&vZone.x>2.&&vZone.w<.1&&vZone.y<.02||uRand.x>.5&&uKind<9.&&cu<.003&&vZone.x<2.05&&vZone.y<.02||uRand.y>.5&&uKind>9.&&cu<.009&&vZone.x>.3)discard;
+    float cu=uKind<9.?cutTop(vZone,vRest.z):cutBot(vZone); if(cu<0.||uNeck>.5&&uKind<9.&&cu<.004&&vZone.x>2.&&vZone.w<.1&&vZone.y<.02||uRand.x>.5&&uKind<9.&&cu<.003&&vZone.x<2.05&&vZone.y<.02||uRand.y>.5&&uKind>9.&&cu<.009&&vZone.x>.3||uRand.z>.5&&uKind<1.5&&cu<.0025&&vZone.w>.1&&vZone.x>1.75)discard;
     #endif
     vec4 q=vZone; float ps=0.,rib=0.; 
     // Falten: zusaetzliche Stoerung der Normalen dort, wo Stoff sich staucht
@@ -291,7 +297,7 @@ void main(){
     // Muster
     if(uKind>8.5||uKind<8.5){
       float side=1.;
-      if(uKind<1.5)ps=cuff;                                        // Sport-Top, Tank: farbiger Saum
+      if(uKind<1.5)ps=cuff*(1.-uNeck*step(2.,q.x)*step(q.w,.1))*(1.-uRand.x*step(q.x,2.05)*step(q.y,.0))*(1.-uRand.z*step(.1,q.w)*step(1.75,q.x));                                        // Sport-Top, Tank: farbiger Saum
       else if(uKind<2.5)ps=cuff*step(q.x,2.2)*0.+step(q.x,-9.);
       else if(uKind<3.5)ps=max(step(abs(q.y-.30),.045)*step(.02,q.y),step(abs(q.y-.46),.02)*step(.02,q.y));       // Langarm: Ringe
       else if(uKind<4.5){ // Anzug: Paneele
@@ -310,9 +316,9 @@ void main(){
     #endif
     if(uKind>19.5&&uKind<20.5){ float q=vZone.x*.16+vZone.w*.35+.05*sin(vZone.w*5.); float f=fract(q*2.); ao+=smoothstep(.10,.0,min(f,1.-f))*.20; f=fract(vZone.x/6.2832*2.+.12*sin(vZone.w*2.)); seam=max(seam,smoothstep(.035,.0,min(f,1.-f))*.8); } 
     #ifndef SHEET
-    if(uKind>9.5&&uKind<14.5&&uBA.z>.5){ float d=(uBA.x-vZone.x)*.18; ps=max(ps,step(d,.028)*step(.0,d)); seam=max(seam,smoothstep(.0014,.0004,abs(d-.028))); ps*=1.-step(abs(d-.014),.0016)*.0; }
+    if(uKind>9.5&&uKind<14.5&&uBA.z>.5&&uRand.y<.5){ float d=(uBA.x-vZone.x)*.18; ps=max(ps,step(d,.028)*step(.0,d)); seam=max(seam,smoothstep(.0014,.0004,abs(d-.028))); ps*=1.-step(abs(d-.014),.0016)*.0; }
     if(uKind>20.5&&uKind<21.5){ ps=step(abs(vZone.x-.935),.028); ao+=smoothstep(.35,.0,vZone.x)*.12; }
-    if(uKind>25.5){ float f=abs(fract(vUv.x*88.)-.5),g=fwidth(vUv.x*88.),m=smoothstep(.10,.17,vZone.x)*smoothstep(.90,.83,vZone.x); rib=mix(.20,.62*smoothstep(.30,.12,f)+.06,m*smoothstep(.55,.25,g)); seam=max(seam,max(smoothstep(.045,.015,abs(vZone.x-.12)),smoothstep(.055,.02,abs(vZone.x-.88)))*1.5); }
+    if(uKind>25.5){ float f=abs(fract(vZone.w)-.5),g=fwidth(vZone.w),m=smoothstep(.10,.17,vZone.x)*smoothstep(.90,.83,vZone.x); rib=mix(.16,.40*smoothstep(.32,.10,f)+.06,m*smoothstep(.55,.25,g)); seam=max(seam,max(smoothstep(.045,.015,abs(vZone.x-.12)),smoothstep(.055,.02,abs(vZone.x-.88)))*1.5); }
     else if(uKind>24.5){ float d=(vZone.x-uNA.x)/(uNA.y-uNA.x); ps=step(abs(d-.5),.09); }
     #endif
     base=mix(uColor,uShade,rib); sh1=uShade*(1.-rib*.16);
@@ -454,17 +460,17 @@ const frag = FRAG.replace('#include <common>', '#include <common>\n#include <pac
 
 const bakeFrag = frag.replace('cutTop(vZone,vRest.z)>.004)discard;', 'cutTop(vZone,vRest.z)>.02)discard ;').replace('cutBot(vZone)>.004)discard;', 'cutBot(vZone)>.02)discard ;').replace('if(ct>.018||cb>.018)discard;', 'if(ct>.02||cb>.02)discard ;').replace(/discard;/g, '{}').replace(/gl_FrontFacing/g, 'true');
 /** Schreibt die Farben eines Materials in Texturkoordinaten (Attribut buv) – fuer den 3D-Export */
-export const bakeMat = (src, mode = 0, soft = 1) => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: bakeFrag, defines: { ...src.defines, BAKE: 1 }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { ...src.uniforms, uOff: { value: new THREE.Vector2() }, uBk: { value: mode }, uBs: { value: soft } }, extensions: { derivatives: true } });
+export const bakeMat = (src, mode = 0, soft = 1) => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: bakeFrag, defines: { ...src.defines, BAKE: 1 }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { ...src.uniforms, uOff: { value: new THREE.Vector2() }, uBk: { value: mode }, uBs: { value: soft } }, extensions: { derivatives: true, shaderTextureLOD: true } });
 
 export function toon(kind, uniforms = {}, o = {}) {
   const defines = { [kind]: 1, ...(o.defines || {}) };
   return new THREE.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag, defines, side: o.side ?? THREE.FrontSide,
-    uniforms: { ...U, ...own({ uColor: V3(1, 1, 1), uShade: V3(.8, .7, .7), uShade2: V3(.6, .5, .5), uLine: V3(.2, .1, .1), uPush: 0, ...uniforms }) }, extensions: { derivatives: true }, ...(o.mat || {}),
+    uniforms: { ...U, ...own({ uColor: V3(1, 1, 1), uShade: V3(.8, .7, .7), uShade2: V3(.6, .5, .5), uLine: V3(.2, .1, .1), uPush: 0, ...uniforms }) }, extensions: { derivatives: true, shaderTextureLOD: true }, ...(o.mat || {}),
   });
 }
 export function outline(kind, src, width = 1, extra = {}) {
-  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, defines: { [kind]: 1, OUTLINE: 1, OUTLINE_W: width.toFixed(2), ...extra }, side: THREE.BackSide, uniforms: { ...src.uniforms }, extensions: { derivatives: true } });
+  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, defines: { [kind]: 1, OUTLINE: 1, OUTLINE_W: width.toFixed(2), ...extra }, side: THREE.BackSide, uniforms: { ...src.uniforms }, extensions: { derivatives: true, shaderTextureLOD: true } });
 }
 export function eyeMat(map, mode, o = {}) {
   return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: EYEF, defines: { PUSH: 1 }, transparent: mode !== 1 && mode !== 4, depthWrite: mode === 1 || mode === 4, side: THREE.DoubleSide,
