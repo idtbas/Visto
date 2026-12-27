@@ -1,0 +1,1 @@
+import fs from 'fs';const S='/tmp/claude-0/s/361816611995/scratchpad/',n=JSON.parse(fs.readFileSync(S+'earset/netz.json'));fs.writeFileSync(S+'app/js/mund.js',fs.readFileSync(S+'work/mund.src.js','utf8').replace('/*NETZ*/null',JSON.stringify(n).replace(/"(\w+)":/g,'$1:').replace(/([,\[:-])0\./g,'$1.')));

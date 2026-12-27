@@ -8,13 +8,15 @@ const G = 9.80665, wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v)), AX = { ya
 /** Bringt die Messwerte in Apples Zaehlweise. Drehen und Nicken koennen je nach Fassung der App umgekehrt gezaehlt sein, die Drehrate nie:
  *  Laufen Winkel und Drehrate auseinander, wird das Vorzeichen gewechselt (turn meldet, welche Achse). */
 export class Sinn {
-  constructor(turn) { this.turn = turn; this.s = { yaw: -1, pitch: -1, roll: 1 }; this.k = { yaw: 0, pitch: 0, roll: 0 }; this.l = null; }
+  constructor(turn) { this.turn = turn; this.s = { yaw: -1, pitch: -1, roll: 1 }; this.k = { yaw: 0, pitch: 0, roll: 0 }; this.l = null; this.u = 1; this.q = 0; this.n = 0; }
   take(v, t) {
     const l = this.l; if (l && t <= l.t) return null; if (!['yaw', 'pitch', 'roll'].every((c) => Number.isFinite(v?.[c]))) return null; const dt = l ? (t - l.t) / 1000 : 9; this.l = { t, yaw: v.yaw, pitch: v.pitch, roll: v.roll };
     const w = Object.fromEntries(Object.entries(AX).map(([c, k]) => [c, +v[k] || 0])), top = Math.max(...Object.values(w).map(Math.abs));
     if (dt < .3 && top > .2) for (const c in AX) if (Math.abs(w[c]) > top * .7) { const d = wrap(v[c] - l[c]); if (Math.abs(d) > .6) continue; this.k[c] = Math.max(-.3, Math.min(.3, this.k[c] + d * w[c])); if (Math.abs(this.k[c]) > .02 && Math.sign(this.k[c]) !== this.s[c]) { this.s[c] *= -1; this.turn(c); } }
     const has = ['accelerationX', 'rotationRateX'].every((k) => Number.isFinite(v[k]));
-    return { yaw: v.yaw * this.s.yaw, pitch: v.pitch * this.s.pitch, roll: v.roll * this.s.roll, a: has && [v.accelerationX / G, v.accelerationY / G, v.accelerationZ / G], r: has && [w.pitch, w.roll, w.yaw] };
+    // Beschleunigung kommt laut Beschreibung in m/s², je nach Einstellung der App vielleicht in g: am Kopf liegt das Verhaeltnis zur Drehrate nie unter 0,03 g je rad/s
+    const a = has && ['X', 'Y', 'Z'].map((c) => v['acceleration' + c] / G), r = has && [w.pitch, w.roll, w.yaw]; if (has) { const h = Math.hypot(...r), b = Math.hypot(...a); if (h > .1 && b > 0) { this.n++; this.q += (Math.log10(b / h) - this.q) / Math.min(this.n, 200); if (this.n > 60) this.u = this.q < -1.72 ? G : 1; } }
+    return { yaw: v.yaw * this.s.yaw, pitch: v.pitch * this.s.pitch, roll: v.roll * this.s.roll, a: a && a.map((c) => c * this.u), r, t, side: v.devicelocation === 'right' ? 'right' : 'left' };
   }
 }
 
