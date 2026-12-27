@@ -32,7 +32,7 @@ float h1(vec2 p){p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(
 vec3 bild(vec2 u){ if(uCa<.01)return texture2D(uM,u).rgb; vec2 d=(u-.5)*uCa*.0042; return vec3(texture2D(uM,u+d).r,texture2D(uM,u).g,texture2D(uM,u-d).b); }
 void main(){ vec2 u=vU; vec3 c=bild(u);
   if(uDof>.5){ vec4 b=texture2D(uD,u); float k=abs(coc(ent(texture2D(uZ,u).r))),n=max(0.,1.-b.a*2.); c=mix(c,b.rgb,max(smoothstep(.06,.30,k),smoothstep(.10,.45,n))); }
-  vec3 g=texture2D(uG,u).rgb; c=1.-(1.-min(c,1.))*(1.-min(g*uGlow*.55,1.)); c=mix(c,1.-(1.-c)*(1.-min(texture2D(uG,u).rgb*1.2,1.)),uWeich*.6); c=mix(c,max(c,c*.5+g*.8),uWeich*.5);
+  vec3 g=texture2D(uG,u).rgb; g*=1.-.74*smoothstep(.42,.92,max(c.r,max(c.g,c.b))); /* Schein faellt auf Dunkles, helle Flaechen (Gesichter!) brennen nicht aus */ c=1.-(1.-min(c,1.))*(1.-min(g*uGlow*.55,1.)); c=mix(c,1.-(1.-c)*(1.-min(g*1.2,1.)),uWeich*.6); c=mix(c,max(c,c*.5+g*.8),uWeich*.5);
   if(uSch>.01){ vec2 d=(u-uSchO)*vec2(uAsp,1.); float r=length(d),a=atan(d.y,d.x); float st=ns(vec2(a*5.+uT*.04,uT*.10))*.6+ns(vec2(a*13.-uT*.05,3.))*.4; vec3 l=vec3(1.,.90,.68)*(exp(-r*2.6)*.75+smoothstep(.38,.85,st)*exp(-r*1.25)*.62); vec2 q=(.5-uSchO)*vec2(uAsp,1.); for(int i=1;i<5;i++){ float f=float(i); vec2 e=d-q*(f*.52); float z=.035+.030*mod(f*1.7,2.); l+=mix(vec3(.6,.85,1.),vec3(1.,.7,.6),fract(f*.4))*smoothstep(z,z*.86,length(e))*.10; } c=1.-(1.-min(c,1.))*(1.-min(l*uSch,.95)); }
   c=c*uGain+uLift*(1.-c); c=(c-.5)*uKon+.5; float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat);
   vec2 v=(u-.5)*vec2(1.,.92); c*=1.-uVig*smoothstep(.10,.62,dot(v,v)*2.); 

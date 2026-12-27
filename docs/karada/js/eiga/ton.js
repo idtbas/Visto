@@ -2,6 +2,7 @@
 import { SR, GERAEUSCH, ATMO, murmel, wuerfel } from './klang.js';
 import { spiele, hall } from './musik.js';
 import { hash } from './sprache.js';
+import { musikDavor, musikBis } from './modell.js';
 
 const ez = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const BODEN = { strand: 'sand', wald: 'gras', wiese: 'gras', dojo: 'holz', zimmer: 'holz', klasse: 'holz', arena: 'sand', wolken: 'gras' };
@@ -25,7 +26,8 @@ export class Ton {
   /** Aufnahme als Puffer (aus dem Speicher) */
   async aufnahme(id, holen) { if (this.aufn.has(id)) return this.aufn.get(id); const blob = await holen(id); if (!blob) return null; const c = this.ctx || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, SR), a = await blob.arrayBuffer(), b = await new Promise((ok, no) => { const p = c.decodeAudioData(a, ok, no); p?.then?.(ok, no); }); this.aufn.set(id, b); return b; }
   /** Einblicke: alles, was in der Szene klingt. { t, art, k (Schluessel), mach (baut den Puffer), g, p, schleife, ein, aus, d, bus, hall } */
-  plan(film, sz, spiel) {
+  plan(film, sz, spiel, allein) {
+    const i = Math.max(0, film.sz.indexOf(sz));
     const L = [], push = (o) => L.push(o), ca = (w) => film.cast.find((c) => c.id === w), m = film.misch || {}, V = { musik: m.musik ?? .8, stimme: m.stimme ?? 1, ger: m.ger ?? .85, atmo: m.atmo ?? .8 };
     if (sz.atmo !== false) for (const [n, g] of atmoVon(sz)) push({ t: 0, d: sz.d, bus: 'atmo', k: 'a:' + n, mach: ATMO[n], g: g * V.atmo * .55, schleife: 1, ein: .4, aus: .5 });
     if (sz.ger !== false && spiel) { let n = 0; const letzte = {}; for (const e of spiel.ereignisse()) { if (e.t < 0 || e.t > sz.d) continue; const o = spiel.R.get(e.w)?.ort(e.t), p = o ? Math.max(-.7, Math.min(.7, o.x / 6)) : 0, art = e.art; if (art === 'schritt') { const b = sz.wetter === 'regen' || sz.wetter === 'gewitter' ? 'wasser' : BODEN[sz.set] || 'hart', v = n++ % 5; push({ t: e.t, bus: 'ger', k: 's:' + b + v, mach: () => GERAEUSCH.schritt(.8, b), g: .34 * e.stark * V.ger, p, rate: .92 + v * .04 }); } else if (GERAEUSCH[art]) { if (letzte[art + e.w] > e.t - .08) continue; letzte[art + e.w] = e.t; push({ t: Math.max(0, e.t - (/wusch|hieb|faust/.test(art) ? .12 : 0)), bus: 'ger', k: 'g:' + art, mach: GERAEUSCH[art], g: ({ stoff: .5, landung: .6, einschlag: 1, abheben: .8, sprung: .6, aura: .55, strahl: .9 }[art] ?? .8) * V.ger, p, hall: /einschlag|block|strahl|explosion/.test(art) ? .35 : .08 }); } } }
@@ -33,9 +35,11 @@ export class Ton {
     for (const c of sz.clips) {
       if (c.t >= sz.d) continue; if (c.k === 'text') { const f = ca(c.w), g = (c.v ?? 1) * V.stimme; if (c.aud) push({ t: c.t + (c.audAb || 0), bus: 'stimme', aud: c.aud, g: g * 1.0, rate: c.audR || 1, hall: c.stil === 'gedanke' ? .7 : .05, d: c.d + .4 }); else if ((film.stimmen || 'murmel') === 'murmel' && c.s?.trim() && f?.st?.a !== 'stumm') { const st = { h: f?.st?.h ?? .5, k: f?.st?.k ?? .2, fluestern: c.stil === 'fluestern', ruf: c.stil === 'ruf' || /wut|ruf/.test(c.x || ''), leise: 0 }, d = Math.round(c.d * 50) / 50; push({ t: c.t, bus: 'stimme', k: 'm:' + [c.s, st.h, st.k, c.stil, st.ruf, d].join('|'), mach: () => murmel(c.s, st, d).b, g: g * .62, hall: c.stil === 'gedanke' ? .8 : .06 }); } }
       else if (c.k === 'ton') { if (c.aud) push({ t: c.t, bus: 'ger', aud: c.aud, g: (c.v ?? 1) * V.ger, d: c.d, aus: .1 }); else if (GERAEUSCH[c.n]) push({ t: c.t, bus: 'ger', k: 'g:' + c.n, mach: GERAEUSCH[c.n], g: (c.v ?? 1) * V.ger, hall: .15 }); else if (ATMO[c.n]) push({ t: c.t, bus: 'atmo', k: 'a:' + c.n, mach: ATMO[c.n], g: (c.v ?? 1) * .5, schleife: 1, d: c.d, ein: .3, aus: .4 }); }
-      else if (c.k === 'musik') { const d = c.weiter ? c.d : Math.min(c.d, sz.d - c.t); if (c.aud) push({ weiter: c.weiter, t: c.t, bus: 'musik', aud: c.aud, ab: c.ab || 0, g: (c.v ?? .8) * V.musik, d, ein: c.auf ?? .05, aus: c.zu ?? .8, schleife: 1, duck: 1 }); else push({ weiter: c.weiter, t: c.t, bus: 'musik', mus: [c.n, d, c.saat || 0], g: (c.v ?? .8) * V.musik * .8, d, ein: c.auf ?? 0, aus: c.zu ?? .05, duck: 1 }); }
+      else if (c.k === 'musik') musik(c, c.t, i);
       else if (c.k === 'fx' && c.laut !== false) { const n = { reisszoom: 'zoom', blitzlicht: 'umschlag', schlagbild: 'treffer', wisch: 'umschlag', schock: 'schock' }[c.n]; if (n) push({ t: c.t, bus: 'ger', k: 'g:' + n, mach: GERAEUSCH[n], g: .5 * V.ger }); }
     }
+    if (allein) for (const q of musikDavor(film, i)) if (!sz.clips.some((c) => c.k === 'musik' && c.t < .05)) musik(q.c, q.von, q.k);
+    function musik(c, t, k) { const d = c.weiter ? musikBis(film, k, c) : Math.min(c.d, sz.d - c.t); if (c.aud) push({ weiter: c.weiter, t, bus: 'musik', aud: c.aud, ab: c.ab || 0, g: (c.v ?? .8) * V.musik, d, ein: c.auf ?? .05, aus: c.zu ?? .8, schleife: 1, duck: 1 }); else push({ weiter: c.weiter, t, bus: 'musik', mus: [c.n, d, c.saat || 0], g: (c.v ?? .8) * V.musik * .8, d, ein: c.auf ?? 0, aus: c.zu ?? .05, duck: 1 }); }
     // Musik weicht dem Dialog
     L.duck = sz.clips.filter((c) => c.k === 'text' && c.t < sz.d).map((c) => [c.t, c.t + c.d]).sort((a, b) => a[0] - b[0]); return L;
   }

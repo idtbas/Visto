@@ -7,7 +7,7 @@ export const U = { // gemeinsam fuer alle Materialien
   uLight: { value: V3(.4, .7, .6) }, uRimDir: { value: V3(-1, .3, -.6) }, uCam: { value: V3() }, uTime: { value: 0 },
   uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 1 },
   uStyle: { value: 0 }, // 0 Anime, 1 Figur, 2 Manga, 3 Skizze
-  uPx: { value: 1 }, uSoft: { value: .035 }, uTint: { value: V3(1, 1, 1) }, uShTint: { value: V3(1, 1, 1) }, uRim: { value: 1 }, uHell: { value: 0 },
+  uPx: { value: 1 }, uSoft: { value: .035 }, uTint: { value: V3(1, 1, 1) }, uShTint: { value: V3(1, 1, 1) }, uRim: { value: 1 }, uHell: { value: 0 }, uGL: { value: new THREE.Vector4(0, 0, 0, 0) }, // Gesichtslicht: eigene Richtung fuers Gesicht (w = 1), damit es nie im Halblicht haengt
   uLineW: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   // Kleiderschnitt: siehe wear.js
   uTopOn: { value: 1 }, uTA: { value: new THREE.Vector4() }, uTB: { value: new THREE.Vector4() }, uBotOn: { value: 1 }, uBA: { value: new THREE.Vector4() }, uShoe: { value: 0 }, uNeck: { value: 0 }, uRand: { value: V3() }, uPony: { value: V3() }, uVorn: { value: V3() }, uNA: { value: new THREE.Vector4() },
@@ -18,7 +18,7 @@ export const U = { // gemeinsam fuer alle Materialien
   uPick: { value: new THREE.Vector4(0, 0, 0, 0) }, // Hervorhebung: Weltposition + Staerke
 };
 /** Werte, die zu genau einer Figur gehoeren. Stehen mehrere Figuren im Bild (Filmstudio), bekommt jede weitere ihren eigenen Satz */
-const JE = ['uTopOn', 'uTA', 'uTB', 'uBotOn', 'uBA', 'uShoe', 'uNeck', 'uRand', 'uPony', 'uVorn', 'uNA', 'uJ', 'uHem', 'uWind', 'uFA', 'uFL', 'uFT', 'uFK', 'uBendA', 'uBendB', 'uWave', 'uWaveK', 'uPick', 'uTint', 'uShTint', 'uRim', 'uHell', 'uLight', 'uRimDir', 'uShOn'], kopie = (v) => (Array.isArray(v) ? v.map(kopie) : v?.clone ? v.clone() : v);
+const JE = ['uTopOn', 'uTA', 'uTB', 'uBotOn', 'uBA', 'uShoe', 'uNeck', 'uRand', 'uPony', 'uVorn', 'uNA', 'uJ', 'uHem', 'uWind', 'uFA', 'uFL', 'uFT', 'uFK', 'uBendA', 'uBendB', 'uWave', 'uWaveK', 'uPick', 'uTint', 'uShTint', 'uRim', 'uHell', 'uGL', 'uLight', 'uRimDir', 'uShOn'], kopie = (v) => (Array.isArray(v) ? v.map(kopie) : v?.clone ? v.clone() : v);
 export const eigen = (mehr) => ({ ...U, ...Object.fromEntries(JE.map((k) => [k, { value: kopie(U[k].value) }])), ...(mehr === true ? {} : mehr) });
 let satz = U; /** Neue Materialien gehoeren ab jetzt zu diesem Satz; liefert den vorigen */ export const setU = (u) => { const a = satz; satz = u; return a; };
 
@@ -131,7 +131,7 @@ float welt(vec3 w,vec3 n){ if(uSOn<.5)return 1.; vec4 q=uSMat*vec4(w+n*.02,1.); 
 const FRAG = /* glsl */`
 #include <common>
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
-uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx,uHell; uniform vec4 uPick,uWave; uniform float uWaveK;
+uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx,uHell; uniform vec4 uPick,uWave,uGL; uniform float uWaveK;
 uniform sampler2D uShMap; uniform mat4 uShMat;
 #ifdef BAKE
 uniform float uBk,uBs; // 0 fertiges Bild, 1 Grundfarbe, 2 Schattenfarbe, 3 Linienstaerke
@@ -271,7 +271,10 @@ void main(){
     vec3 lc=uLine; if(uStyle>1.5&&uStyle<2.5)lc=vec3(.05); if(uStyle>2.5)lc=vec3(.16,.30,.52);
     gl_FragColor=vec4(lc*mix(vec3(1.),uTint,.6),1.); return;
   #endif
-  vec3 L=normalize(uLight); vec3 base=uColor,sh1=uShade,sh2=uShade2; float fd=0.,ao=0.,spec=0.,line=0.,sss=0.,rimk=1.,soft=uSoft;
+  vec3 L=normalize(uLight),Ls=L; vec3 base=uColor,sh1=uShade,sh2=uShade2; float fd=0.,ao=0.,spec=0.,line=0.,sss=0.,rimk=1.,soft=uSoft,fuell=.5,haut=0.;
+  #ifdef FACE
+  if(uGL.w>.5)L=normalize(uGL.xyz);
+  #endif
   vec3 H=normalize(L+V); vec3 emi=vec3(0.);
   #ifdef SKIN
     float ct=uTopOn>.5?cutTop(vZone,vRest.z):-1.,cb=uBotOn>.5?cutBot(vZone):-1.; if(ct>.018||cb>.018)discard; if(uShoe>.5&&vZone.z>uShoe)discard;
@@ -282,7 +285,7 @@ void main(){
     ao=max(mw.b*clamp(vDef*1.5,0.,1.),0.)*.20*vDef+aw.b*uBone*.055; line=max(smoothstep(.42,.92,val)*uLines*.50,smoothstep(.55,1.,an.b)*uLines*uBone*.34); sss=1.; base*=mix(vec3(1.),vec3(.93,.95,1.),vn*uVein*.7);
     if(uPat>.5){ float k=pattern(uPat,vZone,vRest); base=mix(base,base*uPatC*1.12,k); sh1=mix(sh1,sh1*uPatC,k); sh2=mix(sh2,sh2*uPatC,k); }
     float cc=max(ct,cb); ao+=smoothstep(-.016,-.001,cc)*.24;
-    spec=smoothstep(.0,1.,pow(max(dot(N,H),0.),36.))*uGloss*.50; soft*=1.15;
+    spec=smoothstep(.0,1.,pow(max(dot(N,H),0.),36.))*uGloss*.50; soft*=1.15; fuell=.72; haut=1.;
   #endif
   #ifdef FACE
     vec3 d=texture2D(uMap,vUv).rgb*1.02; base*=d; sh1*=mix(vec3(1.),d,.85); sh2*=mix(vec3(1.),d,.7); sss=1.;
@@ -292,7 +295,7 @@ void main(){
       float hh=smoothstep(.55,.95,uBlush)*step(length(b*vec2(1.,1.9)),.052)*smoothstep(.62,.8,abs(fract((vUv.x*1.+vUv.y*.35)*46.)-.5)*2.); base=mix(base,base*uBlushCol*uBlushCol,hh*.75); }
     vec2 fu=vec2(vUv.x-.5,(vUv.y-uFU.x)); if(uMark>.5){ float k=marks(uMark,fu); vec3 mc=uMark<1.5?vec3(.80,.58,.48):uMark<2.5?vec3(.86,.55,.50):uMark>5.5&&uMark<6.5?vec3(.42,.27,.25):uMarkC; if(uMark<2.5||uMark>5.5&&uMark<6.5){base=mix(base,base*mc,k);sh1=mix(sh1,sh1*mc,k);}else{base=mix(base,mc,k);sh1=mix(sh1,mc*vec3(.74,.70,.80),k);sh2=mix(sh2,mc*vec3(.6,.55,.68),k);} }
     if(uLipA>.01){ vec2 l=vec2(fu.x/.046,(vUv.y-uFU.y)/.0155); l.y+=.16*cos(l.x*4.5)*step(l.y,0.); float k=smoothstep(1.,.86,length(l))*uLipA; base=mix(base,uLip,k*.85); sh1=mix(sh1,uLip*.78,k*.85); }
-    spec=pow(max(dot(normalize(vN),H),0.),30.)*uGloss*.22; soft*=1.3; rimk=.55;
+    spec=pow(max(dot(normalize(vN),H),0.),30.)*uGloss*.22; soft*=1.3; rimk=.55; sss=.34; fuell=.80; haut=1.;
     // Schlagschatten unter dem Kinn
     ao=smoothstep(-.012,-.032,vZone.y)*.22;
   #endif
@@ -383,7 +386,10 @@ void main(){
   #ifdef GEAR
     { float sl=floor(vUv.x+.5); base=sl<.5?uColor:sl<1.5?uCol2:uCol3; sh1=sl<.5?uShade:sl<1.5?uCol2S:uCol3S; sh2=sh1*.80; float gl=fract(vUv.y*.999); vec3 R=reflect(-V,N); spec=smoothstep(.55,.62,sin(R.y*5.2+R.x*2.6+1.2))*gl*.45+pow(max(dot(N,H),0.),40.)*gl*.6; rimk=.9; if(!gl_FrontFacing)ao+=.12; }
   #endif
-  float nl=dot(N,L)*.5+.5; 
+  float nl=dot(N,L)*.5+.5,ns=nl;
+  #ifdef FACE
+  ns=dot(N,Ls)*.5+.5;
+  #endif
   #ifdef FACE
   float sh=shadow(vW+uVorn,normalize(vN)); // von vor der Nase aus gemessen: Haare werfen Schatten, die Nase selbst nicht
   #else
@@ -397,14 +403,14 @@ void main(){
   #ifdef BAKE
   soft*=uBs;
   #endif
-  float x=nl-ao; float lit=smoothstep(.485-soft,.485+soft,x)*mix(1.,sh,smoothstep(.40,.55,nl)); float deep=smoothstep(.20+soft,.20-soft,x);
+  float x=nl-ao; float lit=smoothstep(.485-soft,.485+soft,x)*mix(1.,sh,smoothstep(.40,.55,ns)); float deep=smoothstep(.20+soft,.20-soft,x);
   #ifdef BAKE
   if(uBk>.5){ lit=uBk<1.5?1.:0.; deep=0.; }
   #endif
   #ifdef FOLDS
   { float a=smoothstep(.0,.5,fd),b=smoothstep(.5,1.,fd); deep=max(deep,a*(1.-lit)*.9); lit*=1.-a; line=max(line,b*.42); }
   #endif
-  vec3 c=mix(mix(mix(sh1,sh2,deep),mix(sh1,base,.5),uHell),base,lit); // uHell: Himmelslicht hellt den Schatten auf
+  vec3 c=mix(mix(mix(sh1,sh2,deep),mix(sh1,base,fuell),uHell),base,lit); // uHell: Himmelslicht hellt den Schatten auf
   float band=(1.-abs(lit*2.-1.))*sss; c=mix(c,c*vec3(1.05,.83,.74),band*.75);         // warme Kante am Schattenrand
   c=mix(c,sh2*vec3(.80,.66,.70),line);
   float fr=1.-max(dot(N,V),0.); float rl=smoothstep(.60,.68,fr)*smoothstep(-.05,.45,dot(N,L))*lit; float rb=smoothstep(.58,.70,fr)*smoothstep(.0,.5,dot(N,normalize(uRimDir)));
@@ -415,7 +421,8 @@ void main(){
   #endif
   if(uBk>2.5){ gl_FragColor=vec4(vec3(vZone.w>.5?smoothstep(.055,-.005,vZone.z)*.8:0.),1.); return; }
   #endif
-  vec3 A=c*mix(uShTint,uTint,lit); A+=base*rl*.20*uRim*rimk; A=mix(A,A*.55+vec3(.52,.66,.82)*.62*(.45+.55*base),rb*.50*uRim*rimk);
+  vec3 tn=mix(uShTint,uTint,lit); if(haut>.5){ tn=mix(tn,vec3(dot(tn,vec3(.40,.45,.15)))*vec3(1.,.985,.97),.42)*(1.+.08*(1.-lit)); c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(1.10,.98,.88),.16*(1.-lit)); } // Haut bleibt in farbigem Licht Haut
+  vec3 A=c*tn; A+=base*rl*.20*uRim*rimk; A=mix(A,A*.55+vec3(.52,.66,.82)*.62*(.45+.55*base),rb*.50*uRim*rimk);
   #ifdef HAIR
     A=mix(A,min(base*1.45+.22,1.),spec*mix(.25,1.,lit)*.85);
   #else
@@ -461,7 +468,7 @@ ${WAVE}
 ${WELT}
 void main(){
   vec4 t=texture2D(uMap,vUv); vec3 c=t.rgb*uColor; float a=t.a*uAlpha;
-  if(uMode>.5&&uMode<1.5){ a=1.; c=t.rgb*vec3(1.,.985,.985); }        // Augenweiss
+  if(uMode>.5&&uMode<1.5){ a=uAlpha; c=t.rgb*vec3(1.,.985,.985); }        // Augenweiss
   if(uMode>3.5){ a=1.; c=t.rgb; }                                 // Mund
   if(a<.02)discard;
   float bl=dot(c,vec3(.3,.59,.11));

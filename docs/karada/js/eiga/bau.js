@@ -5,7 +5,7 @@ import { farbe, kulMat } from './welt.js';
 const M4 = THREE.Matrix4, v = new THREE.Vector3(), v2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), nm = new THREE.Matrix3();
 const cache = {}, C = (h) => (Array.isArray(h) ? h : (cache[h] ??= farbe(h)));
 /** Muster im Shader */
-export const T = { glatt: 0, holz: 1, putz: 2, fliese: 3, ziegel: 4, asphalt: 5, wiese: 6, diele: 7, tatami: 8, sand: 9, stein: 10, dach: 11, bild: 12, haus: 13, well: 14, beton: 15, platte: 16 };
+export const T = { glatt: 0, holz: 1, putz: 2, fliese: 3, ziegel: 4, asphalt: 5, wiese: 6, diele: 7, tatami: 8, sand: 9, stein: 10, dach: 11, bild: 12, haus: 13, well: 14, beton: 15, platte: 16, borke: 17 };
 export const zufall = (s) => { s = (s * 7919 + 13) % 2147483647 || 1; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
 export const mischen = (p, q, t) => { p = C(p); q = C(q); return p.map((x, i) => x + (q[i] - x) * t); };
 export const hell = (p, k) => C(p).map((x) => Math.min(1, x * k));
@@ -76,8 +76,8 @@ export function ballen(L, x, y, z, r, n, o = {}) {
 }
 /** Baum: Stamm und Aeste ins Bau-Netz, Laub als Liste. art: weit | schmal */
 export function baum(B, L, x, y, z, h, o = {}) {
-  const R = zufall(Math.round(x * 97 + z * 57 + h * 13 + 999)), st = o.stamm || '#5a4338', r = o.r || h * .035, kr = o.krone || h * .30, n = o.aeste || 6, nei = (R() - .5) * .16; const top = [x + nei * h, y + h * .62, z + (R() - .5) * .1 * h]; B.rohr([[x, y - .1, z], [x + nei * h * .15 + r * .4, y + h * .18, z], [x + nei * h * .5, y + h * .40, z + r * .5], top], [r * 1.55, r * 1.02, r * .82, r * .45], st, { n: 8, tex: T.holz, ao: [.7, 1] });
-  for (let i = 0; i < n; i++) { const w = i / n * 6.283 + R() * .8, k = .36 + .5 * (i / n), l = h * (.26 + R() * .16) * (o.weit || 1), s = [x + nei * h * k * .8, y + h * k * .80, z], e = [s[0] + Math.cos(w) * l, s[1] + l * (.42 + R() * .35), s[2] + Math.sin(w) * l]; B.rohr([s, [(s[0] + e[0]) / 2 + (R() - .5) * .2, (s[1] + e[1]) / 2 + l * .02, (s[2] + e[2]) / 2 + (R() - .5) * .2], e], [r * .5, r * .32, r * .12], st, { n: 5, tex: T.holz }); ballen(L, e[0], e[1] + kr * .16, e[2], kr * (.62 + R() * .3), o.dicht || 34, o); }
+  const R = zufall(Math.round(x * 97 + z * 57 + h * 13 + 999)), st = o.stamm || '#5a4338', r = o.r || h * .035, kr = o.krone || h * .30, n = o.aeste || 6, nei = (R() - .5) * .16; const top = [x + nei * h, y + h * .62, z + (R() - .5) * .1 * h]; B.rohr([[x, y - .1, z], [x + nei * h * .15 + r * .4, y + h * .18, z], [x + nei * h * .5, y + h * .40, z + r * .5], top], [r * 1.55, r * 1.02, r * .82, r * .45], st, { n: 8, tex: T.borke, ao: [.7, 1] });
+  for (let i = 0; i < n; i++) { const w = i / n * 6.283 + R() * .8, k = .36 + .5 * (i / n), l = h * (.26 + R() * .16) * (o.weit || 1), s = [x + nei * h * k * .8, y + h * k * .80, z], e = [s[0] + Math.cos(w) * l, s[1] + l * (.42 + R() * .35), s[2] + Math.sin(w) * l]; B.rohr([s, [(s[0] + e[0]) / 2 + (R() - .5) * .2, (s[1] + e[1]) / 2 + l * .02, (s[2] + e[2]) / 2 + (R() - .5) * .2], e], [r * .5, r * .32, r * .12], st, { n: 5, tex: T.borke }); ballen(L, e[0], e[1] + kr * .16, e[2], kr * (.62 + R() * .3), o.dicht || 34, o); }
   ballen(L, top[0], top[1] + kr * .55, top[2], kr * .95, (o.dicht || 34) + 12, o); return L;
 }
 /** Beete und Wiesen: Halme in einem Rechteck, frei(x, z) laesst Stellen aus */

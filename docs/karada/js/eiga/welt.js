@@ -9,8 +9,8 @@ const F = farbe;
 export const ZEITEN = {
   morgen: { label: 'Morgen', az: -62, el: 24, L: [1.09, 1.0, .85], S: [.66, .75, .92], B: [.66, .65, .70], sky: ['#3f8fdc', '#9fd4f3', '#fdebd2'], sonne: '#fff3d0', wl: ['#ffffff', '#f7e3d8', '#a9c3e2'], fog: ['#e9eef0', .010], nacht: 0, fig: [[1.04, 1.0, .94], [.95, .95, 1.03]], bloom: .55, kern: 1 },
   tag: { label: 'Tag', az: 38, el: 58, L: [1.05, 1.02, .95], S: [.57, .69, .90], B: [.58, .60, .68], sky: ['#1767cc', '#4aa9ee', '#c9ecfb'], sonne: '#ffffff', wl: ['#ffffff', '#e3f0fb', '#8fb4de'], fog: ['#cfe8f6', .008], nacht: 0, fig: [[1.02, 1.01, .99], [.92, .95, 1.05]], bloom: .36, kern: 1 },
-  gold: { label: 'Goldene Stunde', az: -48, el: 19, L: [1.20, .97, .68], S: [.61, .58, .76], B: [.66, .53, .54], sky: ['#3f78c4', '#a8c4d4', '#ffdc98'], sonne: '#fff0b8', wl: ['#fff6dd', '#ffd9a0', '#9d95bd'], fog: ['#ffdfae', .013], nacht: 0, fig: [[1.10, .98, .82], [.96, .88, .98]], bloom: .8, kern: 1.3 },
-  abend: { label: 'Abendrot', az: -36, el: 7, L: [1.26, .74, .50], S: [.52, .43, .68], B: [.55, .39, .49], sky: ['#3b3a86', '#c66a93', '#ffb85e'], sonne: '#ffe08a', wl: ['#ffc98c', '#e8798f', '#6a5798'], fog: ['#f08a6a', .014], nacht: .35, fig: [[1.12, .84, .70], [.86, .72, .96]], bloom: .95, kern: 1.6 },
+  gold: { label: 'Goldene Stunde', az: -48, el: 19, L: [1.20, .97, .68], S: [.61, .58, .76], B: [.66, .53, .54], sky: ['#3f78c4', '#a8c4d4', '#ffdc98'], sonne: '#fff0b8', wl: ['#fff6dd', '#ffd9a0', '#9d95bd'], fog: ['#ffdfae', .013], nacht: 0, fig: [[1.10, .99, .85], [.995, .945, .955]], bloom: .8, kern: 1.3 },
+  abend: { label: 'Abendrot', az: -36, el: 7, L: [1.26, .74, .50], S: [.52, .43, .68], B: [.55, .39, .49], sky: ['#3b3a86', '#c66a93', '#ffb85e'], sonne: '#ffe08a', wl: ['#ffc98c', '#e8798f', '#6a5798'], fog: ['#f08a6a', .014], nacht: .35, fig: [[1.12, .87, .74], [.91, .79, .91]], bloom: .95, kern: 1.6 },
   blau: { label: 'Blaue Stunde', az: -30, el: 26, L: [.52, .55, .84], S: [.27, .33, .60], B: [.27, .28, .47], sky: ['#0f1a4a', '#3a559f', '#f2a287'], sonne: '#000000', wl: ['#8d8fc6', '#5a69ad', '#232f6d'], fog: ['#5a6cab', .016], nacht: .85, fig: [[.80, .82, 1.04], [.62, .66, .98]], bloom: .9, kern: 0 },
   nacht: { label: 'Nacht', az: 34, el: 40, L: [.44, .57, .90], S: [.165, .22, .44], B: [.14, .16, .31], sky: ['#050a26', '#10255a', '#2b4c88'], sonne: '#000000', wl: ['#4a62a6', '#273a78', '#121d4c'], fog: ['#1c2f63', .014], nacht: 1, fig: [[.72, .80, 1.05], [.50, .56, .90]], bloom: 1.0, kern: 0 },
   grau: { label: 'Bewölkt', az: 20, el: 70, L: [.87, .91, .96], S: [.71, .76, .84], B: [.60, .63, .70], sky: ['#8496ab', '#b4c0cc', '#d7dde2'], sonne: '#000000', wl: ['#dfe5ea', '#b3bfca', '#8b99a9'], fog: ['#c3ccd4', .022], nacht: .25, fig: [[.93, .95, .99], [.90, .93, .99]], bloom: .35, kern: 0, dicht: 1 },
@@ -57,6 +57,7 @@ void main(){
   vec3 n=normalize(vN),c=vC; float id=floor(vId+.5),em=vM.z,ao=vM.w,gl=0.; vec2 u=vU; float px=max(length(dFdx(u)),length(dFdy(u))),nah=smoothstep(.05,.006,px); vec2 k;
   // gemalte Flaeche: breite, leicht schraege Pinselzuege, in der Ferne ruhig
   float br=fbm(u*vec2(.55,1.6)+vW.y*.2)-.47, br2=ns(u*vec2(3.1,11.))-.5; c*=1.+br*.13+br2*.035*nah;
+  if(id==17.){ float a=fbm(vec2(u.x*13.+fbm(u*vec2(3.,.7))*1.6,u.y*.8)),b=fbm(vec2(u.x*31.,u.y*1.7+3.)); c*=.80+.46*a; c*=1.-.40*smoothstep(.47,.37,b)*nah; }
   if(id==1.){ vec2 q=u; float r=floor(q.y/.14); q.x+=h21(vec2(r,3.))*2.; float a=fuge(q,vec2(2.4,.14),.004,k); float g=fbm(q*vec2(2.2,34.)+r*9.); c*=(.90+.20*h21(vec2(r,k.x)))*(1.+(g-.5)*.20*nah); c*=1.-.45*a; }
   else if(id==2.){ c*=1.+(fbm(u*.6)-.5)*.10-.05*vM.y*smoothstep(.55,.75,fbm(u*vec2(2.4,.5)+5.)); }
   else if(id==3.){ float a=fuge(u,vec2(vM.y),.006,k); c*=(.96+.08*h21(k)); c=mix(c,c*.62,a); gl=.45; }

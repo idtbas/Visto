@@ -22,6 +22,10 @@ export const TAETIG = { spiel: 1, text: 1, mimik: 1, blick: 1 };
 export const laenge = (sz) => (sz.d = rd(sz.cuts.reduce((a, c) => a + c.d, 0)));
 /** Szene mindestens bis t verlaengern: der letzte Cut waechst mit */
 export function reicht(sz, t) { const e = laenge(sz); if (t > e + .001) { const c = sz.cuts[sz.cuts.length - 1]; c.d = aufBild(c.d + t - e); laenge(sz); } return sz.d; }
+/** Musik, die aus frueheren Szenen in Szene i hineinlaeuft: { c, von } mit von = Beginn relativ zu Szene i */
+export function musikDavor(F, i) { let t = 0, L = []; for (let k = 0; k < i; k++) { const M = F.sz[k].clips.filter((c) => c.k === 'musik').sort((a, b) => a.t - b.t); if (M.length) L = []; for (const c of M) if (c.weiter) L = [{ c, von: t + c.t, k }]; t += F.sz[k].d; } return L.map((q) => ({ ...q, von: q.von - t })); }
+/** Wie lange ein durchlaufendes Stueck klingt: bis zur naechsten eigenen Musik oder bis zum Schluss */
+export function musikBis(F, i, c) { let d = F.sz[i].d - c.t; for (let k = i + 1; k < F.sz.length; k++) { const M = F.sz[k].clips.filter((q) => q.k === 'musik'); if (M.length) return d + Math.min(...M.map((q) => q.t)); d += F.sz[k].d; } return d; }
 export const ende = (sz) => sz.clips.reduce((a, c) => (c.k === 'musik' || c.k === 'fx' && EFFEKTE[c.n]?.g === 'luft' ? a : Math.max(a, c.t + c.d)), 0);
 export const dauerVon = (c) => (c.art === 'move' ? (MOVES[c.n]?.once ? MOVES[c.n].T : Math.max(2, Math.round(2.4 / span(c.n)) * span(c.n))) : 2);
 

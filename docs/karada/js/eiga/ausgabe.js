@@ -4,6 +4,7 @@ import { Lager, laenge } from './modell.js';
 import { BPS } from './werk.js';
 import { el, knopf, blatt, abschnitt, wahl, schalter, hinweis, minuten } from './teile.js';
 import { teileDatei } from './ui.js';
+import { plakat } from './plakat.js';
 
 const pause = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 /** Groesse zum Format: kurze Seite q */
@@ -39,5 +40,5 @@ async function los(app, w) {
   F.ut = alt; app.werk.B.vorrat = 6; app.werk.w = 0; app.stockt = false; app.wach(false); b.zu(); await app.geh(i, t, true); app.lage(true); if (fehler) return hinweis('Das hat leider nicht geklappt. Versuch es mit „Schnell“.'); if (!r) return hinweis('Abgebrochen'); fertig(app, r);
 }
 function fertig(app, r) {
-  const name = (app.film.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Film') + '.' + r.end, f = new File([r.b], name, { type: r.end === 'mov' ? 'video/quicktime' : r.b.type || 'video/mp4' }), u = URL.createObjectURL(f), v = el('video', { src: u, controls: '', playsinline: '', loop: '' }), mb = (r.b.size / 1048576).toFixed(r.b.size > 1e7 ? 0 : 1).replace('.', ','); blatt('Dein Film ist fertig', [v, el('p', { class: 'e-p', text: `${r.w} × ${r.h}, ${minuten(r.d)}, ${mb} MB` })], { cls: 'fertig', zu: () => { v.pause(); setTimeout(() => URL.revokeObjectURL(u), 60000); }, fuss: [knopf('In Fotos sichern oder teilen', 'raus', () => teileDatei(f), 'haupt')] }); app.letzte = r; v.play?.().catch(() => {});
+  const name = (app.film.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Film') + '.' + r.end, f = new File([r.b], name, { type: r.end === 'mov' ? 'video/quicktime' : r.b.type || 'video/mp4' }), u = URL.createObjectURL(f), v = el('video', { src: u, controls: '', playsinline: '', loop: '' }), mb = (r.b.size / 1048576).toFixed(r.b.size > 1e7 ? 0 : 1).replace('.', ','); blatt('Dein Film ist fertig', [v, el('p', { class: 'e-p', text: `${r.w} × ${r.h}, ${minuten(r.d)}, ${mb} MB` })], { cls: 'fertig', zu: () => { v.pause(); setTimeout(() => URL.revokeObjectURL(u), 60000); }, fuss: [knopf('Plakat dazu', 'titel', () => plakat(app)), knopf('In Fotos sichern oder teilen', 'raus', () => teileDatei(f), 'haupt')] }); app.letzte = r; v.play?.().catch(() => {});
 }

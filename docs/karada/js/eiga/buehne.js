@@ -9,7 +9,7 @@ import { KULISSEN, baueKulisse } from './kulissen.js';
 import { Wetter } from './wetter.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), D = Math.PI / 180, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-const t1 = V(), t2 = V(), t3 = V(), leer = new THREE.Scene();
+const t1 = V(), t2 = V(), t3 = V(), t4 = V(), leer = new THREE.Scene();
 
 /** Ein Darsteller am Set: Figur, eigene Effekte, eigenes Licht */
 export class Darsteller {
@@ -47,12 +47,18 @@ export class Buehne {
     const L = this.lichtR || W.uSun.value; l.left = -rr; l.right = rr; l.top = rr; l.bottom = -rr; l.near = .1; l.far = 14; l.position.copy(c).addScaledVector(L, 7); l.up.set(0, 1, 0); l.lookAt(c); l.updateProjectionMatrix(); l.updateMatrixWorld(true); U.uShMat.value.multiplyMatrices(l.projectionMatrix, l.matrixWorldInverse); W.uFMat.value.copy(U.uShMat.value); const keep = []; U.uShMap.value = null; W.uFM.value = null; r.setRenderTarget(this.frt); r.setClearColor(0xffffff, 1); r.clear(); for (const d of A) { const M = []; d.g.traverse((m) => { if (!m.isMesh) return; if (m.userData.noShadow || m.userData.line) { if (m.visible) { m.visible = false; keep.push(m); } } else { M.push([m, m.material]); m.material = d.dm; } }); r.render(d.g, l); for (const [m, q] of M) m.material = q; } r.setRenderTarget(null); for (const m of keep) m.visible = true; U.uShMap.value = this.frt.texture; W.uFM.value = this.frt.texture;
   }
   /** Licht je Darsteller: Sonne oder Mond, dazu die naechste Lampe; im Schatten der Kulisse kuehler */
+  /** Fuehrungslicht fuers Gesicht: Beim Zeichnen steht ein Gesicht nie im Halblicht. Es ist klar beleuchtet mit Schatten auf der abgewandten Wange, oder es liegt ganz im Schatten */
+  gesicht(d, dir, a) {
+    const f = d.f, g = f.U.uGL.value, k = f.boneWorld('head', 0, 0, .2, t3).sub(f.boneWorld('head', 0, 0, 0, t4)), kl = Math.hypot(k.x, k.z), ll = Math.hypot(dir.x, dir.z); if (kl < 1e-4 || ll < 1e-4) { g.w = 0; return; }
+    const w = Math.atan2(dir.x, dir.z) - Math.atan2(k.x, k.z), p = Math.atan2(Math.sin(w), Math.cos(w)), q = Math.abs(p) * 180 / Math.PI, z = q < 40 ? Math.max(16, q) : q < 104 ? 40 + (q - 40) * .1 : q < 122 ? 46.4 + (q - 104) / 18 * 92 : Math.max(138, q), n = Math.atan2(k.x, k.z) + (p < 0 ? -1 : 1) * z * Math.PI / 180, y = Math.max(.34, Math.min(.62, dir.y)), h = Math.sqrt(1 - y * y), x = Math.sin(n) * h, zz = Math.cos(n) * h;
+    if (!g.w) a = 1; g.set(g.x + (x - g.x) * a, g.y + (y - g.y) * a, g.z + (zz - g.z) * a, 1);
+  }
   licht(dt) {
     const z = this.z, s = this.set, sun = W.uSun.value, cam = this.cam.position; let fu = 0; const fw = W.uFuss.value; this.lichtR = null;
     for (const d of this.da) {
       if (!d.g.visible) continue; const u = d.f.U, p = d.f.root.position, h = d.f.height; let [ti, sh] = z.fig; const li = s.licht?.(z, p) || {}; const dir = t1.copy(sun); if (li.dir) dir.set(...li.dir).normalize(); if (dir.y < .28) dir.y = .28; dir.normalize(); let hellk = li.hell ?? 1; const T = ti.map((x) => x * hellk), S = sh.map((x) => x * hellk); let rim = li.rim ?? (z.kern ? 1.0 : .8);
       if (z.nacht > .2) for (const l of s.lampen || []) { const q = t2.set(...l.p).sub(t3.set(p.x, p.y + h * .75, p.z)), e = q.length(), a = Math.max(0, 1 - e / l.r); if (!a) continue; const f = farbe(l.c), k = a * a * z.nacht * (l.k ?? 1) * 1.25; for (let i = 0; i < 3; i++) { T[i] += f[i] * k * .62; S[i] += f[i] * k * .30; } dir.lerp(q.normalize(), Math.min(.85, k * 1.4)).normalize(); rim += k; }
-      const m = Math.max(...T); if (m > 1.14) for (let i = 0; i < 3; i++) T[i] *= 1.14 / m; const a = d.neu ? 1 : 1 - Math.exp(-(dt || .04) * 7); d.neu = false; u.uTint.value.lerp(t2.set(...T), a); u.uShTint.value.lerp(t2.set(...S), a); if (dir.y < .2) { dir.y = .2; dir.normalize(); } u.uLight.value.lerp(dir, a).normalize(); this.lichtR ??= u.uLight.value; u.uRim.value = rim; u.uShOn.value = 1; const b = t2.copy(cam).sub(p).setY(0).normalize(); u.uHell.value = Math.max(0, Math.min(.85, .34 - .52 * (b.x * dir.x + b.z * dir.z))) * (1 - .4 * (z.nacht || 0)); const sd = Math.sign(b.x * dir.z - b.z * dir.x) || 1; u.uRimDir.value.set(-b.x * .8 - b.z * .75 * sd, .3, -b.z * .8 + b.x * .75 * sd).normalize();
+      const m = Math.max(...T), mm = z.nacht > .5 ? 1.02 : 1.14; if (m > mm) for (let i = 0; i < 3; i++) T[i] *= mm / m; const a = d.neu ? 1 : 1 - Math.exp(-(dt || .04) * 7); d.neu = false; u.uTint.value.lerp(t2.set(...T), a); u.uShTint.value.lerp(t2.set(...S), a); if (dir.y < .2) { dir.y = .2; dir.normalize(); } u.uLight.value.lerp(dir, a).normalize(); this.lichtR ??= u.uLight.value; this.gesicht(d, dir, a); u.uRim.value = rim; u.uShOn.value = 1; const b = t2.copy(cam).sub(p).setY(0).normalize(); u.uHell.value = Math.max(0, Math.min(.85, .34 - .52 * (b.x * dir.x + b.z * dir.z))) * (1 - .4 * (z.nacht || 0)); const sd = Math.sign(b.x * dir.z - b.z * dir.x) || 1; u.uRimDir.value.set(-b.x * .8 - b.z * .75 * sd, .3, -b.z * .8 + b.x * .75 * sd).normalize();
       for (const f of ['leftFoot', 'rightFoot']) if (fu < 8) { d.f.boneWorld(f, 0, -.05, .05, t2); fw[fu++].set(t2.x, t2.y - .04 * d.f.scale, t2.z, .20 * d.f.scale); }
     }
     for (; fu < 8; fu++) fw[fu].w = 0;
