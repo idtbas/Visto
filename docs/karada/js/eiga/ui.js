@@ -21,7 +21,7 @@ const REITER = [['drehbuch', 'Drehbuch', 'buch'], ['szene', 'Drehort', 'ort'], [
 const szName = (s, i) => (s.name ? `${i + 1}. ${s.name}` : `Szene ${i + 1}`);
 export class Eiga {
   /** o: { r: Renderer, leinwand, zurueck(), formen(p, name) -> neue Werte oder null, eigene() -> gespeicherte Figuren } */
-  constructor(o) { this.o = o; this.tafel = 'drehbuch'; this.modus = 'film'; this.kante = 'a'; this.t = 0; this.i = 0; this.wahl = null; this.fig = null; this.koepfe = new Map(); this.mienen = new Map(); this.kk = new Map(); this.bilder = new Map(); this.bk = new Map(); this.ansicht = ''; this.skala = 1; this.dreck = 0; this.offen = false; this.werk = new Werk(o.r); this.T = this.werk.T; this.baue(); }
+  constructor(o) { this.o = o; this.tafel = 'drehbuch'; this.modus = 'film'; this.kante = 'a'; this.t = 0; this.i = 0; this.wahl = null; this.fig = null; this.koepfe = new Map(); this.mienen = new Map(); this.kk = new Map(); this.bilder = new Map(); this.bk = new Map(); this.ansicht = ''; this.skala = 1; this.dreck = 0; this.offen = false; this.werk = new Werk(o.r); this.werk.neuMalen = () => (this.dreck = 2); this.T = this.werk.T; this.baue(); }
   get sz() { return this.film?.sz[this.i]; } get kameraDirekt() { return this.tafel === 'kamera' && !this.frei && this.wahl?.k !== 'clip'; }
   clip(id) { return this.sz?.clips.find((c) => c.id === id); } rolle(w) { return this.sz?.rollen.find((r) => r.w === w); } ca(w) { return this.film.cast.find((c) => c.id === w); }
 

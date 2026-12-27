@@ -136,6 +136,13 @@ void main(){ vec2 p=vW.xz; float d=distance(vW,uCam),f=exp(-d*.018); vec2 q=p*ve
   gl_FragColor=vec4(fertig(dunst(c+lampen(vW,n)*uNacht*.5,vW)),1.); }` })); m.frustumCulled = false; m.userData.wasser = u; m.userData.keinSchatten = 1; return m;
 }
 
+// ---------- Spiegel: zeigt das Bild der gespiegelten Kamera (buehne.js, glas()), ohne Bild ein ruhiges Silber
+export function spiegelglas(w, h) {
+  const u = { uM: { value: null }, uMM: { value: new THREE.Matrix4() }, uAn: { value: 0 }, uL: W.uL, uS: W.uS, uCam: W.uCam, uR: { value: new THREE.Vector2(w, h) } }; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `varying vec2 vU;varying vec3 vW;uniform sampler2D uM;uniform mat4 uMM;uniform float uAn;uniform vec3 uL,uS,uCam;uniform vec2 uR;
+void main(){vec2 q=vU*uR,e=min(q,uR-q);float r=min(e.x,e.y),t=q.y*.55+q.x+dot(vW-uCam,vec3(.22,.05,.22));vec3 s=mix(uS,uL,.45)*mix(vec3(.72,.82,.90),vec3(.93,.97,1.),vU.y);vec3 c=s;if(uAn>.5){vec4 p=uMM*vec4(vW,1.);c=texture2D(uM,p.xy/p.w*.5+.5).rgb*vec3(.965,.985,.99)+.012;}float g=smoothstep(.0,.02,sin(t*3.1)-.93)+.6*smoothstep(.0,.02,sin(t*3.1-.42)-.965);c+=g*.055*mix(uL,vec3(1.),.4);c=mix(c*.80+.10*uL,c,smoothstep(.012,.016,r));gl_FragColor=vec4(c,1.);}` })); m.userData = { glas: u, keinSchatten: 1 }; return m;
+}
+
 // ---------- Lichtschein (addiert): Sonnenbahnen, Lampenhoefe
 export function schein(geo, farb = '#ffffff', k = 1, art = 0) {
   const u = { uT: W.uT, uNacht: W.uNacht, uF: { value: V(...F(farb)) }, uK: { value: k }, uCam: W.uCam }; const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, vertexShader: art === 1 ? 'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 c=modelMatrix*vec4(0.,0.,0.,1.);float s=length(modelMatrix[0].xyz);vec4 w=vec4(c.xyz+(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*position.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*position.y)*s,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}' : 'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',

@@ -29,7 +29,7 @@ export async function encode(...a) { const v = await kodiere(...a), [c, n, dur] 
 export async function kodiere(c, n, dur, frame, tell, stopped) {
   const S = [], us = 1e6 * dur / n; let cfg = null, err = null; const enc = new VideoEncoder({ output: (k, m) => { const d = new Uint8Array(k.byteLength); k.copyTo(d); S.push({ d, key: k.type === 'key', t: Math.round(k.timestamp / us) }); if (m?.decoderConfig?.description) { const q = m.decoderConfig, b = q.description; cfg = { colorSpace: q.colorSpace, description: new Uint8Array(b.buffer ? b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) : b.slice(0)) }; } }, error: (e) => (err = e) });
   try {
-    enc.configure(c); for (let i = 0; i < n && !err; i++) { if (stopped()) return null; const f = new VideoFrame(frame(i), { timestamp: Math.round(i * us), duration: Math.round(us) }); enc.encode(f, { keyFrame: i % 60 === 0 }); f.close(); tell(i / n); do await new Promise((r) => setTimeout(r, 0)); while (enc.encodeQueueSize > 3 && !err && !stopped()); }
+    enc.configure(c); for (let i = 0; i < n && !err; i++) { if (stopped()) return null; const f = new VideoFrame(await frame(i), { timestamp: Math.round(i * us), duration: Math.round(us) }); enc.encode(f, { keyFrame: i % 60 === 0 }); f.close(); tell(i / n); do await new Promise((r) => setTimeout(r, 0)); while (enc.encodeQueueSize > 3 && !err && !stopped()); }
     if (!err) await enc.flush(); if (err) throw err; if (S.length !== n || !cfg) throw new Error('unvollstaendig: ' + S.length + '/' + n); return { S, cfg };
   } finally { if (enc.state !== 'closed') enc.close(); }
 }

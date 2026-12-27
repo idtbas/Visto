@@ -128,7 +128,7 @@ export const GROUPS = [
     s('gloss', 'Hautglanz', ['leftUpperArm', .1, .03, .02], { min: 0, def: 25 }),
   ] },
   { id: 'kleidung', label: 'Kleidung', cam: 'full', items: [
-    s('weit', 'Weite', ['chest', .14, -.02, .04]),
+    s('weit', 'Weite der Kleidung', ['chest', .14, -.02, .04]),
   ] },
   { id: 'pose', label: 'Bewegung', cam: 'full', items: [] },
   { id: 'physik', label: 'Physik', cam: 'full', items: [

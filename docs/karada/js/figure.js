@@ -21,6 +21,8 @@ export const EXPRESSIONS = { neutral: 'Neutral', laecheln: 'Lächeln', froh: 'Fr
 const BODY = SLIDERS.filter((k) => !['gesicht', 'augen', 'haare'].includes(k.group)).map((k) => k.id);
 /** 0 an Texturnaehten, sonst 1: dort laeuft das Hautrelief aus, damit beide Seiten gleich schattiert sind */
 function seams(w, U) { const o = new Float32Array(w.id.length).fill(1), s = new Uint8Array(w.n); w.id.forEach((v, i) => { const r = w.rep[v]; if (Math.abs(U[i * 2] - U[r * 2]) + Math.abs(U[i * 2 + 1] - U[r * 2 + 1]) > 1e-4) s[v] = 1; }); w.id.forEach((v, i) => { if (s[v]) o[i] = 0; }); return o; }
+/** schon geladene Koerper und Frisuren: damit wechselt eine Figur mitten in der Bewegung ohne Wartezeit */
+const DA = {};
 export class Figure {
   /** solo: eigener Satz Shader-Werte, damit mehrere Figuren nebeneinander stehen koennen */
   constructor(scene, solo = false) {
@@ -40,7 +42,12 @@ export class Figure {
   add(geo, mat, order, sk, opt = {}) { const m = new THREE.SkinnedMesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; m.bind(sk, new THREE.Matrix4()); m.layers.set(opt.layer ?? 0); m.userData = opt; this.root.add(m); this.meshes.push(m); return m; }
 
   async setBase(id) {
-    const need = texReady(['skin', 'face', 'mus', 'ana', 'vein'].map((k) => id + '_' + k)), d = await loadBase(id); await need; if (this.base === id && this.ready) return; const pre = (this.pres ??= {})[id] ??= S.prepare(d);
+    const need = texReady(['skin', 'face', 'mus', 'ana', 'vein'].map((k) => id + '_' + k)), d = await loadBase(id); await need; DA['b' + id] = d; if (this.base === id && this.ready) return; this.baseJetzt(id);
+  }
+  /** Koerper und Frisuren fuer eine Verwandlung bereithalten */
+  async vorrat(B, H) { await Promise.all([...B.map(async (id) => { const [d] = await Promise.all([loadBase(id), texReady(['skin', 'face', 'mus', 'ana', 'vein'].map((k) => id + '_' + k))]); DA['b' + id] = d; (this.pres ??= {})[id] ??= S.prepare(d); }), ...H.map(async (n) => { DA['h' + n] = await loadHair((HAIRX[n] || {}).file || n); })]); }
+  baseJetzt(id) {
+    const d = DA['b' + id]; if (!d) return false; const pre = (this.pres ??= {})[id] ??= S.prepare(d);
     for (const m of this.meshes) if (!m.userData.hair) { m.removeFromParent(); m.geometry.dispose(); } this.meshes = this.meshes.filter((m) => m.userData.hair); const oldHead = this.bones?.[this.pre.B.head]; this.bones?.[0].removeFromParent();
     this.base = id; this.d = d; this.pre = pre; const nb = d.bones.length; this.bones = d.bones.map((n) => { const b = new THREE.Bone(); b.name = n; return b; }); d.parent.forEach((p, i) => p >= 0 && this.bones[p].add(this.bones[i])); this.root.add(this.bones[0]);
     this.skel?.dispose(); this.skel = new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4())); 
@@ -66,14 +73,17 @@ export class Figure {
     this.m.skin.uniforms.uMap.value = loadTex(id + '_skin'); this.m.skin.uniforms.uMus.value = loadTex(id + '_mus'); this.m.skin.uniforms.uAna.value = loadTex(id + '_ana'); this.m.skin.uniforms.uVeinT.value = loadTex(id + '_vein'); this.m.face.uniforms.uFU.value.set(id === 'm' ? .515 : .540, id === 'm' ? .7590 : .7585, 0, 0); this.m.face.uniforms.uMap.value = loadTex(id + '_face'); this.em.lash.uniforms.uMap.value = loadTex(id + '_lash');
     // Proben fuer Bodenkontakt
     this.solB = []; this.solS = null; const pick = (P, out, lim) => { for (let i = 0; i < P.length / 3; i++) if (P[i * 3 + 1] < lim) out.push(i); }; pick(b.P, this.solB, .055); this.solB = this.solB.filter((_, i) => i % 5 === 0);
-    this.pre = pre; this.ready = true; this.rig.bind(); this.faceW = null; this.p && this.apply(this.p, true);
+    this.pre = pre; this.ready = true; this.rig.bind(); this.faceW = null; this.p && this.apply(this.p, true); return true;
   }
   async setHair(name) {
-    this.hairName = name; const X = HAIRX[name] || {}, h = await loadHair(X.file || name); if (this.hairName !== name) return; const old = this.hair; const H = new Hair(h);
+    this.hairName = name; const h = await loadHair((HAIRX[name] || {}).file || name); DA['h' + name] = h; if (this.hairName !== name) return; this.hairJetzt(name);
+  }
+  hairJetzt(name) {
+    const h = DA['h' + name], X = HAIRX[name] || {}; if (!h) return false; this.hairName = name; const old = this.hair; const H = new Hair(h);
     for (const m of this.meshes) if (m.userData.hair) m.removeFromParent(); this.meshes = this.meshes.filter((m) => !m.userData.hair); old?.dispose(); this.hair = H; this.bones[this.pre.B.head].add(H.group);
     this.add(H.geo, this.m.hair, 3, H.skeleton, { hair: 1 }); this.add(H.geo, this.o.hair, 3, H.skeleton, { hair: 1, layer: 1, line: 1 });
     const cap = h.mats.findIndex((m) => /HairBack/.test(m[0])); this.m.hair.uniforms.uCapId.value = cap < 0 ? 9 : cap; this.m.hair.uniforms.uAccN.value = X.acc ?? 9; this.m.hair.uniforms.uHide.value = X.hide ?? 9;
-    if (this.p) { this.hairKey = ''; this.shapeHair(this.p); if (this.sc) this.gear.build(this.p); this.colors(this.p); }
+    if (this.p) { this.hairKey = ''; this.shapeHair(this.p); if (this.sc) this.gear.build(this.p); this.colors(this.p); } return true;
   }
   colors(p) {
     this.gear.colors(p);
