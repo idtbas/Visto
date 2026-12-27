@@ -24,18 +24,21 @@ export class Sinn {
 const neu = () => 'kopfkino-' + [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
 /** Wartet auf Sensor Logger. s: laden, bereit, kommt (iPhone meldet sich), da (verbunden, noch nichts gemessen), an, netz, alt */
 export class Funk {
-  constructor(a) { this.a = a; this.s = 'laden'; try { this.id = sessionStorage.getItem('kopfkino.funk') || ''; } catch { this.id = ''; } if (!/^kopfkino-\w{16}$/.test(this.id)) this.frisch(); this.sinn = new Sinn((c) => a.turn?.(c)); this.t = 0; }
-  frisch() { this.id = neu(); try { sessionStorage.setItem('kopfkino.funk', this.id); } catch {} }
+  constructor(a) { this.a = a; this.s = 'laden'; try { [this.id, this.pass] = (sessionStorage.getItem('kopfkino.funk') || '').split(' '); } catch {} if (!/^kopfkino-\w{16}$/.test(this.id) || !this.pass) this.frisch(); this.sinn = new Sinn((c) => a.turn?.(c)); this.t = 0; }
+  /** Kennung und Schlüssel dazu: nur mit beidem gibt die Vermittlung die alte Kennung nach einer Pause wieder heraus */
+  frisch() { this.id = neu(); this.pass = neu().slice(9); this.nein = 0; try { sessionStorage.setItem('kopfkino.funk', this.id + ' ' + this.pass); } catch {} }
   get link() { return 'sensorlogger://sandbox/' + this.id; }
   set(s) { if (this.s !== s) { this.s = s; this.a.state(s); } }
-  async open() { if (this.up) return; this.up = true; try { this.M = await import('./peer.js'); } catch { this.up = false; setTimeout(() => this.open(), 4000); return this.set('netz'); } if (!window.RTCPeerConnection) return this.set('alt'); this.a.code?.(); this.host(); setInterval(() => this.check(), 1000); document.addEventListener('visibilitychange', () => !document.hidden && this.wake()); }
+  async open() { if (this.up) return; this.up = true; try { this.M = await import('./peer.js'); } catch { this.up = false; setTimeout(() => this.open(), 4000); return this.set('netz'); } if (!window.RTCPeerConnection) return this.set('alt'); this.a.code?.(); this.host(); if (this.uhr) return; this.uhr = setInterval(() => this.check(), 1000); for (const e of ['visibilitychange', 'resume', 'pageshow']) document.addEventListener(e, () => !document.hidden && this.back()); }
   host() {
-    this.peer?.destroy(); const p = (this.peer = new this.M.Peer(this.id, { debug: 0 })), me = () => p === this.peer; p.on('open', () => me() && !this.c && this.set('bereit')); p.on('connection', (c) => me() && this.take(c));
-    p.on('error', (e) => { if (!me()) return; const k = e?.type; if (k === 'unavailable-id') { this.frisch(); this.a.code?.(); this.set('laden'); this.host(); } else if (k === 'browser-incompatible') this.set('alt'); else if (['network', 'server-error', 'socket-error', 'socket-closed', 'ssl-unavailable'].includes(k)) this.lost(); }); p.on('disconnected', () => me() && !this.c && this.lost());
+    this.peer?.destroy(); const p = (this.peer = new this.M.Peer(this.id, { debug: 0, token: this.pass })), me = () => p === this.peer; p.on('open', () => { if (!me()) return; this.nein = 0; if (!this.c) this.set('bereit'); }); p.on('connection', (c) => me() && this.take(c));
+    p.on('error', (e) => { if (!me()) return; const k = e?.type; if (k === 'unavailable-id') { if (++this.nein > 5) { this.frisch(); this.a.code?.(); } this.set('laden'); clearTimeout(this.again); this.again = setTimeout(() => this.host(), 3000); } else if (k === 'browser-incompatible') this.set('alt'); else if (['network', 'server-error', 'socket-error', 'socket-closed', 'ssl-unavailable'].includes(k)) this.lost(); }); p.on('disconnected', () => me() && !this.c && this.lost());
   }
   /** Vermittlung weg: gleich noch mal versuchen, die Kennung bleibt gleich */
   lost() { if (!this.c) this.set('netz'); clearTimeout(this.again); this.again = setTimeout(() => this.wake(), 3000); }
   wake() { const p = this.peer; if (!p || !this.M || (p.open && !p.disconnected)) return; if (p.destroyed || !p.disconnected) this.host(); else try { p.reconnect(); } catch { this.host(); } }
+  /** Zurück aus dem Hintergrund (auf demselben Gerät war gerade Sensor Logger vorn): Fristen neu, gleich wieder nach Werten fragen */
+  back() { const now = performance.now(); if (now - (this.zur || -1e9) < 500) return; this.zur = this.tick = this.at = now; if (this.c?.open) { this.t = now; setTimeout(() => this.t === now && this.ask(), 800); this.t0 = now; } this.wake(); this.a.zurueck?.(); }
   /** Neue Verbindung vom iPhone; die jüngste gilt */
   take(c) {
     const old = this.c; this.c = c; this.at = performance.now(); if (old && old !== c) old.close(); this.set('kommt');
@@ -47,6 +50,6 @@ export class Funk {
   ask() { this.asked = performance.now(); this.send({ type: 'start', sensors: ['headphone'] }); }
   /** spürbares Tippen am iPhone */
   tap(strength = 'small') { this.send({ type: 'vibrate', strength }); }
-  check() { const now = performance.now(); if (this.s === 'an' && now - this.t > 1600) this.set('da'); if (this.s === 'da' && now - this.asked > 5000) this.ask(); if (this.c && !this.c.open && now - this.at > 15000) { const c = this.c; this.c = null; c.close(); this.set(this.peer?.open ? 'bereit' : 'netz'); } }
+  check() { const now = performance.now(); if (document.hidden) return; if (now - (this.tick || now) > 4000) this.back(); this.tick = now; if (this.s === 'an' && now - this.t > (now - (this.t0 || -1e9) < 5000 ? 4000 : 1600)) { this.set('da'); this.ask(); } if (this.s === 'da' && now - this.asked > 5000) this.ask(); if (this.c && !this.c.open && now - this.at > 15000) { const c = this.c; this.c = null; c.close(); this.set(this.peer?.open ? 'bereit' : 'netz'); } }
   qr(cv, vorn = '#0c2b30', hinten = '#fff') { const q = this.M.qrcode(0, 'M'); q.addData(this.link); q.make(); const n = q.getModuleCount(), k = Math.floor(cv.width / (n + 6)), o = Math.floor((cv.width - k * n) / 2), g = cv.getContext('2d'); g.fillStyle = hinten; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = vorn; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(o + x * k, o + y * k, k, k); }
 }

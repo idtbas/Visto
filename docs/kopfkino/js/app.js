@@ -4,7 +4,7 @@ const $ = (i) => document.getElementById(i), el = (t, a = {}, ...k) => { const e
 const merk = { get(k, d) { try { return JSON.parse(localStorage.getItem('kopfkino.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kopfkino.' + k, JSON.stringify(v)); } catch {} } };
 const ua = navigator.userAgent, IPHONE = /iPhone|iPod/.test(ua), IPAD = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 
-let quelle = '', letzte = -1e9, tLetzt = 0, gain = merk.get('gain', 1), offen = true, war = false;
+let selbst = false, frisch = false, zt, quelle = '', letzte = -1e9, tLetzt = 0, gain = merk.get('gain', 1), offen = true, war = false;
 const mund = new Mund(merk.get('mund', null)), B = new Buehne($('buehne'));
 const S = new Sinne({ ja: () => B.zeig('ja'), nein: () => B.zeig('nein'), hm: () => B.zeig('hm', 1.3), sprung: () => B.zeig('schreck', .3), landung: () => B.zeig('freude', .5), tock: () => B.zeig('autsch', .18) });
 B.spiegel = merk.get('spiegel', true); $('spiegel').setAttribute('aria-pressed', B.spiegel); $('gain').value = gain;
@@ -14,17 +14,20 @@ function wert(d) { const dt = (d.t - tLetzt) / 1000; tLetzt = d.t; S.nimm(d); mu
 function neuStart() { S.neu(); S.zentriere(); mund.reset(); tLetzt = 0; letzte = -1e9; }
 
 // ---------- Verbindung
-const TEXT = { laden: 'Einen Moment …', bereit: 'Bereit für dein iPhone.', kommt: 'iPhone gefunden, verbinde …', da: 'Sensor Logger ist verbunden. Setz die AirPods ein und erlaube dort „Bewegung & Fitness“.', an: 'AirPods verbunden.', netz: 'Kein Internet. Ich versuche es gleich noch mal.', alt: 'Dieser Browser kann sich nicht direkt verbinden. Nimm Safari oder Chrome.' };
+const HIER = IPHONE || IPAD, TEXT = { laden: 'Einen Moment …', bereit: HIER ? 'Bereit.' : 'Bereit für dein iPhone.', kommt: 'Sensor Logger gefunden, verbinde …', da: 'Sensor Logger ist verbunden. Setz die AirPods ein und erlaube dort „Bewegung & Fitness“.', an: 'AirPods verbunden.', netz: 'Kein Internet. Ich versuche es gleich noch mal.', alt: 'Dieser Browser kann sich nicht direkt verbinden. Nimm Safari oder Chrome.' };
 const funk = new Funk({
   feed: (d) => { if (quelle !== 'pods') { probe.stop(); quelle = 'pods'; neuStart(); bereit(); } wert(d); },
   code: weg,
-  state: (s) => { $('stand').textContent = TEXT[s]; $('stand').dataset.s = s; if (s === 'an') { if (war) melde('Wieder da!', 1500); war = true; zeigTafel(false); wach(); } else if (war && s === 'da') melde('Es kommen keine Werte mehr. Stecken die AirPods im Ohr und ist Sensor Logger noch offen?', 9000); else if (war && s === 'bereit') { melde('Verbindung getrennt. Scanne den Code noch mal.', 6000); if (quelle === 'pods') zeigTafel(true); } if (s === 'bereit' || s === 'laden') weg(); },
+  // Auf demselben Gerät schaut man beim Verbinden in die andere App: geradeaus gilt erst, wenn man wieder hier ist
+  zurueck() { if (!selbst) return; clearTimeout(zt); if (frisch) zt = setTimeout(() => { if (quelle === 'pods') { frisch = false; S.zentriere(); } }, 900); setTimeout(() => { if (['bereit', 'kommt'].includes(funk.s)) $('stand').textContent = 'Noch nicht verbunden. Tippe noch mal auf den Knopf und warte in Sensor Logger kurz, bis die Verbindung steht.'; }, 6000); },
+  state: (s) => { $('stand').textContent = TEXT[s]; $('stand').dataset.s = s; if (s === 'an') { if (war) melde('Wieder da!', 1500); war = true; zeigTafel(false); wach(); } else if (war && s === 'da') melde(selbst ? 'Es kommen keine Werte mehr. Stecken die AirPods im Ohr? Sonst öffne kurz Sensor Logger und komm zurück.' : 'Es kommen keine Werte mehr. Stecken die AirPods im Ohr und ist Sensor Logger noch offen?', 9000); else if (war && s === 'bereit') { melde(selbst ? 'Verbindung getrennt. Tippe noch mal auf „In Sensor Logger öffnen“.' : 'Verbindung getrennt. Scanne den Code noch mal.', 6000); if (quelle === 'pods') zeigTafel(true); } if (s === 'bereit' || s === 'laden') weg(); },
 });
 function weg() {
   const box = $('weg'); if (!funk.M) return; const cv = el('canvas', { width: 630, height: 630, role: 'img' }); cv.setAttribute('aria-label', 'QR-Code für Sensor Logger'); funk.qr(cv, '#1d1f21'); const p = (t, c) => el('p', { textContent: t, className: c || '' }), li = (...k) => el('li', {}, ...k), a = (t, h, c) => el('a', { className: 'knopf ' + (c || ''), href: h, textContent: t });
-  const laden = li(p('Lade die kostenlose App „Sensor Logger“ auf das iPhone, mit dem deine AirPods verbunden sind.'), a('App Store öffnen', APP)), los = li(p('Lass Sensor Logger offen und schau kurz geradeaus. Fertig.'));
-  if (IPHONE) { box.replaceChildren(p('Öffne diese Seite auf einem zweiten Gerät (Tablet oder Computer). Dein iPhone schickt dann die Bewegung dorthin: Sensor Logger sendet nur, solange die App vorn offen ist, und Safari müsste gleichzeitig zu sehen sein.'), el('button', { type: 'button', className: 'haupt', textContent: 'Link zu dieser Seite teilen', onclick: teile }), el('ol', {}, laden, li(p('Scanne mit dem iPhone den Code, der auf dem zweiten Gerät steht.')), los)); return; }
-  box.replaceChildren(el('ol', {}, laden, li(p('Scanne diesen Code mit der iPhone-Kamera und tippe auf den Link.'), cv), los), ...(IPAD ? [p('Hängen die AirPods an diesem iPad? Dann öffne Safari und Sensor Logger nebeneinander in der geteilten Ansicht und tippe hier:', 'hinweis'), a('In Sensor Logger öffnen', funk.link)] : []));
+  const laden = (t) => li(p(t), a('App Store öffnen', APP)), code = [p('Scanne diesen Code mit der iPhone-Kamera und tippe auf den Link.'), cv];
+  if (!HIER) return box.replaceChildren(el('ol', {}, laden('Lade die kostenlose App „Sensor Logger“ auf das iPhone, mit dem deine AirPods verbunden sind.'), li(...code), li(p('Lass Sensor Logger laufen und schau kurz geradeaus. Fertig.'))));
+  const auf = a('In Sensor Logger öffnen', funk.link, 'haupt'); auf.onclick = () => { selbst = frisch = true; }; const zwei = el('details', { open: box.querySelector('details')?.open || false }, el('summary', { textContent: 'AirPods hängen an einem anderen Gerät?' }), ...(IPHONE ? [p('Dann öffne diese Seite dort oder schick dir den Link.'), el('button', { type: 'button', textContent: 'Link teilen', onclick: teile })] : code));
+  box.replaceChildren(el('ol', {}, laden('Lade die kostenlose App „Sensor Logger“.'), li(p('AirPods einsetzen, hier tippen und in Sensor Logger kurz warten, bis die Verbindung steht.'), auf), li(p('Komm hierher zurück und schau geradeaus. Sensor Logger läuft im Hintergrund weiter.'))), zwei);
 }
 async function teile() { const url = location.origin + location.pathname; try { if (navigator.share) await navigator.share({ title: 'Kopfkino', url }); else { await navigator.clipboard.writeText(url); melde('Link kopiert.', 2000); } } catch (e) { if (e?.name !== 'AbortError') melde(url, 9000); } }
 
