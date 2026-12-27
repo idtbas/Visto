@@ -44,6 +44,7 @@ export class Sheet {
         for (let k = 0; k < c.length; k++) { const [a, b, L, w, pin] = c[k], i = a * 3, j = b * 3; const dx = x[j] - x[i], dy = x[j + 1] - x[i + 1], dz = x[j + 2] - x[i + 2], l = Math.hypot(dx, dy, dz) || 1e-6; let f = (l - L * s) / l * w; if (w < .5 && f < 0 && w !== .35) f *= .6; if (pin) { x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } else { f *= .5; x[i] += dx * f; x[i + 1] += dy * f; x[i + 2] += dz * f; x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } }
         if (it > 2) this.collide(cols, o);
       }
+      for (let i = nx; i < n; i++) { const q = i * 3; if (x[q + 1] < .012 * s) { x[q + 1] = .012 * s; p[q] += (x[q] - p[q]) * .5; p[q + 2] += (x[q + 2] - p[q + 2]) * .5; } } // Boden mit Reibung
     }
     this.draw();
   }

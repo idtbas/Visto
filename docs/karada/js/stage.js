@@ -3,23 +3,26 @@ import * as THREE from './three.module.min.js';
 import { U, depthMat } from './look.js';
 import { Figure } from './figure.js';
 import { Petals } from './petals.js';
+import { FX } from './fx.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ease = (t) => t * t * (3 - 2 * t);
 
 export const SCENES = {
-  blatt: { label: 'Modellblatt', sky: ['#5cc3e6', '#a9e2f2'], line: 'rgba(255,255,255,.78)', ink: '#ffffff', tint: [1, 1, 1], sh: [1, 1, 1], floor: '#8ad4ec', disc: '#ffffff', shc: [.16, .48, .66] },
+  blatt: { label: 'Blaupause', sky: ['#5cc3e6', '#a9e2f2'], line: 'rgba(255,255,255,.78)', ink: '#ffffff', tint: [1, 1, 1], sh: [1, 1, 1], floor: '#8ad4ec', disc: '#ffffff', shc: [.16, .48, .66] },
   himmel: { label: 'Sommertag', sky: ['#1f7fe0', '#a8e1fb'], line: 'rgba(255,255,255,.7)', ink: '#ffffff', tint: [1.0, .995, .98], sh: [.93, .97, 1.06], floor: '#bfe9f7', disc: '#f4fbff', shc: [.20, .45, .72], clouds: ['#ffffff', '#d7ecfb'] },
   abend: { label: 'Abendrot', sky: ['#5b3a8e', '#ff9a62'], line: 'rgba(255,236,214,.6)', ink: '#fff1dc', tint: [1.04, .93, .85], sh: [.86, .74, .92], floor: '#d9705f', disc: '#ffd9b8', shc: [.40, .16, .40], clouds: ['#ffc48f', '#e0708a'], sun: '#ffe9b0' },
   nacht: { label: 'Nacht', sky: ['#0d1238', '#31408f'], line: 'rgba(170,196,255,.5)', ink: '#dfe7ff', tint: [.84, .90, 1.06], sh: [.60, .66, .98], floor: '#232d6b', disc: '#8794dc', shc: [.05, .06, .22], stars: 1 },
   papier: { label: 'Papier', sky: ['#ffffff', '#f1f2f0'], line: 'rgba(38,120,200,.42)', ink: '#2678c8', tint: [1, 1, 1], sh: [1, 1, 1], floor: '#ffffff', disc: '#e9edf0', shc: [.62, .70, .80] },
   dojo: { label: 'Kampfrot', sky: ['#e8351f', '#ff7a3d'], line: 'rgba(255,240,220,.6)', ink: '#fff4e4', tint: [1.03, .97, .93], sh: [.92, .80, .86], floor: '#c9281a', disc: '#ffe6cf', shc: [.45, .06, .08], rays: 1 },
 };
+const TALL = { hase: .17, katze: .05, fuchs: .07, teufel: .10, oni: .05, heilig: .07, krone: .05 }; // Platz fuer Kopfschmuck
 export const CAMS = { full: [0, .50, 1.13, .0], torso: [.60, .70, .52, .25], arms: [.55, .66, .72, .30], legs: [.50, .30, .66, .35], face: ['head', .075, .30, .32], eyes: ['head', .070, .20, .18], head: ['head', .07, .46, .45] };
 
 export class Stage {
+  V3 = THREE.Vector3;
   constructor(canvas, sheet) {
     this.canvas = canvas; this.sheet = sheet; this.sx = sheet.getContext('2d');
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' })); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setClearColor(0, 0); r.autoClear = false;
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(20, 1, .1, 60); this.fig = new Figure(this.scene); this.petals = new Petals(this.scene); this.pt = 0;
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(20, 1, .1, 60); this.fig = new Figure(this.scene); this.petals = new Petals(this.scene); this.fx = new FX(this.scene, this.fig); this.pt = 0;
     this.lcam = new THREE.OrthographicCamera(-1.2, 1.2, 1.2, -1.2, .1, 8); this.rt = new THREE.WebGLRenderTarget(1536, 1536, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.dm = depthMat(); U.uShMap.value = this.rt.texture;
     this.th = .32; this.ph = .06; this.dist = 1.13; this.ty = .5; this.tx = 0; this.vth = 0; this.zoom = 1; this.light = -.75; this.lightH = .62; this.inset = { top: 0, bottom: 0 }; this.off = 0; this.offG = 0; this.style = 0; this.lines = 1; this.ruler = true; this.idle = true; this.dpr = 0;
     // Sockel mit echtem Schattenwurf
@@ -41,13 +44,21 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   /** Kamera weich zu einem Bereich fahren */
   focus(k, now) { this.camName = k; const c = CAMS[k] || CAMS.full; this.to = { k, c }; this.from = { dist: this.dist, ty: this.ty, th: this.th, ph: this.ph, tx: this.tx, tz: this.tz || 0 }; this.ft = now ? 1 : 0; this.zoom = 1; this.px = 0; this.py = 0; if (now) this.solve(1); }
   turnTo(th) { let d = ((th - this.th + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; this.turn = { a: this.th, b: this.th + d, t: 0 }; this.vth = 0; }
-  target() { const f = this.fig, H = f.height, c = this.to.c; if (c[0] === 'head' && f.ready) { const p = f.boneWorld('head', 0, c[1], .02), s = f.scale * f.sc[f.pre.B.head * 3]; return { dist: c[2] * s, ty: p.y, tx: p.x, tz: p.z }; } if (c[0] === 'head') return { dist: c[2], ty: 1.5, tx: 0, tz: 0 }; if (this.to.k === 'full') { this.air = (this.air || 0) + ((f.air || 0) - (this.air || 0)) * .3; const up = f.ready && !f.mv ? Math.max(0, Math.max(f.boneWorld('leftHand').y, f.boneWorld('rightHand').y) + .09 * f.scale - H) : 0; return { dist: Math.max(1.06 * H, 1.15) + this.air * .75 + up * 1.05, ty: H * .5 + this.air * .55 + up * .5, tx: 0, tz: 0 }; } return { dist: c[2] * H, ty: H * c[1], tx: 0, tz: 0 }; }
+  target() { const f = this.fig, H = f.height, c = this.to.c; if (c[0] === 'head' && f.ready) { const p = f.boneWorld('head', 0, c[1], .02), s = f.scale * f.sc[f.pre.B.head * 3]; return { dist: c[2] * s, ty: p.y, tx: p.x, tz: p.z }; } if (c[0] === 'head') return { dist: c[2], ty: 1.5, tx: 0, tz: 0 }; if (this.to.k === 'full') return this.frameFull(H); return { dist: c[2] * H, ty: H * c[1], tx: 0, tz: 0 }; }
+  /** ganze Figur im Bild: folgt Spruengen, Sitz- und Streckposen */
+  frameFull(H) {
+    const f = this.fig; if (!f.ready || !f.rig.base) return { dist: 1.06 * H, ty: H * .5, tx: 0, tz: 0 }; const e = f.rig.extent(), b = (this.box ??= { y0: 0, y1: H, x: .3 }), mv = !!f.mv; // Huellkurve: sofort aufmachen, langsam zugehen
+    const go = (k, v, open) => { b[k] += (v - b[k]) * (open ? .22 : mv ? .006 : .10); }; const y0 = e.y0 > .25 * H ? e.y0 : 0, y1 = Math.max(e.y1, .55 * H) + (TALL[f.p.gh] || 0) * f.sc[f.pre.B.head * 3 + 1] * f.scale, ex = f.p.gb && f.p.gb !== 'ohne' ? Math.max(e.x, .36 * H) : f.grip ? Math.max(e.x, .38 * H) : e.x; go('y0', y0, y0 < b.y0); go('y1', y1, y1 > b.y1); go('x', ex, ex > b.x);
+    const h = b.y1 - b.y0, w = b.x * 2 * (this.h - this.inset.top - this.inset.bottom) / this.w * .94; return { dist: Math.max(h * 1.06 + .03, .66 * H, w, .9), ty: Math.max(b.y0 + h * .5 - (h < H * .85 ? .035 : 0), .27 * H), tx: 0, tz: 0 };
+  }
+  /** Bildausschnitt sofort fertig einstellen */
+  settleBox() { if (this.to.k === 'full' && !this.fig.mv) { this.box = null; for (let i = 0; i < 40; i++) this.frameFull(this.fig.height); } for (let i = 0; i < 4; i++) this.solve(1); }
   spinStep(dt) {
     if (this.turn) { this.turn.t = Math.min(1, this.turn.t + dt / .6); this.th = this.turn.a + (this.turn.b - this.turn.a) * ease(this.turn.t); if (this.turn.t >= 1) this.turn = null; } this.th += this.vth * dt; this.vth *= Math.exp(-dt * 3.2); if (this.spin) this.th += dt * .5;
   }
   solve(dt) { // dist = sichtbare Hoehe in Metern
     const t = this.target(); if (this.ft < 1) { this.ft = Math.min(1, this.ft + dt / .7); const e = ease(this.ft), f = this.from; for (const k of ['dist', 'ty', 'tx', 'tz']) this[k] = f[k] + (t[k] - f[k]) * e; } else { const s = 1 - Math.exp(-dt * 9); for (const k of ['dist', 'ty', 'tx', 'tz']) this[k] = (this[k] ?? t[k]) + (t[k] - (this[k] ?? t[k])) * s; }
-    const { cam, w, h, inset } = this, vis = Math.max(80, h - inset.top - inset.bottom); const fov = 20 * Math.PI / 180, span = (this.dist / this.zoom) * (h / vis), asp = w / h, need = this.to.k === 'full' ? Math.max(span, (.98 * this.fig.height / this.zoom) / asp * .62) : span, D = need / 2 / Math.tan(fov / 2);
+    const { cam, w, h, inset } = this, vis = Math.max(80, h - inset.top - inset.bottom); const fov = 20 * Math.PI / 180, span = (this.dist / this.zoom) * (h / vis), asp = w / h, need = span, D = need / 2 / Math.tan(fov / 2);
     const cy = this.ty + (this.py || 0), x = this.tx + (this.px || 0), z = this.tz; cam.position.set(x, cy + Math.sin(this.ph) * D, z + Math.cos(this.ph) * D); cam.lookAt(x, cy, z); cam.aspect = asp; cam.near = Math.max(.05, D - 2.4); cam.far = D + 4; cam.setViewOffset(w, h, 0, Math.round((inset.bottom - inset.top) / 2), w, h); cam.updateMatrixWorld(true); this.span = need;
   }
   lights() { const a = this.light, y = this.lightH; U.uLight.value.set(Math.sin(a), y, Math.cos(a)).normalize(); const b = Math.PI * .80 * (this.light < 0 ? 1 : -1); U.uRimDir.value.set(Math.sin(b), .25, Math.cos(b)).normalize(); U.uCam.value.copy(this.cam.position);
@@ -57,7 +68,7 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
     const hid = []; scene.traverse((o) => { if (o.isMesh && (o.userData.noShadow || o.userData.line) && o.visible) { o.visible = false; hid.push(o); } }); scene.overrideMaterial = this.dm; U.uShMap.value = null; r.setRenderTarget(this.rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(scene, this.lcam); r.setRenderTarget(null); r.setClearColor(0, 0); scene.overrideMaterial = null; U.uShMap.value = this.rt.texture; for (const o of hid) o.visible = true;
   }
   render(dt) {
-    if (!this.w || !this.fig.ready) return; this.spinStep(dt); this.fig.th = this.th; this.fig.update(dt, this.cam.position, this.idle); this.pt += dt; this.petals.step(dt, this.pt, this.fig.phys.windV, this.fig.phys.capW, this.fig.height, this.fig.p.grav / 100); this.solve(dt); this.lights(); const { r, scene, cam } = this; U.uTime.value += dt; U.uLineW.value = this.style === 1 ? 0 : this.lines;
+    if (!this.w || !this.fig.ready) return; this.spinStep(dt); this.fig.th = this.th; this.fig.update(dt, this.cam.position, this.idle); this.pt += dt; this.petals.step(dt, this.pt, this.fig.phys.windV, this.fig.phys.capW, this.fig.height, this.fig.p.grav / 100); this.solve(dt); this.fx.set(this.fig.p); this.fx.step(dt, this.cam, this.style, this.w / this.h); const hr = this.fig.rig.r?.hit, hp = this.fig.rig.play?.t; if (hr && hp >= hr && this.hp < hr) { this.fx.hit(1); this.thud = 1; } this.hp = hp ?? 9; this.lights(); const { r, scene, cam } = this; U.uTime.value += dt; U.uLineW.value = this.style === 1 ? 0 : this.lines;
     if (!this.skip || (this.fr = (this.fr || 0) + 1) % 2 === 0 || dt === 0) this.shadows(); U.uShMap.value = this.rt.texture;
     cam.layers.enable(0); if (this.style === 1) cam.layers.disable(1); else cam.layers.enable(1); for (const m of this.fig.meshes) if (m.userData.ghost) m.visible = this.style !== 1; r.clear(); r.render(scene, cam); this.drawSheet();
   }
@@ -84,8 +95,13 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
     g.font = `500 ${11.5 * d}px "Zen Kaku Gothic New",sans-serif`; let last = 1e9; for (let i = 0; i <= Math.ceil(m.heads - .02); i++) { const y = Math.max(0, Hh - i * hh), Y = px(y); if (Y < -20 || Y > H) { if (y <= 0) break; continue; } g.globalAlpha = i === 0 || y <= 0 ? 1 : .8; g.beginPath(); g.setLineDash(i === 0 || y <= 0 ? [] : [5 * d, 5 * d]); g.moveTo(0, Y); g.lineTo(W, Y); g.stroke(); if (!small && Math.abs(Y - last) > 15 * d) { g.textAlign = 'left'; g.fillText(i === 0 ? '' : y <= 0 ? '' : String(i), 12 * d, Y - 3 * d); last = Y; } if (y <= 0) break; }
     g.setLineDash([]); g.globalAlpha = 1; if (!small) { g.textAlign = 'right'; const X = W - 12 * d; for (let c = 10; c < Hh * 100; c += 10) { const Y = px(c / 100), big = c % 50 === 0; g.globalAlpha = big ? .95 : .55; g.beginPath(); g.moveTo(W, Y); g.lineTo(W - (big ? 11 : 6) * d, Y); g.stroke(); if (big) g.fillText(String(c), X - 4 * d, Y + 6 * d); } g.globalAlpha = 1; }
   }
+  /** Bilderfolge in fester Groesse: { c, grab(dt), end() } */
+  take(w, h, o = {}) {
+    const keep = [this.w, this.h, this.dpr, { ...this.inset }, this.ruler], c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; this.inset = { top: 0, bottom: 0 }; this.ruler = !!o.lines; const k = Math.max(1, Math.min(2, w / 300)); this.resize(w / k, h / k, k); this.settleBox();
+    return { c, grab: (dt) => { this.render(dt); g.drawImage(this.sheet, 0, 0, w, h); g.drawImage(this.canvas, 0, 0, w, h); return c; }, end: () => { this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); this.render(0); } };
+  }
   /** Foto: Hintergrund + Figur in einem Bild */
   photo(w = 1080, h = 1440, o = {}) {
-    const keep = [this.w, this.h, this.dpr, { ...this.inset }, this.ruler]; this.inset = { top: 0, bottom: 0 }; if (o.lines !== undefined) this.ruler = o.lines; this.resize(w / 2, h / 2, 2); this.render(0); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (!o.clear) { this.drawSheet(true); g.drawImage(this.sheet, 0, 0); } if (o.clear) this.disc.visible = false; this.r.clear(); this.r.render(this.scene, this.cam); g.drawImage(this.canvas, 0, 0); this.disc.visible = true; this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); this.render(0); return c;
+    const keep = [this.w, this.h, this.dpr, { ...this.inset }, this.ruler]; this.inset = { top: 0, bottom: 0 }; if (o.lines !== undefined) this.ruler = o.lines; this.resize(w / 2, h / 2, 2); const K = [this.dist, this.ty, this.tx, this.tz, this.ft, this.box]; this.settleBox(); this.render(0); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (!o.clear) { this.drawSheet(true); g.drawImage(this.sheet, 0, 0); } if (o.clear) this.disc.visible = false; this.r.clear(); this.r.render(this.scene, this.cam); g.drawImage(this.canvas, 0, 0); this.disc.visible = true; this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); [this.dist, this.ty, this.tx, this.tz, this.ft, this.box] = K; this.render(0); return c;
   }
 }

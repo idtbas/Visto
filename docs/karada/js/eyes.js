@@ -9,10 +9,11 @@ export class EyeTex {
     this.iris = new THREE.CanvasTexture(this.c); this.spark = new THREE.CanvasTexture(this.h);
     for (const t of [this.iris, this.spark]) { t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; }
   }
-  draw(type, c1, c2, pupil) {
-    const g = this.c.getContext('2d'), a = hex(c1), b = hex(c2), [h, s, l] = hsl(a), dark = rgb(h + 14, Math.min(1, s * .9 + .08), Math.min(.16, l * .30)), deep = rgb(h + 8, Math.min(1, s), l * .52);
-    g.clearRect(0, 0, 1024, 512);
-    for (const cx of [259, 765]) {
+  /** alt: zweites Farbpaar fuer das andere Auge */
+  draw(type, c1, c2, pupil, alt) { const g = this.c.getContext('2d'); g.clearRect(0, 0, 1024, 512); this.one(g, 259, type, ...(alt || [c1, c2]), pupil); this.one(g, 765, type, c1, c2, pupil); this.light(type); }
+  one(g, cx, type, c1, c2, pupil) {
+    const a = hex(c1), b = hex(c2), [h, s, l] = hsl(a), dark = rgb(h + 14, Math.min(1, s * .9 + .08), Math.min(.16, l * .30)), deep = rgb(h + 8, Math.min(1, s), l * .52);
+    {
       const cy = 256, rx = 116, ry = 131, m = cx < 512 ? 1 : -1, el = (x, y, a_, b_) => { g.beginPath(); g.ellipse(x, y, a_, b_, 0, 0, 7); }; g.save(); el(cx, cy, rx, ry); g.clip();
       let G = g.createLinearGradient(0, cy - ry, 0, cy + ry); G.addColorStop(0, toHex(dark)); G.addColorStop(.30, toHex(deep)); G.addColorStop(.62, c1); G.addColorStop(1, c2); g.fillStyle = G; g.fillRect(cx - rx, cy - ry, 2 * rx, 2 * ry);
       if (type !== 5) { // feine Strahlen
@@ -26,6 +27,8 @@ export class EyeTex {
       G = g.createLinearGradient(0, cy - ry, 0, cy - ry + 120); G.addColorStop(0, 'rgba(10,8,24,.85)'); G.addColorStop(.55, 'rgba(10,8,24,.42)'); G.addColorStop(1, 'rgba(10,8,24,0)'); g.fillStyle = G; g.fillRect(cx - rx, cy - ry, 2 * rx, 2 * ry); // Schatten des Oberlids
       g.lineWidth = 15; g.strokeStyle = toHex(dark); el(cx, cy, rx - 5, ry - 5); g.stroke(); g.restore();
     }
+  }
+  light(type) {
     const k = this.h.getContext('2d'); k.clearRect(0, 0, 1024, 512); if (type !== 5) for (const cx of [259, 765]) { // Licht kommt fuer beide Augen von derselben Seite
       const dot = (x, y, a_, b_, r, al) => { k.globalAlpha = al; k.fillStyle = '#fff'; k.beginPath(); k.ellipse(cx + x, 256 + y, a_, b_, r, 0, 7); k.fill(); };
       dot(-46, -58, 31, 40, .35, 1); dot(48, 66, 14, 17, .3, .92); if (type === 1) { dot(38, -72, 12, 13, 0, .9); dot(-58, 46, 9, 10, 0, .8); } k.globalAlpha = 1; }

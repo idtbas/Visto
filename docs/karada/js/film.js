@@ -1,0 +1,39 @@
+// Film: rechnet eine Bewegung Bild fuer Bild als GIF oder nimmt sie als Video auf.
+import { Gif } from './gif.js';
+const wait = () => new Promise((r) => setTimeout(r, 0));
+export const videoType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => { try { return window.MediaRecorder?.isTypeSupported(t) && HTMLCanvasElement.prototype.captureStream; } catch { return false; } });
+
+/** Laenge einer nahtlosen Schleife in Sekunden */
+export function loopTime(stage, span) { const q = stage.fig.rig.play; if (!q) return 0; return (q.clip ? q.clip.c.d : span(q.name)) / stage.fig.rig.speed; }
+
+export async function shoot(stage, o, tell, stopped) {
+  const { w, h, dur, spin, lines, video } = o, rig = stage.fig.rig, th0 = stage.th, t0 = rig.play?.t, run0 = rig.play?.run; if (rig.play) rig.play.run = true; stage.turn = null; stage.vth = 0;
+  // Physik erst einschwingen lassen, damit die Schleife rund laeuft
+  if (rig.play) rig.play.t = 0; const warm = rig.play ? Math.max(1, Math.ceil(1.2 / dur)) * dur : 0; for (let t = 0; t < warm; t += 1 / 30) { stage.fig.th = stage.th; stage.fig.update(1 / 30, stage.cam.position, true); if (stage.to.k === 'full') stage.frameFull(stage.fig.height); }
+  const take = stage.take(w, h, { lines }); let blob = null;
+  try {
+    if (video) {
+      const type = videoType(), rec = new MediaRecorder(take.c.captureStream(30), { mimeType: type, videoBitsPerSecond: 9e6 }), parts = []; rec.ondataavailable = (e) => e.data.size && parts.push(e.data); const done = new Promise((r) => (rec.onstop = r)); take.grab(0); rec.start(250);
+      await new Promise((r) => { const s = performance.now(); let last = s; const f = (n) => { const t = (n - s) / 1000; if (t >= dur || stopped()) return r(); if (spin) stage.th = th0 + t / dur * Math.PI * 2; take.grab(Math.min(.05, Math.max(.001, (n - last) / 1000))); last = n; tell(t / dur); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+      rec.stop(); await done; blob = new Blob(parts, { type: type.split(';')[0] });
+    } else {
+      const fps = 20, n = Math.max(2, Math.round(dur * fps)), dt = dur / n, g = new Gif(w, h, Math.round(dt * 100)), data = []; for (let i = 0; i < n; i++) { if (stopped()) break; if (spin) stage.th = th0 + i / n * Math.PI * 2; const c = take.grab(i ? dt : 0), d = c.getContext('2d').getImageData(0, 0, w, h).data; data.push(d); if (i % 3 === 0) g.learn(d); tell(i / n * .55); await wait(); }
+      if (!stopped()) { g.palette(); for (let i = 0; i < data.length; i++) { g.frame(data[i]); data[i] = null; tell(.55 + i / n * .45); await wait(); if (stopped()) break; } if (!stopped()) blob = g.blob(); }
+    }
+  } finally { take.end(); stage.th = th0; if (rig.play) { rig.play.t = t0; rig.play.run = run0; } }
+  return stopped() ? null : blob;
+}
+
+/** Modellblatt: drei Ansichten, Gesichter, Farben und Masse auf einem Blatt */
+export function modelSheet(stage, p, title, expr) {
+  const f = stage.fig, W = 1600, H = 1200, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), keep = { th: stage.th, ph: stage.ph, cam: stage.camName, zoom: stage.zoom, px: stage.px, py: stage.py, play: f.rig.play, box: stage.box, p: f.p }, disp = '"Dela Gothic One",Impact,sans-serif', body = '"Zen Kaku Gothic New",sans-serif';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#a9e2f2'; g.fillRect(0, 0, W, 910); f.rig.play = null; const pose = { ...p, pose: 'a', expr: 'neutral', fx: 'aus', mark: 'aus' }; f.p = pose; f.setPose(pose, true); f.look = false; const blink = f.noBlink; f.noBlink = true; f.phys.reset(); stage.focus('full', true); stage.ph = .02; stage.box = null;
+  const settle = (n) => { for (let i = 0; i < n; i++) { f.th = stage.th; f.update(1 / 30, stage.cam.position, false); stage.frameFull(f.height); } }; settle(30); const cut = [];
+  [0, Math.PI / 2, Math.PI].forEach((th) => { stage.th = th; settle(8); for (let i = 0; i < 3; i++) stage.solve(1); cut.push(stage.photo(440, 800, { lines: false, clear: true })); }); const span = stage.dist, hh = f.height, m = f.measure, y = (v) => 845 - v / span * 800 * 1; // Linien nach Koepfen
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.fillStyle = '#fff'; g.lineWidth = 2; g.font = '700 20px ' + body; const mid = 45 + 400, scale = 800 / span, base = mid + (hh / 2) * scale; for (let i = 0; i <= Math.ceil(m.heads - .02); i++) { const Y = base - Math.max(0, hh - i * hh / m.heads) * scale; g.setLineDash(i === 0 || i >= m.heads - .02 ? [] : [9, 9]); g.beginPath(); g.moveTo(0, Y); g.lineTo(W, Y); g.stroke(); } g.setLineDash([]); void y;
+  cut.forEach((q, i) => g.drawImage(q, 20 + i * 390, 45)); g.fillStyle = '#17161c'; g.font = '700 22px ' + body; ['Vorn', 'Seite', 'Hinten'].forEach((t, i) => g.fillText(t, 215 + i * 390, 892));
+  stage.th = .25; stage.focus('face', true); const faces = expr.map((e) => { f.p = { ...pose, expr: e[0] }; settle(26); for (let i = 0; i < 3; i++) stage.solve(1); return [stage.photo(320, 270, { lines: false, clear: true }), e[1]]; }); faces.forEach(([q, t], i) => { const Y = 30 + i * 292; g.fillStyle = '#5cc3e6'; g.fillRect(1230, Y, 340, 262); g.save(); g.beginPath(); g.rect(1230, Y, 340, 262); g.clip(); g.drawImage(q, 1240, Y - 4); g.restore(); g.fillStyle = '#17161c'; g.fillRect(1230, Y + 232, g.measureText(t).width + 24, 30); g.fillStyle = '#fff'; g.fillText(t, 1242, Y + 255); });
+  g.fillStyle = '#17161c'; g.fillRect(0, 910, W, 6); g.font = '400 64px ' + disp; g.fillText(title, 40, 1010); g.font = '700 26px ' + body; const r = (v) => Math.round(v), info = [`${r(p.height)} cm`, `${m.heads.toFixed(1).replace('.', ',')} Köpfe`, `Schultern ${r(m.shoulders)}`, `Brust ${r(m.chest)}`, `Taille ${r(m.waist)}`, `Hüfte ${r(m.hip)}`, `Beine ${r(m.leg)}`]; g.fillText(info.join('   '), 42, 1062);
+  const cols = [['Haut', p.cSkin], ['Haar', p.cHair], ['Spitzen', p.cTip], ['Augen', p.cEye], ['Oben', p.cTop], ['Besatz', p.cTop2], ['Hose', p.cBottom], ['Schuhe', p.cShoe], ...(p.over !== 'ohne' ? [['Umhang', p.cOver]] : []), ...(p.waistw !== 'ohne' ? [['Rock', p.cWaist]] : [])]; g.font = '700 18px ' + body; cols.forEach(([t, v], i) => { const X = 42 + i * 118; g.fillStyle = v; g.fillRect(X, 1092, 106, 52); g.strokeStyle = 'rgba(23,22,28,.25)'; g.lineWidth = 1.5; g.strokeRect(X, 1092, 106, 52); g.fillStyle = '#5a5e6b'; g.fillText(t, X, 1168); }); g.textAlign = 'right'; g.font = '400 30px ' + disp; g.fillStyle = '#ff4b33'; g.fillText('Karada', W - 40, 1168);
+  Object.assign(stage, { th: keep.th, ph: keep.ph }); f.look = true; f.noBlink = blink; f.p = keep.p; f.rig.play = keep.play; f.setPose(keep.p, true); stage.focus(keep.cam, true); stage.zoom = keep.zoom; stage.px = keep.px; stage.py = keep.py; stage.box = keep.box; f.phys.reset(); settle(24); stage.render(0); return c;
+}

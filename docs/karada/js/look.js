@@ -12,6 +12,7 @@ export const U = { // gemeinsam fuer alle Materialien
   // Kleiderschnitt: siehe wear.js
   uTopOn: { value: 1 }, uTA: { value: new THREE.Vector4() }, uTB: { value: new THREE.Vector4() }, uBotOn: { value: 1 }, uBA: { value: new THREE.Vector4() }, uShoe: { value: 0 }, uNA: { value: new THREE.Vector4() },
   uJ: { value: Array.from({ length: 7 }, () => V3()) }, uHem: { value: Array.from({ length: 5 }, () => V3()) }, uWind: { value: new THREE.Vector4() }, // Physik
+  uFA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFL: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFT: { value: new THREE.Vector4() }, uFK: { value: new THREE.Vector2(.01, .5) }, // Muskelspiel
   uPick: { value: new THREE.Vector4(0, 0, 0, 0) }, // Hervorhebung: Weltposition + Staerke
 };
 
@@ -24,6 +25,10 @@ attribute vec3 sph;
 #endif
 #ifdef SHOE
 attribute vec3 rest;
+#endif
+#if defined(SKIN)||(defined(CLOTH)&&!defined(SHEET)&&!defined(FORM))
+#define FLEX
+attribute vec4 flx; uniform vec4 uFA[2],uFL[2],uFT; uniform vec2 uFK;
 #endif
 #ifdef HAIR
 attribute float mat; varying float vMat; varying float vHy;
@@ -42,6 +47,9 @@ void main(){
   #include <skinning_vertex>
   #ifdef HAIR
   vMat=mat; vHy=position.y;
+  #endif
+  #ifdef FLEX
+  { bool lt=position.x>0.; vec4 fk=zone.z<-.5?(lt?uFA[0]:uFA[1]):zone.x<.2&&zone.z>.0?(lt?uFL[0]:uFL[1]):uFT; vec3 m=flx.xyz*fk.xyz; float s=m.x+m.y+m.z; transformed+=normalize(objectNormal)*(s*uFK.x+flx.w*fk.w*(zone.z<-.5||zone.z>0.&&zone.x<.2?.01:uFK.x)); vDef=def+min(1.,s*1.3)*uFK.y; }
   #endif
   vec4 w=modelMatrix*vec4(transformed,1.);
   vN=normalize(mat3(modelMatrix)*objectNormal);
@@ -100,20 +108,59 @@ vec3 finish(vec3 anime,vec3 fig,float lit,float base){
   if(uStyle<.5)return anime; if(uStyle<1.5)return fig;
   if(uStyle<2.5){ float l=dot(anime,vec3(.3,.59,.11)); float tone=base>.80?mix(.26,0.,lit):base>.45?mix(.52,.20,lit):mix(1.,.72,lit); return mix(vec3(.07),vec3(1.),base<.22&&lit<.9?0.:ht(gl_FragCoord.xy,tone)); }
   float g=1.-lit; vec2 f=gl_FragCoord.xy/uPx; float h=smoothstep(.55,.9,abs(fract((f.x+f.y*.8)/7.)-.5)*2.); return mix(vec3(.985,.985,.97),vec3(.33,.55,.80),(g*.55*h+(1.-base)*.22)); }
+#ifdef GEAR
+uniform vec3 uCol2,uCol2S,uCol3,uCol3S; uniform float uGlow;
+#endif
 #ifdef SKIN
-uniform sampler2D uMap,uMus; uniform float uGloss,uLines;
+uniform sampler2D uMap,uMus,uAna,uVeinT; uniform float uGloss,uLines,uBone,uVein,uPat; uniform vec3 uPatC;
 #endif
 #ifdef FACE
-uniform sampler2D uMap; uniform float uGloss,uBlush; uniform vec3 uBlushCol,uLip;
+uniform sampler2D uMap; uniform float uGloss,uBlush,uMark,uLipA; uniform vec3 uBlushCol,uLip,uMarkC; uniform vec4 uFU;
 #endif
 #ifdef HAIR
-uniform sampler2D uMap,uCap; uniform vec3 uTip,uTipSh,uAcc,uAccS; uniform float uTipA,uGloss,uCapId,uAccN,uHide; varying float vMat; varying float vHy; uniform vec2 uHR;
+uniform sampler2D uMap,uCap; uniform vec3 uTip,uTipSh,uAcc,uAccS; uniform float uTipA,uGloss,uCapId,uAccN,uHide,uStrA; uniform vec3 uStr,uStrS; varying float vMat; varying float vHy; uniform vec2 uHR;
 #endif
 #ifdef CLOTH
-uniform float uKind,uFold; uniform vec4 uSheet; uniform vec3 uCol2,uCol2S;
+uniform float uKind,uFold,uPat; uniform vec4 uSheet; uniform vec3 uCol2,uCol2S,uCol3,uCol3S;
+float legSide(){ float t=clamp(vZone.z,0.,2.); vec2 c=mix(uSheet.xz,uSheet.yw,min(t,1.)); float a=abs(atan(vRest.z-c.y,abs(vRest.x)-c.x)); return smoothstep(.75,.25,a); }
+float motif(float k,vec4 q,vec3 r,vec3 n){ vec2 p=q.y>.02?vec2(q.y*.26,atan(r.z+.025,r.y-1.36)*.045):vec2(r.y,abs(n.z)>.45?r.x:r.x*.4+r.z*sign(r.x));
+  if(k<1.5)return step(.5,fract(p.x*24.)); if(k<2.5)return step(.60,fract(p.y*30.)); if(k<3.5){ vec2 f=fract(p*21.); return clamp(step(.62,f.x)*.6+step(.62,f.y)*.6,0.,1.); }
+  if(k<4.5){ vec2 g=p*27.; g.y+=mod(floor(g.x),2.)*.5; return step(length(fract(g)-.5),.26); } if(k<5.5){ float a=0.; vec2 g=p*13.; vec2 i=floor(g),f=fract(g); f=f*f*(3.-2.*f); 
+    #define HH(v) fract(sin(dot(v,vec2(127.1,311.7)))*43758.5)
+    a=mix(mix(HH(i),HH(i+vec2(1,0)),f.x),mix(HH(i+vec2(0,1)),HH(i+1.),f.x),f.y); return step(.56,a); }
+  if(k<6.5){ vec2 c=vec2(r.x,r.y); if(q.y>.02||r.z<0.)return 0.; vec2 d=c-vec2(0.,uSheet.y); float w=mod(atan(d.x,d.y)+.6283,1.2566)-.6283,l=length(d); vec2 a=vec2(.047,0.),b=vec2(.0162,.0118),e=l*vec2(cos(w),abs(sin(w))); return step(0.,(b.x-a.x)*(e.y-a.y)-(b.y-a.y)*(e.x-a.x))*step(l,.05); }
+  return step(.5,fract((p.x+p.y)*17.)); }
 #endif
 #ifdef SHOE
 uniform vec3 uCol2,uCol2S;
+#endif
+float seg(vec2 p,vec2 a,vec2 b,float w){ vec2 d=b-a; float t=clamp(dot(p-a,d)/dot(d,d),0.,1.); return length(p-a-d*t)-w*(1.-.55*abs(t*2.-1.)); }
+#ifdef SKIN
+float pattern(float k,vec4 q,vec3 r){ // Koerperbemalung
+  float ar=q.y,lg=q.z,o=0.; vec2 e=vec2(r.y,r.z); float an=atan(r.z+.025,r.y-1.36);
+  if(k<1.5){ // Tribal: Zackenbaender am Arm, Rautenreihe ueber die Brust
+    if(ar>.02){ float s=abs(fract(an*1.273)-.5)*2.; o=step(abs(ar-.42-s*.10),.045)+step(abs(ar-.62-s*.10),.018)+step(abs(ar-1.62),.020)+step(abs(ar-1.70),.010); }
+    else if(lg<.0&&r.z>0.){ float a=q.w; o=step(abs(q.x-2.93-.35*a-.06*abs(fract(a*26.)-.5)),.022)*step(.02,a)*step(a,.14); } }
+  else if(k<2.5){ // Kampfstreifen
+    if(ar>.02)o=step(abs(fract(ar*3.)-.5),.10)*step(1.05,ar)*step(ar,1.9)+step(abs(ar-.40),.05)+step(abs(ar-.54),.022); else if(lg>.3)o=step(abs(fract(lg*4.)-.5),.10)*step(1.25,lg)*step(lg,1.8); }
+  else if(k<3.5){ // Leiterbahnen
+    vec2 p=ar>.02?vec2(ar*3.2,an*1.6):lg>.1?vec2(lg*4.,atan(r.z,abs(r.x)-.08)*1.6):vec2(q.x*2.6,q.w*22.); vec2 c=floor(p),f=fract(p); float h=fract(sin(dot(c,vec2(12.7,78.2)))*437.5),g=fract(sin(dot(c,vec2(39.3,11.1)))*437.5); float w=.055; o=h>.35?step(abs(f.y-.5),w):0.; if(g>.55)o=max(o,step(abs(f.x-.5),w*.7)*step(f.y,.5)); if(g>.82){ float d=length((f-.5)*vec2(1.,1.)); o=max(o,step(d,.20)-step(d,.10)); } }
+  else { // Schuppen an Schultern, Unterarmen und Schienbeinen
+    vec2 p=ar>.02?vec2(ar*15.,an*5.):lg>.1?vec2(lg*17.,atan(r.z,abs(r.x)-.08)*5.):vec2(q.x*11.,q.w*70.); float m=ar>.02?max(1.-smoothstep(.25,.5,ar),smoothstep(1.1,1.35,ar)):lg>.1?smoothstep(1.15,1.4,lg):smoothstep(.075,.12,q.w); float ro=floor(p.x); p.y+=mod(ro,2.)*.5; vec2 f=fract(p)-.5; float d=length(vec2(f.x*.9-.35,f.y)); o=(step(d,.80)*step(.52,d)*.9+.38)*step(.5,m+.25*fract(sin(dot(floor(p),vec2(12.7,78.2)))*437.5)-.12); }
+  return clamp(o,0.,1.); }
+#endif
+#ifdef FACE
+float marks(float k,vec2 u){ // u: x ab Mitte, y in Gesichtshoehen (0 Auge, 1 Mund)
+  float a=abs(u.x),o=9.; vec2 p=vec2(a,u.y);
+  if(k<1.5){ float d=9.; for(int i=0;i<11;i++){ float f=float(i); vec2 c=vec2(.030+.0125*f+.004*sin(f*7.3),.095+.018*sin(f*5.1+1.)+.012*cos(f*2.7)); d=min(d,length(p-c)-.0032-.0011*sin(f*3.9)); } for(int i=0;i<3;i++){ float f=float(i)-1.; d=min(d,length(u-vec2(f*.016,.082+.006*abs(f)))-.0026); } return smoothstep(.0018,-.0004,d)*.62; } // Sommersprossen
+  if(k<2.5){ o=seg(u,vec2(.064,-.125),vec2(.108,.125),.0050); o=min(o,seg(u,vec2(.052,-.088),vec2(.090,-.095),.0030)); o=min(o,seg(u,vec2(.080,.068),vec2(.118,.060),.0030)); o=min(o,seg(u,vec2(.086,.096),vec2(.122,.088),.0030)); }  // Narbe ueber dem Auge
+  else if(k<3.5){ o=min(max(abs(p.y-.118-(a-.15)*.12)-.0095,abs(a-.165)-.058),max(abs(p.y-.152-(a-.15)*.12)-.0095,abs(a-.160)-.046)); } // Kriegsbemalung
+  else if(k<4.5){ for(int i=0;i<3;i++){ float f=float(i)-1.; o=min(o,seg(p,vec2(.120,.142+f*.020),vec2(.225,.132+f*.036),.0036)); } } // Schnurrhaare
+  else if(k<5.5){ vec2 q=u-vec2(0.,.072); q=mat2(.985,.174,-.174,.985)*q; o=max(abs(q.y)-.019,abs(q.x)-.064); float c=min(o,length(vec2(max(abs(q.x)-.064,0.),q.y))-.019); return smoothstep(.0012,-.0004,c)*(1.-.35*step(abs(q.x),.020)*step(abs(q.y),.013))*(1.-.6*smoothstep(-.0030,-.0014,c)); } // Pflaster
+  else if(k<6.5){ o=length(u-vec2(.118,.088))-.0056; }                                // Schoenheitsfleck
+  else if(k<7.5){ vec2 q=(u-vec2(-.150,.098))*mat2(.97,.24,-.24,.97); float r=length(q),w=atan(q.x,-q.y); w=abs(mod(w+.6283,1.2566)-.6283); o=r*(cos(w)+sin(w)*1.376)-.0275; } // Stern unter dem Auge
+  else { o=min(seg(p,vec2(.128,.060),vec2(.120,.225),.0062),seg(p,vec2(.156,.062),vec2(.150,.165),.0044)); } // Traenenlinien
+  return smoothstep(.0014,-.0006,o); }
 #endif
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 float noi(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -141,9 +188,11 @@ void main(){
   #ifdef SKIN
     float ct=uTopOn>.5?cutTop(vZone,vRest.z):-1.,cb=uBotOn>.5?cutBot(vZone):-1.; if(ct>.005||cb>.005)discard; if(uShoe>.5&&vZone.z>uShoe)discard;
     vec3 d=texture2D(uMap,vUv).rgb*1.02; vec3 m=texture2D(uMus,vUv).rgb; vec2 g=(m.rg-.50196)*1.8;
-    N=bump(N,vW,vUv,g*vDef*1.15); float val=m.b*clamp(vDef*1.5,0.,1.);
+    vec3 an=texture2D(uAna,vUv).rgb; g=g*vDef*1.15+(an.rg-.50196)*3.*uBone; float vn=0.; if(uVein>.01){ const float px=1./1024.; vn=texture2D(uVeinT,vUv).r; g-=vec2(texture2D(uVeinT,vUv+vec2(px,0.)).r-texture2D(uVeinT,vUv-vec2(px,0.)).r,texture2D(uVeinT,vUv+vec2(0.,px)).r-texture2D(uVeinT,vUv-vec2(0.,px)).r)*uVein*.85; }
+    N=bump(N,vW,vUv,g); float val=max(m.b*clamp(vDef*1.5,0.,1.),0.);
     d=mix(vec3(1.),d,.80); base*=d; sh1*=mix(vec3(1.),d,.6); sh2*=mix(vec3(1.),d,.5);
-    ao=val*.20*vDef; line=smoothstep(.42,.92,val)*uLines*.50; sss=1.;
+    ao=val*.20*vDef+an.b*uBone*.11; line=max(smoothstep(.42,.92,val)*uLines*.50,smoothstep(.55,1.,an.b)*uLines*uBone*.34); sss=1.; base*=mix(vec3(1.),vec3(.93,.95,1.),vn*uVein*.7);
+    if(uPat>.5){ float k=pattern(uPat,vZone,vRest); base=mix(base,base*uPatC*1.12,k); sh1=mix(sh1,sh1*uPatC,k); sh2=mix(sh2,sh2*uPatC,k); }
     float cc=max(ct,cb); ao+=smoothstep(-.016,-.001,cc)*.24;
     spec=smoothstep(.0,1.,pow(max(dot(N,H),0.),36.))*uGloss*.50; soft*=1.15;
   #endif
@@ -153,6 +202,8 @@ void main(){
     base=mix(base,base*uBlushCol,clamp(bl,0.,1.)); sh1=mix(sh1,sh1*uBlushCol,clamp(bl,0.,1.)*.7);
     { // kleine Schraffur auf der Wange bei starker Roete
       float hh=smoothstep(.55,.95,uBlush)*step(length(b*vec2(1.,1.9)),.052)*smoothstep(.62,.8,abs(fract((vUv.x*1.+vUv.y*.35)*46.)-.5)*2.); base=mix(base,base*uBlushCol*uBlushCol,hh*.75); }
+    vec2 fu=vec2(vUv.x-.5,(vUv.y-uFU.x)); if(uMark>.5){ float k=marks(uMark,fu); vec3 mc=uMark<1.5?vec3(.80,.58,.48):uMark<2.5?vec3(.86,.55,.50):uMark>5.5&&uMark<6.5?vec3(.42,.27,.25):uMarkC; if(uMark<2.5||uMark>5.5&&uMark<6.5){base=mix(base,base*mc,k);sh1=mix(sh1,sh1*mc,k);}else{base=mix(base,mc,k);sh1=mix(sh1,mc*vec3(.74,.70,.80),k);sh2=mix(sh2,mc*vec3(.6,.55,.68),k);} }
+    if(uLipA>.01){ vec2 l=vec2(fu.x/.046,(vUv.y-uFU.y)/.0155); l.y+=.16*cos(l.x*4.5)*step(l.y,0.); float k=smoothstep(1.,.86,length(l))*uLipA; base=mix(base,uLip,k*.85); sh1=mix(sh1,uLip*.78,k*.85); }
     spec=pow(max(dot(normalize(vN),H),0.),30.)*uGloss*.22; soft*=1.3; rimk=.55;
     // Schlagschatten unter dem Kinn
     ao=smoothstep(-.012,-.032,vZone.y)*.22;
@@ -183,10 +234,10 @@ void main(){
         float zf=smoothstep(-.01,.02,vRest.z); ps=max((1.-pn)*step(.9,q.x)*step(q.x,3.1)*zf*step(q.y,0.),t1); ps=max(ps,step(3.1,q.x)*step(abs(q.x-3.32),.05)); ps=max(ps,step(1.70,q.y));
         float sh=step(abs(q.x-2.86-ax*1.2),.050)*step(.05,ax)*step(q.y,.05); ps=max(ps,sh); seam=max(seam,smoothstep(.0016,.0006,abs(ax-.082))*step(q.y,0.)*step(1.,q.x)*.45); }
       else if(uKind>9.5&&uKind<13.5){ float ax=abs(vRest.x); 
-        float sd=smoothstep(.55,.80,normalize(vec3(sign(vRest.x)*vN.x,0.,vN.z)).x); float out1=step(.70,sd);
+        float sd=legSide(); float out1=step(.70,sd);
         if(uKind<10.5)ps=cuff; else if(uKind<11.5)ps=max(cuff,out1*step(.05,q.z)); else if(uKind<12.5)ps=max(step(.80,sd)*step(.0,q.z),step(.735,q.x)); else ps=max(step(1.80,q.z),out1*.0); 
         if(uKind>12.5&&uKind<13.5)ps=max(ps,step(.72,q.x)*0.); }
-      else if(uKind>13.5&&uKind<19.){ float t1=step(.1,q.z)*step(abs(fract(q.z*1.6+.02)-.5),.026); ps=t1; float sd=smoothstep(.70,.74,normalize(vec3(sign(vRest.x)*vN.x,0.,vN.z)).x); seam=max(seam,smoothstep(.02,.0,abs(sd-.5))*.4); ps=max(ps,step(1.70,q.z)); }
+      else if(uKind>13.5&&uKind<19.){ float t1=step(.1,q.z)*step(abs(fract(q.z*1.6+.02)-.5),.026); ps=t1; float sd=legSide(); seam=max(seam,smoothstep(.02,.0,abs(sd-.5))*.4); ps=max(ps,step(1.70,q.z)); }
     }
     #ifdef SHEET
       { vec2 e=vec2(min(vUv.x,1.-vUv.x)*uSheet.x,1.-vUv.y)*uSheet.y; float ed=min(uSheet.w>.5?9.:e.x,e.y); ps=vDef>.5&&uSheet.z<.5?1.:step(abs(ed-.020),.0055); if(uKind>21.5&&uKind<22.5)ps=step(abs(e.y-.05),.016)+step(abs(e.y-.10),.008); if(uKind>22.5&&uKind<23.5)ps=step(abs(e.y-.022),.0045); if(uKind>23.5&&uKind<24.5)ps=step(abs(e.y-.05),.012)+step(abs(e.y-.085),.006);
@@ -198,7 +249,11 @@ void main(){
     if(uKind>20.5&&uKind<21.5){ ps=step(abs(vZone.x-.935),.028); ao+=smoothstep(.35,.0,vZone.x)*.12; }
     if(uKind>24.5){ float d=(vZone.x-uNA.x)/(uNA.y-uNA.x); ps=step(abs(d-.5),.09); }
     #endif
-    base=mix(uColor,uCol2,ps); sh1=mix(uShade,uCol2S,ps); sh2=sh1*.86; line=seam*.35+smoothstep(.0016,.0002,cu)*.35;
+    base=uColor; sh1=uShade;
+    #if !defined(SHEET)&&!defined(FORM)
+    if(uPat>.5){ float k=motif(uPat,vZone,vRest,normalize(vN)); base=mix(base,uCol3,k); sh1=mix(sh1,uCol3S,k); }
+    #endif
+    base=mix(base,uCol2,ps); sh1=mix(sh1,uCol2S,ps); sh2=sh1*.86; line=seam*.35+smoothstep(.0016,.0002,cu)*.35;
     if(uKind>9.5&&uKind<14.5&&uBA.z<.5)line=max(line,smoothstep(.0015,.0004,abs((uBA.x-vZone.x)*.18-.026))*.4); soft*=1.1; rimk=.8;
     ao=smoothstep(.20,.0,vZone.x-.0)*.0; if(uKind>9.&&uKind<19.&&uTopOn>.5){float o=cutTop(vZone,vRest.z);if(o>.012)discard;ao+=smoothstep(-.020,.0,o)*.22;}
     if(uKind>3.5&&uKind<4.5||uKind>13.5&&uKind<15.)spec=pow(max(dot(N,H),0.),24.)*.32;
@@ -213,7 +268,7 @@ void main(){
     float cap=step(abs(vMat-uCapId),.1); float s=texture2D(uMap,vec2(vUv.x*1.,vUv.y)).r; vec4 cp=texture2D(uCap,vUv); if(cap>.5){ if(cp.a<.5)discard; s=dot(cp.rgb,vec3(.33)); }
     float acc=0.; vec3 ac=vec3(1.); if(abs(vMat-uHide)<.1)discard; if(abs(vMat-uAccN)<.1){acc=1.;ac=uAcc;}
     float tp=smoothstep(uHR.y,uHR.x,vHy)*uTipA; vec3 cb=mix(uColor,uTip,clamp(tp*1.25,0.,1.)),cs=mix(uShade,uTipSh,clamp(tp*1.25,0.,1.));
-    float st=smoothstep(.35,.95,s); base=cb*mix(.80,1.04,st); sh1=cs*mix(.86,1.02,st); sh2=sh1*.86; if(acc>.5){base=ac*mix(.9,1.,s);sh1=uAccS;sh2=sh1*.86;}
+    float rid=(vMat-floor(vMat+.05))/.08; if(uStrA>.01&&acc<.5&&cap<.5){ float k=step(rid,uStrA)*step(.012,rid); cb=mix(cb,uStr,k); cs=mix(cs,uStrS,k); } float st=smoothstep(.35,.95,s); base=cb*mix(.80,1.04,st); sh1=cs*mix(.86,1.02,st); sh2=sh1*.86; if(acc>.5){base=ac*mix(.9,1.,s);sh1=uAccS;sh2=sh1*.86;}
     ao=(1.-st)*.10+cap*.25; soft*=1.3;
     // Glanzring: Band quer zu den Straehnen, gezackt durch die Straehnentextur
     vec3 vn=normalize((viewMatrix*vec4(N,0.)).xyz); vec3 vl=normalize((viewMatrix*vec4(L,0.)).xyz); float y=vn.y+(s-.7)*.34+vl.x*vn.x*.12; float ring=smoothstep(.40,.47,y)*smoothstep(.66,.56,y); float ring2=smoothstep(.20,.24,y)*smoothstep(.31,.27,y)*.45;
@@ -221,6 +276,9 @@ void main(){
   #endif
   #ifdef CLOTH
   if(!gl_FrontFacing)ao+=.30;
+  #endif
+  #ifdef GEAR
+    { float sl=floor(vUv.x+.5); base=sl<.5?uColor:sl<1.5?uCol2:uCol3; sh1=sl<.5?uShade:sl<1.5?uCol2S:uCol3S; sh2=sh1*.80; float gl=fract(vUv.y*.999); vec3 R=reflect(-V,N); spec=smoothstep(.55,.62,sin(R.y*5.2+R.x*2.6+1.2))*gl*.45+pow(max(dot(N,H),0.),40.)*gl*.6; rimk=.9; if(!gl_FrontFacing)ao+=.12; }
   #endif
   float nl=dot(N,L)*.5+.5; float sh=shadow(vW,normalize(vN));
   #ifdef FACE
@@ -253,6 +311,9 @@ void main(){
   bl_*=mix(.85,1.1,st);
   #endif
   vec3 O=finish(A,F,lit*(1.-line),bl_); if(uStyle>1.5)O=mix(O,uStyle<2.5?vec3(.05):vec3(.2,.38,.62),line*.9);
+  #ifdef GEAR
+  O=mix(O,uStyle>1.5?vec3(1.):min(base*1.12+.10,1.),uGlow>1.5?step(.5,vUv.x)*step(vUv.x,1.5):uGlow);
+  #endif
   if(uPick.w>0.){ float r=distance(vW,uPick.xyz); float k=smoothstep(.17,.0,r)*uPick.w; O=mix(O,vec3(1.,.30,.20),k*.45); }
   gl_FragColor=vec4(O,1.);
 }`;
@@ -306,5 +367,5 @@ export function shades(c, kind) {
   const [h, s, l] = hsl(c);
   if (kind === 'skin') { const a = rgb(toward(h, 8, .55), Math.min(1, s * .72 + .06), l * (l > .6 ? .845 : .72)), b = rgb(toward(h, 0, .75), Math.min(1, s * .60 + .08), l * (l > .6 ? .70 : .52)); return [a, b, rgb(toward(h, 0, .7), Math.min(.6, s * .5 + .15), l * .30)]; }
   const gr = Math.max(...c) - Math.min(...c) < .07, cool = gr ? 228 : 250, h0 = gr ? cool : h, m = h < 75 || h > 330 ? 9 : 16, a = rgb(toward(h0, cool, .22, m), gr ? .10 + .22 * l * l : Math.min(1, s * .95 + .03), l * (l > .7 ? .835 : .66)), b = rgb(toward(h0, cool, .34, m * 1.7), gr ? .14 + .20 * l * l : s, l * (l > .7 ? .70 : .48));
-  return [a, b, rgb(toward(h, 250, .3), Math.min(.6, s * .7 + .08), Math.min(.26, l * .30))];
+  return [a, b, gr ? rgb(232, .20, Math.min(.24, .05 + l * .19)) : rgb(toward(h, 250, .3), Math.min(.6, s * .7 + .08), Math.min(.26, l * .30))];
 }

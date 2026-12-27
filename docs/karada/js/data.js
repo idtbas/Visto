@@ -60,7 +60,7 @@ export const loadBase = (b) => once('base' + b, async () => {
   const mesh = (k) => ({ P: g(k + 'P'), U: uvs(g(k + 'U')), J: g(k + 'J'), W: g(k + 'W'), I: g(k + 'I') });
   return {
     id: b, bones: man[b].bones, parent: man[b].parent, joint: man[b].joint,
-    body: { ...mesh('body'), H: g('bodyH') },
+    body: { ...mesh('body'), H: g('bodyH'), A: g('bodyA') },
     head: {
       P: h('P'), U: uvs(h('U')), J: h('J'), W: h('W'), I: h('I'), G: h('G'), groups: hm.groups, eye: hm.eye,
       presets: hm.presets.map((_, i) => ({ d: h('S' + i), eye: hm.peye[i] })),
@@ -77,9 +77,11 @@ export const loadHair = (n) => once('hair' + n, async () => {
 export function loadTex(name, repeat = false) {
   const key = 'tex' + name;
   if (cache.has(key)) return cache.get(key);
-  const t = new THREE.TextureLoader().load(here + name + '.webp', () => { progress.cb?.(progress.done); });
+  let ok; const ready = new Promise((r) => (ok = r)), t = new THREE.TextureLoader().load(here + name + '.webp', () => { ok(); progress.cb?.(progress.done); }, undefined, () => { cache.delete(key); ok(); }); t.userData.ready = ready;
   t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   cache.set(key, t);
   return t;
 }
+/** wartet, bis diese Bilder da sind (hoechstens zehn Sekunden) */
+export const texReady = (names) => Promise.race([Promise.all(names.map((n) => loadTex(n).userData.ready)), new Promise((r) => setTimeout(r, 10000))]);
