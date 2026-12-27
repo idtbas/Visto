@@ -6,8 +6,17 @@
 <meta name="claude:search" content="Karada ist ein 3D-Figurenstudio fürs Handy im Anime-Stil. Man formt Körper, Muskeln, Gesicht, Augen, Haare und Kleidung mit Reglern oder dem Finger, stellt Posen über Griffe ein, mischt Mimik und animiert auf einer Zeitleiste. Im Live-Modus macht die Figur Kopf, Augen und Mund über Kamera und Stimme nach. Sichern als Foto, GIF, Video, GLB oder VRM. Haare und Stoff schwingen mit Physik. Auch Character Creator, Avatar-Editor, Posen-Editor oder VTuber-Studio. Himmelblaue Bühne, weißes Bedienfeld, schwarze und zinnoberrote Akzente.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#5cc3e6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Karada">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" sizes="180x180" href="img/symbol_karada.png">
+<link rel="icon" type="image/png" href="img/symbol_karada.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/eiga.css">
+<script>try{var U=navigator.userAgent,I=/iPad/.test(U)||(/Macintosh/.test(U)&&navigator.maxTouchPoints>1);if(I&&(location.hash==='#eiga'||navigator.standalone&&localStorage.getItem('karada.zuletzt')==='"eiga"'))document.documentElement.classList.add('als-eiga')}catch(e){}</script>
 </head>
 <body>
 <div id="app">
@@ -26,6 +35,7 @@
   <header>
     <div class="line">
       <button type="button" id="who" aria-label="Figuren öffnen"><h1 id="name">Karada</h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+      <button type="button" id="eigaB" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v9H4zM4 10l-.8-3.6L18.6 3l.8 3.6zM8 5.400l1.800 3.200M13 4.300l1.800 3.200"/></svg><span>Filmstudio</span></button>
       <button type="button" class="ic" id="undo" aria-label="Rückgängig" disabled></button>
       <button type="button" class="ic" id="redo" aria-label="Wiederholen" disabled></button>
       <button type="button" class="ic" id="photo" aria-label="Foto, Film und Modellblatt"></button>
@@ -54,7 +64,11 @@
   <div id="flash" aria-hidden="true"></div>
   <div id="load">
     <svg viewBox="0 0 200 330" aria-hidden="true"><g id="lines"></g><path id="man" pathLength="100" d="M100 12c-15 0-24 11-24 26 0 16 11 28 24 28s24-12 24-28c0-15-9-26-24-26M93 65v11c-8 5-24 6-31 13-8 8-11 30-15 49-3 14-8 25-12 38l8 3c6-12 13-24 17-37 3-11 6-22 9-31 2 11 4 20 3 31-2 14-6 26-6 42 0 22 6 40 7 60 0 16-3 34-4 55l-9 14h22c3-20 9-44 12-66 2-17 3-33 6-50 3 17 4 33 6 50 3 22 9 46 12 66h22l-9-14c-1-21-4-39-4-55 1-20 7-38 7-60 0-16-4-28-6-42-1-11 1-20 3-31 3 9 6 20 9 31 4 13 11 25 17 37l8-3c-4-13-9-24-12-38-4-19-7-41-15-49-7-7-23-8-31-13V65"/></svg>
-    <div><b>Karada</b><span>Anime-Körper formen</span><p id="loadT" role="status">Modell wird geladen</p></div>
+    <div><i class="l-eiga" aria-hidden="true">映画</i><b class="l-k">Karada</b><span class="l-k">Anime-Körper formen</span><b class="l-e">Eiga</b><span class="l-e">Filmstudio</span><em class="l-e" aria-hidden="true"></em><p><span id="loadT" role="status">Körper und Frisuren</span> <output id="loadP"></output></p></div>
+    <div id="wahl" hidden>
+      <button type="button" id="w-eiga"><img id="w-bild" alt=""><span><em>Exklusiv auf dem iPad</em><b>Filmstudio</b><small>Drehbuch, Kamera, Schnitt und Ton für deine eigenen Anime-Kurzfilme</small></span></button>
+      <button type="button" id="w-karada"><img id="w-fig" alt=""><span><b>Figuren</b><small>Körper, Gesicht, Haare und Kleidung formen</small></span></button>
+    </div>
   </div>
 </div>
 
@@ -79,11 +93,21 @@
   <div class="join"><input id="code" readonly aria-label="Code deiner Figur"><button type="button" class="act" id="copy">Kopieren</button></div>
   <div class="join"><input id="codeIn" placeholder="Code einfügen" aria-label="Code einfügen" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="act" id="paste">Laden</button></div>
   <p class="hint" id="codeMsg" role="status"></p>
+  <h3>Eigene Anime-Filme drehen</h3>
+  <button type="button" class="act wide" id="filmB"><span>Zum Filmstudio</span></button>
   <h3>Läuft es rund?</h3>
   <button type="button" class="act wide" id="test"><span>Gerätetest starten</span></button>
   <p class="hint">Formt, springt und fotografiert rund 12 Sekunden lang und zeigt, wie flüssig das auf deinem Gerät läuft.</p>
   <claude-share hidden><button type="button" class="act wide">Seite teilen</button></claude-share>
   <p class="hint credit">Grundmodelle, Gesichter und Haare stammen aus den VRoid-Beispielmodellen von pixiv (CC0) und wurden stark umgebaut. 3D mit three.js. Gesichtserkennung im Live-Modus: MediaPipe von Google (Apache-Lizenz 2.0), läuft nur auf deinem Gerät. Verbindung zu den AirPods: PeerJS und qrcode-generator (beide MIT-Lizenz). Die Mund-Erkennung ist mit Messungen aus <a href="https://doi.org/10.5281/zenodo.8142332" target="_blank" rel="noopener">EarSet</a> trainiert (Montanari u. a. 2023, CC BY 4.0).</p>
+</dialog>
+<dialog id="filmD" aria-labelledby="filmH">
+  <div class="dh"><h2 id="filmH" tabindex="-1" autofocus>Filmstudio</h2><button type="button" class="ic shut" aria-label="Schließen"></button></div>
+  <img src="img/v_bluete.webp" alt="Szene aus einem Kurzfilm: ein Park voller Kirschblüten" loading="lazy" width="640" height="360">
+  <p>Mit Eiga drehst du aus deinen Figuren ganze Anime-Kurzfilme: Du tippst den Text, sie sprechen und spielen, die Kamera schneidet mit.</p>
+  <p>Dafür braucht es den großen Bildschirm, deshalb läuft das Studio nur auf dem iPad. Öffne dort diese Seite:</p>
+  <button type="button" class="act main wide" id="filmC">Adresse kopieren</button>
+  <p class="hint" id="filmM" role="status"></p>
 </dialog>
 <dialog id="testD" aria-labelledby="testH">
   <div class="dh"><h2 id="testH" tabindex="-1" autofocus>Gerätetest</h2><button type="button" class="ic shut" aria-label="Schließen"></button></div>

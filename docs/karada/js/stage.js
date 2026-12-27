@@ -90,9 +90,9 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   /** Einmal uebersetzte Grafikprogramme behalten: sonst stockt das Bild bei jedem erneuten Anziehen */
   behalte() { const P = this.r.info.programs; if (P.length === this.nP) return; for (const q of P) if (!q.fest) { q.fest = 1; q.usedTimes++; } this.nP = P.length; }
   /** Was spaeter gebraucht wird (Umhang, Rock, Zubehoer, Effekte), schon in ruhigen Momenten uebersetzen: eins nach dem anderen */
-  async vorrat() {
+  async vorrat(melde, luft = 90) {
     const g = new THREE.BufferGeometry(), L = [], c = toon('CLOTH', {}, { defines: { SHEET: 1 } }), h = toon('CLOTH', {}, { defines: { SHEET: 1, HIP: 'smoothstep(.0,.30,uv.y)' } }), z = toon('GEAR', {}, { side: THREE.DoubleSide }); for (const m of [c, h, outline('CLOTH', c, 1, { SHEET: 1 }), z, outline('GEAR', z, 1)]) L.push(new THREE.Mesh(g, m)); L.push(...this.fx.g.children);
-    for (const m of L) { await new Promise((w) => setTimeout(w, 90)); this.r.compile(m, this.cam, this.scene); this.behalte(); }
+    let i = 0; for (const m of L) { await new Promise((w) => setTimeout(w, luft)); melde?.(++i / L.length); this.r.compile(m, this.cam, this.scene); this.behalte(); }
   }
   render(dt) {
     if (!this.w || !this.fig.ready) return; this.spinStep(dt); this.fig.th = this.th; this.fig.update(dt, this.cam.position, this.idle); if (dt) this.eiche(dt); this.pt += dt; this.petals.step(dt, this.pt, this.fig.phys.windV, this.fig.phys.capW, this.fig.height, this.fig.p.grav / 100); this.solve(dt); if (dt) this.waveStep(dt); this.fx.set(this.fig.p); this.fx.step(dt, this.cam, this.style, this.w / this.h); const hr = this.fig.rig.r?.hit, hp = this.fig.rig.play?.t; if (hr && hp >= hr && this.hp < hr) { this.fx.hit(1); this.thud = 1; } this.hp = hp ?? 9; this.lights(); const { r, scene, cam } = this; U.uTime.value += dt; U.uLineW.value = this.style === 1 ? 0 : this.lines;

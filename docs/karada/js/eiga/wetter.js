@@ -18,6 +18,7 @@ void main(){ vU=uv*2.-1.; vR=zf.w; vec3 v=vec3(0.),q; float s=1.,sp=.6+zf.w*.8;
   else if(uArt<1.5){ q+=(r*c.x+u*c.y)*.022*(.6+zf.w)*uGr; }
   else if(uArt<3.5||(uArt>6.5&&uArt<7.5)){ float a=uT*(1.3+zf.w*1.5)+w,b=uT*(1.9+zf.w)+w*3.; vec3 X=normalize(vec3(cos(a),sin(b)*.6,sin(a))),Y=normalize(cross(X,vec3(sin(b),cos(b),.3))); float z=uArt<2.5?.040:uArt<3.5?.060:.095; q+=(X*c.x+Y*c.y*(uArt>6.5?.38:.8))*z*(.7+zf.w*.6)*uGr; }
   else { float z=uArt<4.5?.011:uArt<5.5?.12:uArt<6.5?.026:.095; float pu=uArt>4.5&&uArt<5.5?pow(max(0.,sin(uT*(.8+zf.w)+w)),1.5):1.; if(uArt>5.5&&uArt<6.5)pu=.5+.5*sin(uT*9.+w); vA*=uArt>7.5?1.:pu; q+=(r*c.x+u*c.y)*z*(.6+zf.w*.8)*uGr; }
+  if(uArt>.5){ float g=length(q-p)*projectionMatrix[1][1]/max(d,.05); q=p+(q-p)*min(1.,(uArt>7.5?.26:.075)*max(1.,uGr)/max(g,.0001)); } /* dicht vor der Linse nie groesser als ein Tupfer */
   gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
 const FS = /* glsl */`
 varying vec2 vU; varying float vA,vR; uniform float uArt,uNacht; uniform vec3 uL,uS,uFa,uFb;

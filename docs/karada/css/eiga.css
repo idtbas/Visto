@@ -143,3 +143,10 @@ html.eiga-an #app{visibility:hidden}
 
 @keyframes e-auf{from{opacity:0}}@keyframes e-ab{to{opacity:0}}@keyframes e-hoch{from{transform:translateY(34px) scale(.98);opacity:0}}@keyframes e-runter{to{transform:translateY(22px);opacity:0}}@keyframes e-plopp{from{transform:scale(.86);opacity:0}}@keyframes e-rein{from{opacity:0;translate:0 14px}}@keyframes e-rein2{from{opacity:0;translate:-26px 0}}@keyframes e-puls{to{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.eiga *,.eiga *::before,.eiga *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.e-schritte{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:16px}.e-schritte li{display:flex;gap:14px}.e-schritte li>b{flex:none;width:34px;height:34px;border-radius:50%;background:var(--p3);display:grid;place-items:center;font:400 16px/1 var(--disp)}.e-schritte strong{font-size:16px;line-height:34px}.e-schritte p{color:var(--mu);line-height:1.5}a.e-kn{text-decoration:none}
+
+.hoch .h-held::after{background:linear-gradient(rgba(14,13,19,.42),transparent 24%,rgba(14,13,19,.5) 58%,var(--bg) calc(100% - 20px))}.hoch .h-held .tx{max-width:min(560px,74%);padding-bottom:40px}.h-held h1,.h-held p{text-shadow:0 1px 18px rgba(14,13,19,.55)}
+
+/* Tippen mit der Bildschirmtastatur: nur Kopf, Tafel und Bild */
+.eiga{touch-action:pan-x pan-y}.tippt .e-werk,.hoch.tippt .e-werk,.flach.tippt .e-werk{grid-template:"kopf kopf" calc(48px + var(--st)) "tafel platz" minmax(0,1fr)/clamp(330px,42%,460px) minmax(0,1fr)}.tippt .e-lauf,.tippt .e-griff,.tippt .e-leiste,.tippt .e-szenen,.tippt .e-schiene{display:none}.tippt .e-tafel>header{display:none}

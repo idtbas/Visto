@@ -14,10 +14,10 @@ export const progress = { done: 0, total: 0, cb: null };
 async function fetchBin(name) {
   const r = await fetch(here + name + '.json');
   if (!r.ok) throw new Error(name + ' fehlt (' + r.status + ')');
-  const s = atob((await r.json()).d), a = new Uint8Array(s.length); // Base64 -> Bytes
+  let j; if (r.body?.getReader && !window.KARADA) { const R = r.body.getReader(), T = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; T.push(value); n += value.length; progress.done += value.length; progress.cb?.(progress.done); } const u = new Uint8Array(n); let p = 0; for (const t of T) { u.set(t, p); p += t.length; } j = JSON.parse(new TextDecoder().decode(u)); } else { const t = await r.text(); progress.done += t.length; j = JSON.parse(t); }
+  const s = atob(j.d), a = new Uint8Array(s.length); // Base64 -> Bytes
   for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
   const b = a.buffer;
-  progress.done += b.byteLength;
   progress.cb?.(progress.done);
   return b;
 }
@@ -76,7 +76,7 @@ export const loadHair = (n) => once('hair' + n, async () => {
 
 export function loadTex(name, repeat = false) {
   const key = 'tex' + name;
-  if (cache.has(key)) return cache.get(key);
+  if (cache.has(key)) { const t = cache.get(key); if (repeat && t.wrapS !== THREE.RepeatWrapping) { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (t.image) t.needsUpdate = true; } return t; }
   let ok; const ready = new Promise((r) => (ok = r)), t = new THREE.TextureLoader().load(here + name + '.webp', () => { ok(); progress.cb?.(progress.done); }, undefined, () => { cache.delete(key); ok(); }); t.userData.ready = ready;
   t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
