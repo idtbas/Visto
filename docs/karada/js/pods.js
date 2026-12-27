@@ -1,7 +1,7 @@
 // AirPods-Steuerung: Safari gibt die Kopfsensoren nicht an Webseiten. Die App „Scripting“ darf sie lesen und kann ein Browserfenster oeffnen.
 // Hier steht das Skript dafuer. Es oeffnet Karada in diesem Fenster und reicht die Sensorwerte live hinein.
 export const APP = 'https://apps.apple.com/app/scripting/id6479691128';
-const SEITE = 'https://raw.githubusercontent.com/idtbas/Visto/%%STAND%%/docs/karada-airpods/karada.html';
+const SEITE = 'https://raw.githubusercontent.com/idtbas/Visto/7a018effc4d06717a3d8f015e28858f8ea0b78c2/docs/karada-airpods/karada.html';
 export const skript = (figur) => `// @ts-nocheck
 // Karada: Die Sensoren deiner AirPods bewegen den Kopf deiner Figur.
 // Einfach auf Start tippen, AirPods tragen und den Kopf bewegen.
