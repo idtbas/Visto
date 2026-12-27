@@ -62,13 +62,15 @@ export class Live {
     for (const k in t) this.vow[k] = (this.vow[k] || 0) + (t[k] - (this.vow[k] || 0)) * (1 - Math.exp(-dt * 16));
   }
 
-  // ---------- Bewegungssensoren der AirPods. Safari gibt sie nicht an Webseiten, das Skript in der App „Scripting“ reicht sie herein (Ereignis karada:head).
+  // ---------- Bewegungssensoren der AirPods. Safari gibt sie nicht an Webseiten, die App „Sensor Logger“ schickt sie herein (siehe pods.js).
   /** Lage in Bogenmass, wie Apple sie liefert: yaw + nach links, pitch + nach oben, roll + zur rechten Schulter. a: Beschleunigung in g, r: Drehrate in rad/s */
   feed(d) {
     if (this.mute || ![d?.yaw, d?.pitch, d?.roll].every((v) => Number.isFinite(v) && Math.abs(v) < 7)) return; const now = performance.now(), raw = { y: d.yaw, p: -d.pitch, r: d.roll }, first = !this.ext;
     if (!this.podZ || now - this.podT > 2e4) { this.podZ = null; this.podN = this.podN?.length < 12 && now - this.podT < 1e3 ? this.podN : []; this.podN.push(raw); if (this.podN.length >= 12) { const r0 = this.podN[0], z = {}; for (const c of ['y', 'p', 'r']) z[c] = r0[c] + this.podN.reduce((s, q) => s + wrap(q[c] - r0[c]), 0) / this.podN.length; this.podZ = z; this.podN = null; this.a.ready(); } }
     this.podT = now; this.ext = { raw, t: now, hz: (this.ext?.hz || 25) * .95 + .05 * Math.min(120, 1000 / Math.max(1, now - (this.ext?.t || now - 40))) }; this.jawStep(d, now); if (first) { this.a.begin('pods'); this.a.changed(); }
   }
+  /** Eine Achse zaehlt ab jetzt andersherum (yaw, pitch, roll): die Mitte entsprechend spiegeln, damit nichts springt */
+  turn(c) { const k = { yaw: 'y', pitch: 'p', roll: 'r' }[c]; if (this.podZ) this.podZ[k] *= -1; else this.podN = []; }
   /** Versuch: Sprechen und Kauen wackelt messbar am Ohr. Zaehlt nur, solange der Kopf sonst ruhig ist */
   jawStep(d, now) {
     const a = d.a, r = d.r, J = (this.jw ??= { s: [0, 0, 0], f: .004, p: .03, v: 0, w: 0, t: now }), dt = Math.min(.1, (now - J.t) / 1000); J.t = now; if (!Array.isArray(a) || !Array.isArray(r) || ![...a, ...r].every(Number.isFinite)) { J.v = 0; return; }
