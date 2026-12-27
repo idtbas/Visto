@@ -12,3 +12,4 @@ Regler werden nicht einzeln begrenzt. Stattdessen gelten Regeln fuer Verhaeltnis
 - `harmonie.src.js`: der Loeser, in den die Messwerte eingesetzt werden
 - `anat2.mjs f|m Anzahl alt|neu [ecken]`, `ges1.mjs f|m Anzahl alt|neu [ecken]`: Anteil zufaelliger Koerper und Gesichter ohne Regelbruch, ohne und mit Kern
 - `affe.cjs Saat Sekunden`: bedient die echte App wahllos und meldet Fehler (braucht Playwright und einen Webserver auf Port 8123 im Hauptordner des Repos)
+- `affe-webkit.mjs Saat Sekunden`: derselbe Zufallstest im Safari-Motor (WebKitGTK). Braucht `webkit2gtk-driver`, `Xvfb` und einen laufenden `WebKitWebDriver --port=4444`; `wk.mjs` steuert ihn fern

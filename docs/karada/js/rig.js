@@ -26,11 +26,11 @@ export class Rig {
 
   // ---------- Zustand berechnen
   sample(dt) {
-    const p = this.play, G = this.g, P = poseBy(this.pose); let r = { y: P.y || 0, m: P.m || [0, 0], free: 0, yaw: this.turn || 0, w: 0 };
-    if (p?.clip) { const s = p.clip.sample(p.t, G); r = { ...r, ...s, w: 1, own: 1 }; if (p.run) p.t += dt * this.speed; if (s.end && p.run) { p.run = false; this.onend?.(); } } else {
+    const p = this.play, G = this.g, P = poseBy(this.pose); let r = { y: P.y || 0, m: P.m || [0, 0], free: 0, yaw: this.turn || 0, w: 0 }; if (p?.run) p.t += dt * this.speed; // erst die Uhr, dann die Pose: ein Bild ohne Zeitschritt (Foto) zeigt genau das letzte
+    if (p?.clip) { const s = p.clip.sample(p.t, G); r = { ...r, ...s, w: 1, own: 1 }; if (s.end && p.run) { p.run = false; this.onend?.(); } } else {
       this.base.forEach((q, i) => G[i].copy(q));
       if (p) {
-        const mv = move(p.name, p.t, p.loop), B = this.f.pre.B; if (p.run) p.t += dt * this.speed; const w = mv.w, k = this.amp, bs = this.f.d.bones;
+        const mv = move(p.name, p.t, p.loop), B = this.f.pre.B; const w = mv.w, k = this.amp, bs = this.f.d.bones;
         for (const n in mv.q) if (B[n] !== undefined) { const e = mv.q[n]; quat(k === 1 ? e : e.map((v, i) => { const s = this.stand(n, i); return s + (v - s) * k; }), b1); G[B[n]].slerp(b1, w); }
         if (mv.hl) for (let i = 0; i < bs.length; i++) if (isFinger(bs[i])) G[i].slerp(quat(fingerRot(bs[i], mv.hl, mv.hr), b1), w);
         const h = this.f.height / 1.72; r = { ...r, ...mv, y: (P.y || 0) * (1 - w) + (mv.y || 0) * h * (mv.once ? 1 : 1), free: (mv.free || 0), m: P.m || [0, 0], yaw: mv.yaw || 0 };

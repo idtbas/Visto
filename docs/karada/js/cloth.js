@@ -32,9 +32,11 @@ export class Sheet {
     const { nx, ny, x, p } = this, h = (this.drop * this.s) / (ny - 1); let cx = 0, cz = 0; for (const q of pins) { cx += q.x / nx; cz += q.z / nx; }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const o = (i + j * nx) * 3, q = pins[i]; let ox = dir ? dir.x : q.x - cx, oz = dir ? dir.z : q.z - cz; const l = Math.hypot(ox, oz) || 1, f = this.closed || !dir ? .45 : .16; x[o] = q.x + ox / l * h * j * f; x[o + 1] = q.y - h * j * Math.sqrt(1 - f * f); x[o + 2] = q.z + oz / l * h * j * f; } p.set(x); this.fresh = false;
   }
+  /** starr um die Hochachse durch (cx, cz) mitdrehen */
+  carry(co, si, cx, cz) { for (const a of [this.x, this.p]) for (let q = 0; q < a.length; q += 3) { const X = a[q] - cx, Z = a[q + 2] - cz; a[q] = cx + X * co + Z * si; a[q + 2] = cz - X * si + Z * co; } }
   /** cols: [ax,ay,az,bx,by,bz,ra,rb] in Weltkoordinaten */
   step(dt, pins, cols, o) {
-    this.s = o.scale; if (this.fresh) this.init(pins, o.dir); const { x, p, nx, ny, c, nr } = this, n = nx * ny, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .034) / sub, s = o.scale; if (h <= 0) return;
+    this.s = o.scale; if (this.fresh) { this.init(pins, o.dir); this.py = null; } if (this.closed) { let y = 0; for (const q of pins) y += q.y / this.nx; const d = (y - (this.py ?? y)); this.py = y; for (let i = this.nx * 3 + 1; i < this.x.length; i += 3) { const e = d * (1 - .5 * (i / 3 / this.nx | 0) / (this.ny - 1)); this.x[i] += e; this.p[i] += e; } } /* Rock: das Auf und Ab der Huefte kommt nur gedaempft an */ const { x, p, nx, ny, c, nr } = this, n = nx * ny, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .034) / sub, s = o.scale; if (h <= 0) return;
     for (let st = 0; st < sub; st++) {
       this.normalsCoarse(); const g = -9.8 * o.grav * h * h, dm = Math.pow(.972, h * 90), cd = 1.7 * o.light, ct = (o.air || 0) * 1.5 * h * h;
       for (let i = nx; i < n; i++) { const q = i * 3; let vx = (x[q] - p[q]) * dm, vy = (x[q + 1] - p[q + 1]) * dm, vz = (x[q + 2] - p[q + 2]) * dm; const mx = .055 * s * (h * 60); const vl = Math.hypot(vx, vy, vz); if (vl > mx) { const k = mx / vl; vx *= k; vy *= k; vz *= k; }

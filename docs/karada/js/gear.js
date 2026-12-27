@@ -142,5 +142,6 @@ export class Gear {
     if (I.gb) { const air = f.air > .04 || f.rig.up > .3, fl = air ? 1 : 0, vy = clamp(this.hv.y, -3, 3); for (const w0 of I.gb.wings) { const s = w0.sd, beat = Math.sin(t * (fl ? 9.5 : 1.7) + (s > 0 ? 0 : .12)), amp = fl ? .52 : .055, open = (fl ? .10 : -.12) + clamp(-vy * .16, -.4, .5); spring(w0.a, open + beat * amp, dt, 120, 11); spring(w0.b, (fl ? .10 : -.10) + Math.sin(t * (fl ? 9.5 : 1.7) - .7) * amp * .8 + clamp(-vy * .14, -.35, .4), dt, 90, 8); spring(w0.c, Math.sin(t * (fl ? 9.5 : 1.7) - 1.4) * amp * .8 + clamp(-vy * .16, -.4, .45), dt, 70, 7); w0.A.rotation.set(0, s * (.52 - w0.a.x * .45), s * w0.a.x); w0.B.rotation.set(0, s * w0.b.x * .35, s * w0.b.x); w0.C.rotation.set(0, s * w0.c.x * .3, s * w0.c.x); w0.A.scale.setScalar(I.gb.kind === 'engel' ? 1 : .92); } }
     if (I.gh?.kind === 'heilig') void 0;
   }
+  carry(P) { for (const it of Object.values(this.items)) for (const c of [...(it.tails || []), ...(it.tail ? [it.tail] : [])].map((q) => q.c)) if (!c.fresh) { c.p.forEach(P); c.o.forEach(P); } }
   reset() { for (const it of Object.values(this.items)) { for (const q of it.tails || []) q.c.fresh = true; if (it.tail) it.tail.c.fresh = true; } }
 }

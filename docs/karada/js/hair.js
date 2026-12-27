@@ -56,12 +56,12 @@ export class Hair {
       const b = this.bones[j.i]; b.quaternion.identity(); b.updateMatrixWorld(); b.matrixWorld.decompose(v1, q1, s1); const len = j.len * s1.x;
       v2.copy(j.axis).applyQuaternion(q1); // Ruherichtung in der Welt
       if (this.fresh) { j.cur.copy(v2).multiplyScalar(len).add(v1); j.prev.copy(j.cur); continue; }
-      j.cur.add(go); j.prev.add(go); v3.copy(j.cur).sub(j.prev).multiplyScalar(Math.pow(1 - Math.min(.8, j.d * .55 * kD), hz)).add(j.cur); const k = dt * s1.x;
+      j.cur.add(go); j.prev.add(go); v3.copy(j.cur).sub(j.prev).multiplyScalar(dt > 0 ? Math.pow(1 - Math.min(.8, j.d * .55 * kD), hz) : 0).add(j.cur); const k = dt * s1.x;
       v3.addScaledVector(v2, (j.s * 1.15 + .10) * kS * k); v3.y -= ((j.g + .16) * kG + (kG - 1) * .25) * k; v3.x += wind.x * k; v3.y += (wind.y || 0) * k; v3.z += wind.z * k;
       v3.sub(v1).setLength(len).add(v1);
       for (const s of spheres) { const r = s.r + j.r * s1.x * .4; v4.copy(v3).sub(s.c); const l = v4.length(); if (l < r) { v3.copy(s.c).addScaledVector(v4, r / (l || 1)).sub(v1).setLength(len).add(v1); } }
       v4.copy(v3).sub(v1).normalize(); const c = v4.dot(v2), lim = j.lim; if (c < lim) { v4.addScaledVector(v2, -c); if (v4.lengthSq() < 1e-6) v4.set(0, 0, 1); v4.normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(v2, lim); v3.copy(v1).addScaledVector(v4, len); } // Haar knickt nicht um
-      j.prev.copy(j.cur); j.cur.copy(v3); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
+      if (dt > 0) j.prev.copy(j.cur); else j.prev.add(v3).sub(j.cur); j.cur.copy(v3); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
       q3.copy(q1).invert().multiply(q2).multiply(q1); b.quaternion.copy(q3); b.updateMatrixWorld();
     }
     this.fresh = false;

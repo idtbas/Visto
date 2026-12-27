@@ -56,6 +56,11 @@ export class Physics {
   }
   drop(id) { const s = this.sheets[id]; s.m.forEach((m) => { m.removeFromParent(); m.material.dispose(); }); s.sh.dispose(); delete this.sheets[id]; }
   colors(p) { for (const s of Object.values(this.sheets)) { const [a, b] = s.col === 'over' ? [p.cOver, p.cOver2] : [p.cWaist, p.cWaist2], x = shades(hex(a), 'cloth'), u = s.mat.uniforms; u.uColor.value.set(...hex(a)); u.uShade.value.set(...x[0]); u.uShade2.value.set(...x[1]); u.uLine.value.set(...x[2]); u.uCol2.value.set(...hex(b)); u.uCol2S.value.set(...shades(hex(b), 'cloth')[0]); } }
+  /** Dreht sich die Figur schneller, als Stoff folgen kann, dreht der Ueberschuss alles starr mit. Sonst klappt der Rock hoch. */
+  carry(a) {
+    const co = Math.cos(a), si = Math.sin(a), { x: cx, z: cz } = this.f.root.position, P = (v) => { const X = v.x - cx, Z = v.z - cz; v.x = cx + X * co + Z * si; v.z = cz - X * si + Z * co; }, D = (v) => { const X = v.x; v.x = X * co + v.z * si; v.z = v.z * co - X * si; };
+    for (const c of Object.values(this.sheets)) if (!c.sh.fresh) c.sh.carry(co, si, cx, cz); for (const s of [...this.spr, ...this.hem]) if (!s.fresh) { P(s.x); D(s.v); } this.f.gear?.carry(P); const h = this.f.hair; if (h && !h.fresh) { for (const j of h.js) { P(j.cur); P(j.prev); } if (h.at) P(h.at); }
+  }
   reset() { this.f.gear?.reset(); for (const s of [...this.spr, ...this.hem]) s.fresh = true; for (const s of Object.values(this.sheets)) s.sh.fresh = true; if (this.f.hair) this.f.hair.fresh = true; }
   // ---------- Impulse von aussen
   blow(s = 1) { this.gust = Math.max(this.gust, s); }

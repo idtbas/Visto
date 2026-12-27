@@ -49,6 +49,8 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
     const w = this.wv, u = U.uWave.value; if (!w) { u.y = 0; return; } w.t += dt; const H = this.fig.height, k = w.t / w.T, q = Math.max(0, k - .16) / .84; if (k >= 1.35) { this.wv = null; u.y = 0; return; } const y = H * (w.a - .04 + (w.b - w.a + .08) * q); u.set(y, k > 1 ? 1 - (k - 1) / .35 : 1, H * w.a, H * w.b); U.uWaveK.value = w.k; if (k < 1 && k > .1) this.fx.glint(y, dt * (w.b - w.a > .6 ? 110 : 70));
   }
   turnTo(th) { let d = ((th - this.th + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; this.turn = { a: this.th, b: this.th + d, t: 0 }; this.vth = 0; }
+  /** offene Drehung sofort beenden, damit eine Aufnahme nicht mittendrin einfriert */
+  halt() { if (this.turn) this.th = this.turn.b; this.turn = null; this.vth = 0; }
   target() { const f = this.fig, H = f.height, c = this.to.c; if (c[0] === 'head' && f.ready) { const p = f.boneWorld('head', 0, c[1], .02), s = f.scale * f.sc[f.pre.B.head * 3]; return { dist: c[2] * s, ty: p.y, tx: p.x, tz: p.z }; } if (c[0] === 'head') return { dist: c[2], ty: 1.5, tx: 0, tz: 0 }; if (this.to.k === 'full') return this.frameFull(H); return { dist: c[2] * H, ty: H * c[1], tx: 0, tz: 0 }; }
   /** ganze Figur im Bild: folgt Spruengen, Sitz- und Streckposen */
   frameFull(H) {
