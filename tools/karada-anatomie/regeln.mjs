@@ -1,15 +1,3 @@
-// Anatomische Grenzen: Verhaeltnis zweier Masse, bezogen auf die Grundform (1 = wie die Grundfigur) oder absolut.
-// Quelle der Spielraeume: uebliche Streuung echter Koerper, an den Raendern fuer Anime geweitet.
-export const RULES = [ // [Name, Zaehler, Nenner, min, max] relativ zur Grundfigur
-  ['Kopf zu Koerper', 'kopf', null, .80, 1.32],
-  ['Hals zu Kopf', 'halsB', 'kopfB', .74, 1.62], ['Hals zu Schulter', 'halsB', 'schulter', .74, 1.50], ['Hals zu Oberarm', 'hals', 'oberarm', .64, 1.32],
-  ['Schulter zu Huefte', 'schulter', 'huefteB', .77, 1.45], ['Schulter zu Brustkorb', 'schulter', 'brustB', .84, 1.22], ['Schulter zu Kopf', 'schulter', 'kopfB', .80, 1.55],
-  ['Brust zu Huefte', 'brust', 'huefte', .80, 1.28], ['Rippen zu Brust', 'rippe', 'brust', .82, 1.16], ['Taille zu Rippen', 'taille', 'rippe', .88, 1.27], ['Taille zu Huefte', 'taille', 'huefte', .88, 1.42], ['Taille zu Brust', 'taille', 'brust', .85, 1.44], ['Becken zu Huefte', 'becken', 'huefte', .87, 1.13], ['Becken zu Taille', 'becken', 'taille', .76, 1.26],
-  ['Schenkel zu Huefte', 'schenkelO', 'huefte', .80, 1.20], ['Schenkel zu Taille', 'schenkelO', 'taille', .70, 1.30], ['Schenkel innen', 'schenkel', 'schenkelO', .90, 1.14], ['Knie zu Schenkel', 'knie', 'schenkel', .82, 1.18], ['Wade zu Knie', 'wade', 'knie', .88, 1.17], ['Wade zu Schenkel', 'wade', 'schenkel', .82, 1.22], ['Knoechel zu Wade', 'knoechel', 'wade', .78, 1.20], ['Fuss zu Knoechel', 'fussB', 'knoechel', .80, 1.25],
-  ['Oberarm zu Brust', 'oberarm', 'brust', .76, 1.48], ['Oberarm zu Schenkel', 'oberarm', 'schenkel', .76, 1.52], ['Unterarm zu Oberarm', 'unterarm', 'oberarm', .76, 1.20], ['Handgelenk zu Unterarm', 'hand', 'unterarm', .80, 1.22], ['Hand zu Handgelenk', 'lHand', 'hand', .80, 1.28],
-  ['Hand zu Kopf', 'lHand', 'kopf', .80, 1.24], ['Fuss zu Kopf', 'lFuss', 'kopf', .80, 1.24], ['Hand zu Unterarm', 'lHand', 'lUA', .80, 1.25], ['Fuss zu Unterschenkel', 'lFuss', 'lUS', .80, 1.25],
-  ['Bein zu Koerper', 'lBein', null, .90, 1.10], ['Unterschenkel zu Oberschenkel', 'lUS', 'lOS', .88, 1.14], ['Unterarm zu Oberarm (Laenge)', 'lUA', 'lOA', .87, 1.15], ['Arm zu Koerper', 'lOA', null, .88, 1.13], ['Schulter zu Rumpf', 'schulter', 'lRumpf', .78, 1.36],
-];
-// absolute Grenzen je Grundfigur: [Name, Mass, min, max]
-export const ABS = { f: [['Nackenabfall', 'nackenW', 1.5, 5.2], ['Kinn ueber Schulter', 'schulterY', .030, .085], ['Halslaenge', 'halsL', .012, .055], ['Beine getrennt', 'luecke', -.0015, 9]], m: [['Nackenabfall', 'nackenW', 1.7, 5.6], ['Kinn ueber Schulter', 'schulterY', .026, .085], ['Halslaenge', 'halsL', .010, .055], ['Beine getrennt', 'luecke', -.0015, 9]] };
-export function check(m, m0, b) { const o = []; for (const [n, a, c, lo, hi] of RULES) { const r = c ? m[a] / m[c] / (m0[a] / m0[c]) : m[a] / m0[a]; if (r < lo - .005) o.push([n, r / lo - 1, r]); else if (r > hi + .005) o.push([n, r / hi - 1, r]); } for (const [n, a, lo, hi] of ABS[b]) if (m[a] < lo) o.push([n, -1, m[a]]); else if (m[a] > hi) o.push([n, 1, m[a]]); return o; }
+// Pruefung gegen die Koerperregeln aus der App
+import { RULES, ABS } from '../../docs/karada/js/messen.js'; export { RULES, ABS };
+export function check(m, m0, b) { const o = []; for (const [n, a, c, lo, hi] of RULES) { const r = c ? m[a] / m[c] / (m0[a] / m0[c]) : m[a] / m0[a]; if (!(r >= lo - .001)) o.push([n, -1, r]); else if (r > hi + .001) o.push([n, 1, r]); } for (const [n, a, lo, hi] of ABS[b]) { if (!(m[a] >= Math.min(lo, m0[a]) - .0005)) o.push([n, -1, m[a]]); else if (m[a] > Math.max(hi, m0[a]) + .0005) o.push([n, 1, m[a]]); } if (m.luecke < Math.min(-.0015, m0.luecke) - .0002) o.push(['Beine getrennt', -1, m.luecke]); return o; }
