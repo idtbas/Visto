@@ -155,7 +155,7 @@ function setTool(t) { tool = t; $('hand').setAttribute('aria-pressed', t === 'ha
 // ---------- Bedienfeld: drei Hoehen, frei ziehbar
 const sheet = { level: 1, h: 0 }, side = () => getComputedStyle($('app')).getPropertyValue('--side').trim() === '1';
 const heights = () => { const H = $('app').clientHeight, nav = $('nav').offsetHeight + 21; return [nav, Math.min(384, Math.max(nav + 150, Math.round(H * .455))), Math.min(H - 190, Math.round(H * .70))]; };
-function setH(h, soft) { const pn = $('panel'); sheet.h = h; pn.classList.toggle('ease', !!soft && !calm); pn.style.setProperty('--h', h + 'px'); pn.classList.toggle('low', h < heights()[0] + 30); measure(h); }
+function setH(h, soft) { const pn = $('panel'); sheet.h = h; pn.classList.toggle('ease', !!soft && !calm); $('app').style.setProperty('--h', h + 'px'); pn.classList.toggle('low', h < heights()[0] + 30); measure(h); }
 function snap(l) { sheet.level = l; setH(heights()[l], true); }
 function grip() {
   const g = $('grip'); let s = null; g.addEventListener('pointerdown', (e) => { s = { y: e.clientY, h: sheet.h, t: performance.now(), ly: e.clientY, v: 0, m: false }; g.setPointerCapture(e.pointerId); g.classList.add('on'); }); g.addEventListener('pointermove', (e) => { if (!s) return; const n = performance.now(); if (Math.abs(e.clientY - s.y) > 4) s.m = true; s.v = s.v * .5 + (s.ly - e.clientY) / Math.max(1, n - s.t) * .5; s.ly = e.clientY; s.t = n; const L = heights(); if (s.m) setH(Math.min(L[2] + 20, Math.max(L[0], s.h + s.y - e.clientY))); });
@@ -241,7 +241,7 @@ function openMenu() { $('code').value = pack(); $('codeMsg').textContent = ''; $
 async function keep() { const n = $('slotName').value.trim() || p.name || 'Figur ' + (Save.list('figur').length + 1), c = stage.photo(288, 360, { lines: false }), t = document.createElement('canvas'); t.width = 144; t.height = 180; t.getContext('2d').drawImage(c, 0, 0, 144, 180); p.name = n; title(); commit(); await Save.add('figur', { name: n, p: copy(p), img: t.toDataURL('image/jpeg', .8) }); $('menuD').close(); buzz(14); tab('meine'); say('„' + n + '“ ist gespeichert'); }
 
 // ---------- Masse und Takt
-function measure(h) { const s = $('stage'), sd = side(); if (!sheet.h && !sd) { sheet.h = heights()[1]; $('panel').style.setProperty('--h', sheet.h + 'px'); } stage.resize(s.clientWidth, s.clientHeight, Q.dpr); stage.goal = { top: 74, bottom: sd ? 0 : (h || sheet.h) + 34 }; }
+function measure(h) { const s = $('stage'), sd = side(); if (!sheet.h && !sd) { sheet.h = heights()[1]; $('app').style.setProperty('--h', sheet.h + 'px'); } stage.resize(s.clientWidth, s.clientHeight, Q.dpr); stage.goal = { top: 74, bottom: sd ? 0 : (h || sheet.h) + 34 }; }
 const Q = { dpr: Math.min(2, window.devicePixelRatio || 1), t: 0, n: 0, hold: 60 };
 function quality(ms) { if (Q.hold-- > 0) return; Q.t += ms; if (++Q.n < 45) return; const m = Q.t / Q.n; Q.t = Q.n = 0; if (m > 25 && Q.dpr > .9) { Q.dpr = Math.max(.9, Q.dpr * .82); Q.hold = 40; stage.resize(stage.w, stage.h, Q.dpr); } else if (m > 30) stage.skip = true; }
 let lt = 0;
