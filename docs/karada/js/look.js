@@ -17,6 +17,10 @@ export const U = { // gemeinsam fuer alle Materialien
   uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, uWaveK: { value: 0 }, // Verwandlung: Hoehe der Welle, Staerke, Bereich unten und oben; K: 0 alles, 1 nur Kleidung, 2 nur Haare
   uPick: { value: new THREE.Vector4(0, 0, 0, 0) }, // Hervorhebung: Weltposition + Staerke
 };
+/** Werte, die zu genau einer Figur gehoeren. Stehen mehrere Figuren im Bild (Filmstudio), bekommt jede weitere ihren eigenen Satz */
+const JE = ['uTopOn', 'uTA', 'uTB', 'uBotOn', 'uBA', 'uShoe', 'uNeck', 'uRand', 'uPony', 'uVorn', 'uNA', 'uJ', 'uHem', 'uWind', 'uFA', 'uFL', 'uFT', 'uFK', 'uBendA', 'uBendB', 'uWave', 'uWaveK', 'uPick', 'uTint', 'uShTint', 'uRim', 'uHell', 'uLight', 'uRimDir', 'uShOn'], kopie = (v) => (Array.isArray(v) ? v.map(kopie) : v?.clone ? v.clone() : v);
+export const eigen = (mehr) => ({ ...U, ...Object.fromEntries(JE.map((k) => [k, { value: kopie(U[k].value) }])), ...(mehr === true ? {} : mehr) });
+let satz = U; /** Neue Materialien gehoeren ab jetzt zu diesem Satz; liefert den vorigen */ export const setU = (u) => { const a = satz; satz = u; return a; };
 
 const VERT = /* glsl */`
 #include <common>
@@ -119,6 +123,11 @@ uniform vec4 uNA;
 float cutBot(vec4 q){ return min((uBA.x-q.x)*.18,(uBA.y-q.z)*.40); }`;
 
 const WAVE = `float wave(vec3 p,vec4 u,float t){ float d=u.x-p.y+.016*sin(p.x*46.+t*9.)+.010*sin(p.x*91.-t*7.); return (d<0.?1.:exp(-d*17.))*u.y*smoothstep(u.z-.05,u.z,p.y)*smoothstep(u.w+.05,u.w,p.y); }`;
+/** Schatten der Kulisse auf der Figur (nur im Filmstudio): Fensterkreuz, Laub, Hauskanten wandern ueber Kleidung und Gesicht */
+const WELT = `#ifdef WELT
+precision highp sampler2DShadow; uniform sampler2DShadow uSM; uniform mat4 uSMat; uniform float uSOn; uniform vec3 uImS;
+float welt(vec3 w,vec3 n){ if(uSOn<.5)return 1.; vec4 q=uSMat*vec4(w+n*.02,1.); vec3 p=q.xyz*.5+.5; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.; float o=0.; const float t=1./2048.; for(int i=0;i<4;i++){ vec2 k=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*t; o+=texture(uSM,vec3(p.xy+k,p.z-.0015)); } return smoothstep(.15,.85,o*.25); }
+#endif`;
 const FRAG = /* glsl */`
 #include <common>
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
@@ -129,6 +138,7 @@ uniform float uBk,uBs; // 0 fertiges Bild, 1 Grundfarbe, 2 Schattenfarbe, 3 Lini
 #endif
 ${CUT}
 ${WAVE}
+${WELT}
 float dep(vec2 p){ return unpackRGBAToDepth(texture2D(uShMap,p)); }
 float shadow(vec3 w,vec3 n){
   if(uShOn<.5)return 1.; vec4 s=uShMat*vec4(w+n*.006+uLight*.004,1.); vec3 p=s.xyz*.5+.5; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)return 1.;
@@ -437,6 +447,9 @@ void main(){
   w*=step(uWaveK,1.5);
   #endif
   O=mix(O,vec3(1.),w); }
+  #ifdef WELT
+  O*=mix(uImS,vec3(1.),welt(vW,normalize(vN)));
+  #endif
   gl_FragColor=vec4(O,1.);
 }`;
 
@@ -445,6 +458,7 @@ const EYEF = /* glsl */`
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
 uniform sampler2D uMap; uniform vec3 uColor,uTint,uShTint,uCam,uLight; uniform float uAlpha,uStyle,uMode,uShOn,uPx,uTime,uWaveK; uniform vec4 uWave;
 ${WAVE}
+${WELT}
 void main(){
   vec4 t=texture2D(uMap,vUv); vec3 c=t.rgb*uColor; float a=t.a*uAlpha;
   if(uMode>.5&&uMode<1.5){ a=1.; c=t.rgb*vec3(1.,.985,.985); }        // Augenweiss
@@ -454,6 +468,9 @@ void main(){
   if(uStyle<1.5)c*=mix(vec3(1.),uTint,.8); else if(uStyle<2.5)c=vec3(smoothstep(.12,.72,bl)); else c=mix(vec3(.16,.30,.52),vec3(.985,.985,.97),smoothstep(.1,.85,bl));
   if(uWave.y>0.)c=mix(c,vec3(1.),wave(vW,uWave,uTime)*step(uWaveK,.5));
   float vis=1.; if(uAlpha<.99)vis=smoothstep(.15,.45,dot(normalize(vN),normalize(uCam-vW)));
+  #ifdef WELT
+  c*=mix(mix(uImS,vec3(1.),.35),vec3(1.),welt(vW,normalize(vN)));
+  #endif
   gl_FragColor=vec4(c,a*vis); }`;
 
 const DEPTHF = `#include <common>
@@ -470,20 +487,20 @@ const bakeFrag = frag.replace('cutTop(vZone,vRest.z)>.004)discard;', 'cutTop(vZo
 export const bakeMat = (src, mode = 0, soft = 1) => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: bakeFrag, defines: { ...src.defines, BAKE: 1 }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { ...src.uniforms, uOff: { value: new THREE.Vector2() }, uBk: { value: mode }, uBs: { value: soft } }, extensions: { derivatives: true, shaderTextureLOD: true } });
 
 export function toon(kind, uniforms = {}, o = {}) {
-  const defines = { [kind]: 1, ...(o.defines || {}) };
+  const defines = { [kind]: 1, ...(satz.uSM ? { WELT: 1 } : {}), ...(o.defines || {}) };
   return new THREE.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag, defines, side: o.side ?? THREE.FrontSide,
-    uniforms: { ...U, ...own({ uColor: V3(1, 1, 1), uShade: V3(.8, .7, .7), uShade2: V3(.6, .5, .5), uLine: V3(.2, .1, .1), uPush: 0, ...uniforms }) }, extensions: { derivatives: true, shaderTextureLOD: true }, ...(o.mat || {}),
+    uniforms: { ...satz, ...own({ uColor: V3(1, 1, 1), uShade: V3(.8, .7, .7), uShade2: V3(.6, .5, .5), uLine: V3(.2, .1, .1), uPush: 0, ...uniforms }) }, extensions: { derivatives: true, shaderTextureLOD: true }, ...(o.mat || {}),
   });
 }
 export function outline(kind, src, width = 1, extra = {}) {
-  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, defines: { [kind]: 1, OUTLINE: 1, OUTLINE_W: width.toFixed(2), ...extra }, side: THREE.BackSide, uniforms: { ...src.uniforms }, extensions: { derivatives: true, shaderTextureLOD: true } });
+  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, defines: { [kind]: 1, OUTLINE: 1, OUTLINE_W: width.toFixed(2), ...(src.defines.WELT ? { WELT: 1 } : {}), ...extra }, side: THREE.BackSide, uniforms: { ...src.uniforms }, extensions: { derivatives: true, shaderTextureLOD: true } });
 }
 export function eyeMat(map, mode, o = {}) {
-  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: EYEF, defines: { PUSH: 1 }, transparent: mode !== 1 && mode !== 4, depthWrite: mode === 1 || mode === 4, side: THREE.DoubleSide,
-    uniforms: { ...U, ...own({ uMap: map, uMode: mode, uAlpha: 1, uColor: V3(1, 1, 1), uPush: 0, ...o }) } });
+  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: EYEF, defines: { PUSH: 1, ...(satz.uSM ? { WELT: 1 } : {}) }, transparent: mode !== 1 && mode !== 4, depthWrite: mode === 1 || mode === 4, side: THREE.DoubleSide,
+    uniforms: { ...satz, ...own({ uMap: map, uMode: mode, uAlpha: 1, uColor: V3(1, 1, 1), uPush: 0, ...o }) } });
 }
-export const depthMat = () => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: DEPTHF, side: THREE.DoubleSide, uniforms: { ...U, uPush: { value: 0 } } });
+export const depthMat = () => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: DEPTHF, side: THREE.DoubleSide, uniforms: { ...satz, uPush: { value: 0 } } });
 
 // ---------- Farben
 export const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };

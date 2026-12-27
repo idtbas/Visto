@@ -1,7 +1,7 @@
 // Zubehoer: Ohren, Hoerner, Stirnband, Brillen, Fluegel, Schweif, Waffen. Alles aus Formeln gebaut,
 // am Kopf bzw. Koerper vermessen; Schweif, Baender, Ohren, Heiligenschein und Fluegel schwingen mit.
 import * as THREE from './three.module.min.js';
-import { toon, outline, hex, shades } from './look.js';
+import { setU, toon, outline, hex, shades } from './look.js';
 import { sculptHead, clamp, ss, lerp } from './shape.js';
 
 export const HEADS = { ohne: 'Nichts', katze: 'Katzenohren', hase: 'Hasenohren', fuchs: 'Fuchsohren', teufel: 'Hörner', oni: 'Oni-Hörner', heilig: 'Heiligenschein', band: 'Stirnband', krone: 'Krone', phones: 'Kopfhörer' };
@@ -56,7 +56,7 @@ const spring = (s, x, dt, k, c) => { const n = 2, h = Math.min(dt, .034) / n; fo
 
 export class Gear {
   constructor(fig, scene) { this.f = fig; this.scene = scene; this.items = {}; this.t = 0; this.pv = V(); this.hv = V(); this.acc = V(); }
-  mat(slot) { const u = { uCol2: V(), uCol2S: V(), uCol3: V(), uCol3S: V(), uGlow: 0 }, m = toon('GEAR', u, { side: THREE.DoubleSide }); return { m, o: outline('GEAR', m, 1), slot }; }
+  mat(slot) { const u = { uCol2: V(), uCol2S: V(), uCol3: V(), uCol3S: V(), uGlow: 0 }, vor = setU(this.f.U), m = toon('GEAR', u, { side: THREE.DoubleSide }); setU(vor); return { m, o: outline('GEAR', m, 1), slot }; }
   mesh(it, g, parent, line = true) { const o = new THREE.Object3D(), m = new THREE.Mesh(g, it.mat.m); m.frustumCulled = false; m.renderOrder = 1; o.add(m); if (line) { const q = new THREE.Mesh(soft(g), it.mat.o); q.frustumCulled = false; q.layers.set(1); q.userData = { line: 1 }; q.renderOrder = 1; o.add(q); } parent.add(o); it.objs.push(o); return o; }
   drop(k) { const it = this.items[k]; if (!it) return; for (const o of it.objs) { o.removeFromParent(); o.traverse((m) => m.geometry?.dispose()); } it.mat.m.dispose(); it.mat.o.dispose(); delete this.items[k]; }
   /** Zubehoer nach Zustand bauen; Masse aendern sich mit Kopf und Haar */

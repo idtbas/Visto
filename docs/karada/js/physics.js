@@ -1,7 +1,7 @@
 // Physik der Figur: weiches Gewebe, Saeume, freie Stoffe, Koerperkollision, Wind und Anstupsen.
 import * as THREE from './three.module.min.js';
 import { Sheet, Spring } from './cloth.js';
-import { U, toon, outline, hex, shades } from './look.js';
+import { setU, toon, outline, hex, shades } from './look.js';
 import { ss, gs, clamp, lerp } from './shape.js';
 import { BOTTOMS } from './wear.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), t1 = V(), t2 = V(), t3 = V(), tq = new THREE.Quaternion(), tq0 = new THREE.Quaternion();
@@ -46,7 +46,8 @@ export class Physics {
     const sh = trunk(2.86, .1), l = at('leftUpperArm'), o = at('upperChest'); caps.push({ a: B.upperChest, b: B.upperChest, A: V(-l[0] * .8 - o[0], l[1] - .012 - o[1], l[2] - .008 - o[2]), E: V(l[0] * .8 - o[0], l[1] - .012 - o[1], l[2] - .008 - o[2]), ra: Math.min(.05, sh.r * .8), rb: Math.min(.05, sh.r * .8) }); this.caps = caps; this.capW = caps.map(() => new Float32Array(8)); this.capX = caps.map(() => new Float32Array(8));
   }
   // ---------- Stoffteile anlegen
-  build(p) {
+  build(p) { const vor = setU(this.f.U); this.baue(p); setU(vor); }
+  baue(p) {
     const f = this.f, { d, pre } = f, B = pre.B, k = f.scale, want = {}, L = pre.L; this.measure(); const hipY = f.J[B.leftUpperLeg * 3 + 1], ank = f.J[B.leftFoot * 3 + 1], legs = hipY - ank, back = d.id + (p.chibi > 40);
     if (p.over === 'umhang') { const nx = 13, pins = []; for (let i = 0; i < nx; i++) { const a = (i / (nx - 1) * 2 - 1) * 1.75, sx = L.sx; pins.push(this.spot(-Math.sin(a) * .120 * sx, L.no + .004 + .030 * Math.cos(a) * (Math.cos(a) > 0 ? 1 : 0), -.028 - .052 * Math.cos(a), .012, (v) => pre.R.arm[v] < .7 && pre.R.head[v] < .3)); } const top = f.J[B.neck * 3 + 1]; want.umhang = { pins, o: { nx, ny: 13, drop: (top - ank) * .86, width: (j) => lerp(.40, 1.18, Math.pow(j, .8)) * lerp(1, .8, p.chibi / 100) * (f.sc[B.upperChest * 3]) }, kind: 21, col: 'over', dir: [0, 0, -1] }; }
     if (p.over === 'schal') for (const s of [0, 1]) { const nx = 4, x0 = s ? .034 : -.022, pins = []; for (let i = 0; i < nx; i++) pins.push(this.spot(x0 - (i / (nx - 1) - .5) * .06, L.no + .048 - s * .006, -.075, .016 + s * .006, (v) => pre.R.arm[v] < .3)); want['schal' + s] = { pins, o: { nx, ny: 13, drop: (s ? .50 : .62) * lerp(1, .6, p.chibi / 100), width: (j) => lerp(.075, .125, ss(0, .35, j)), bend: .12 }, kind: 24, col: 'over', dir: [s ? .25 : -.1, 0, -1] }; }
@@ -83,10 +84,10 @@ export class Physics {
     const on = (b, x, y, z, out) => { const o = B[b] * 3; return out.set(x * f.sc[o], y * f.sc[o + 1], z * f.sc[o + 2]).applyMatrix4(bm[B[b]].matrixWorld); };
     // Gewebe: Brust, Bauch, Oberschenkel, Oberarme. Dezent und durch Sport-Top oder Anzug gestuetzt.
     const hold = p.top === 'sport' || p.top === 'anzug' ? .55 : 1, fat = Math.max(0, p.fat / 100), bu = fem ? clamp(.5 + p.bust / 160, .08, 1.1) : .35 + fat * .5, q = soft * ch * s, sag = V(0, -(g - 1) * 3.2, 0), damp = lerp(.34, .19, soft);
-    const J = U.uJ.value, spec = [['upperChest', .056, -.03, .08, 3.3, .020 * bu * hold], ['upperChest', -.056, -.03, .08, 3.3, .020 * bu * hold], ['spine', 0, .05, .08, 3.8, .004 + .022 * fat], ['leftUpperLeg', 0, -.12, 0, 4.4, .004 + .013 * fat], ['rightUpperLeg', 0, -.12, 0, 4.4, .004 + .013 * fat], ['leftUpperArm', .12, 0, 0, 4.8, .003 + .011 * fat], ['rightUpperArm', -.12, 0, 0, 4.8, .003 + .011 * fat]];
+    const J = this.f.U.uJ.value, spec = [['upperChest', .056, -.03, .08, 3.3, .020 * bu * hold], ['upperChest', -.056, -.03, .08, 3.3, .020 * bu * hold], ['spine', 0, .05, .08, 3.8, .004 + .022 * fat], ['leftUpperLeg', 0, -.12, 0, 4.4, .004 + .013 * fat], ['rightUpperLeg', 0, -.12, 0, 4.4, .004 + .013 * fat], ['leftUpperArm', .12, 0, 0, 4.8, .003 + .011 * fat], ['rightUpperArm', -.12, 0, 0, 4.8, .003 + .011 * fat]];
     spec.forEach(([b, x, y, z, hz, mx], i) => { const o = this.spr[i].step(on(b, x, y, z, t1), hz, damp, dt, Math.max(1e-5, mx * q), sag); J[i].copy(o).multiplyScalar(soft < .01 ? 0 : 1); });
     // Saeume: Rumpf, Aermel, Hosenbeine
-    const cl = p.clothS / 100, H = U.uHem.value, hz = lerp(3.4, 1.7, cl), mh = lerp(.008, .034, cl) * s, push = V(W.x * 16 * cl, (1 - g) * 5, W.z * 16 * cl); push.y += W.y * 18 * cl; [['hips', 0, .05, 0], ['leftUpperArm', .16, 0, 0], ['rightUpperArm', -.16, 0, 0], ['leftLowerLeg', 0, 0, 0], ['rightLowerLeg', 0, 0, 0]].forEach(([b, x, y, z], i) => H[i].copy(this.hem[i].step(on(b, x, y, z, t1), hz, .24, dt, mh, push))); U.uWind.value.set(W.x, 0, W.z, Math.min(.007, .0045 * this.str) * s * (.4 + cl));
+    const cl = p.clothS / 100, H = this.f.U.uHem.value, hz = lerp(3.4, 1.7, cl), mh = lerp(.008, .034, cl) * s, push = V(W.x * 16 * cl, (1 - g) * 5, W.z * 16 * cl); push.y += W.y * 18 * cl; [['hips', 0, .05, 0], ['leftUpperArm', .16, 0, 0], ['rightUpperArm', -.16, 0, 0], ['leftLowerLeg', 0, 0, 0], ['rightLowerLeg', 0, 0, 0]].forEach(([b, x, y, z], i) => H[i].copy(this.hem[i].step(on(b, x, y, z, t1), hz, .24, dt, mh, push))); this.f.U.uWind.value.set(W.x, 0, W.z, Math.min(.007, .0045 * this.str) * s * (.4 + cl));
     // Kapseln in die Welt
     this.caps.forEach((c, i) => { const m = bm[c.a].matrixWorld, w = this.capW[i]; t1.copy(c.A).applyMatrix4(m); t2.copy(c.E).applyMatrix4(m); w[0] = t1.x; w[1] = t1.y; w[2] = t1.z; w[3] = t2.x; w[4] = t2.y; w[5] = t2.z; w[6] = c.ra * s; w[7] = c.rb * s; const x = this.capX[i], th = c.limb === 'UpperLeg', low = i < 3 ? .035 : th ? .04 : c.limb === 'LowerLeg' ? .03 : 0; x.set(w); x[6] += low * s; x[7] += (th ? .095 : low) * s; });
     if (this.sheets.umhang) { const H = this.hand ??= ['left', 'right'].map(() => new Float32Array(8)); ['left', 'right'].forEach((q, i) => { const a = bm[B[q + 'Hand']].matrixWorld.elements, e = bm[B[q + 'MiddleIntermediate'] ?? B[q + 'MiddleProximal'] ?? B[q + 'Hand']].matrixWorld.elements, r = .040 * s * f.sc[B[q + 'Hand'] * 3]; H[i].set([a[12], a[13], a[14], e[12], e[13], e[14], r, r * .9]); }); } // Haende stossen nur an den Umhang
