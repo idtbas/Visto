@@ -55,6 +55,6 @@ export class Poser {
     let o = this.read(D.base, r); if (this.sym && g.side) o = symmetric(o, g.side); if (g.kind === 'hips') o.m = r.m.map((v) => Math.round(Math.max(-.6, Math.min(.6, v)) * 1000) / 1000); this.api.change(o);
   }
   limit(b, max) { const q = b.quaternion, an = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (an > max) q.slerp(Q(), 1 - max / an); b.updateMatrixWorld(true); }
-  read(base, r) { const o = { ...base, b: {}, m: base.m.slice() }, B = this.s.fig.pre.B; for (const n of BONES) { const e = euler(this.s.fig.bones[B[n]].quaternion); if (e.some((v) => Math.abs(v) > .05)) o.b[n] = e; } void r; return o; }
+  read(base, r) { const o = { ...base, b: {}, m: base.m.slice() }, B = this.s.fig.pre.B; const wz = this.s.fig.rig.wz; for (const n of BONES) { let q = this.s.fig.bones[B[n]].quaternion; if (wz && n === 'rightHand') q = wz.clone().invert().multiply(q); /* ohne das Ausweichen der Waffe */ const e = euler(q); if (e.some((v) => Math.abs(v) > .05)) o.b[n] = e; } void r; return o; }
   end() { if (!this.drag) return; this.drag = null; this.api.end(); }
 }

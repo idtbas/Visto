@@ -30,7 +30,7 @@ function haut(f, s, grad) { // grad: gestrecktes Bein, gemeinsames Feld waehrend
 /** weit weg von der Haut: grobes Raster (4 cm), dazwischen gemittelt */
 function fern(c, x, y, z) {
   x /= .04; y /= .04; z /= .04; const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = x - i, b = y - j, e = z - k, { P, N, F } = c;
-  const g = (u, v, w) => { const X = i + u, Y = j + v, Z = k + w, key = (X + 512) * 1048576 + (Y + 512) * 1024 + Z + 512; let r = F.get(key); if (r !== undefined) return r; const px = X * .04, py = Y * .04, pz = Z * .04; let m = 1e9, o = 0; for (let q = 0; q < P.length; q += 3) { const l = (P[q] - px) ** 2 + (P[q + 1] - py) ** 2 + (P[q + 2] - pz) ** 2; if (l < m) { m = l; o = q; } } r = Math.sqrt(m) * (N[o] * (px - P[o]) + N[o + 1] * (py - P[o + 1]) + N[o + 2] * (pz - P[o + 2]) < 0 ? -1 : 1); F.set(key, r); return r; };
+  const g = (u, v, w) => { const X = i + u, Y = j + v, Z = k + w, key = (X + 512) * 1048576 + (Y + 512) * 1024 + Z + 512; let r = F.get(key); if (r !== undefined) return r; const px = X * .04, py = Y * .04, pz = Z * .04; let m = 1e9, o = 0; for (let q = 0; q < P.length; q += 3) { const l = (P[q] - px) ** 2 + (P[q + 1] - py) ** 2 + (P[q + 2] - pz) ** 2; if (l < m) { m = l; o = q; } } r = Math.sqrt(m) * (m < .0156 && N[o] * (px - P[o]) + N[o + 1] * (py - P[o + 1]) + N[o + 2] * (pz - P[o + 2]) < 0 ? -1 : 1); /* tiefer als 12 cm ist kein Bein */ F.set(key, r); return r; };
   const h = (u, v) => g(u, v, 0) * (1 - e) + g(u, v, 1) * e; return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b;
 }
 function zelle(c, x, y, z) {
