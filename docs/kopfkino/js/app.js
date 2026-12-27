@@ -1,17 +1,19 @@
 // Kopfkino: verbindet AirPods (über Sensor Logger) mit dem Mannequin-Kopf.
-import { Buehne } from './buehne.js'; import { Sinne } from './sinne.js'; import { Funk, APP } from './funk.js'; import { Mund, TAKT } from './mund.js'; import { Probe } from './probe.js';
-const $ = (i) => document.getElementById(i), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const n in a) n in e && n !== 'href' ? (e[n] = a[n]) : e.setAttribute(n, a[n]); e.append(...k.filter(Boolean)); return e; };
+import { Buehne } from './buehne.js'; import { Sinne } from './sinne.js'; import { Funk, APP } from './funk.js'; import { Mund, TAKT } from './mund.js'; import { Probe } from './probe.js'; import { Klang } from './klang.js';
+const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, $ = (i) => document.getElementById(i), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const n in a) n in e && n !== 'href' ? (e[n] = a[n]) : e.setAttribute(n, a[n]); e.append(...k.filter(Boolean)); return e; };
 const merk = { get(k, d) { try { return JSON.parse(localStorage.getItem('kopfkino.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kopfkino.' + k, JSON.stringify(v)); } catch {} } };
 const ua = navigator.userAgent, IPHONE = /iPhone|iPod/.test(ua), IPAD = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 
 let selbst = false, frisch = false, zt, quelle = '', letzte = -1e9, tLetzt = 0, gain = merk.get('gain', 1), offen = true, war = false;
 const mund = new Mund(merk.get('mund', null)), B = new Buehne($('buehne'));
-const S = new Sinne({ ja: () => B.zeig('ja'), nein: () => B.zeig('nein'), hm: () => B.zeig('hm', 1.3), sprung: () => B.zeig('schreck', .3), landung: () => B.zeig('freude', .5), tock: () => B.zeig('autsch', .18) });
-B.spiegel = merk.get('spiegel', true); $('spiegel').setAttribute('aria-pressed', B.spiegel); $('gain').value = gain;
+const K = new Klang({ ton: (s) => setTimeout(() => { B.pg = 1; }, s * 1000), fang: () => { B.F.welle(B.po.x, B.po.z, 2.4, { v: 60 }); funk.tap(); } }); B.klang = K; B.on = { splitter: (k) => { K.splitter(k); funk.tap(k > .6 ? 'hard' : 'small'); }, heil: () => K.heil() };
+const S = new Sinne({ ja: () => { B.zeig('ja'); K.ja(); }, nein: () => { B.zeig('nein'); K.nein(); }, hm: () => { B.zeig('hm', 1.3); K.hm(); }, sprung: () => { B.zeig('schreck', .3); K.sprung(); }, landung: (k) => { K.landung(k); if (k > .62 && !S.schr.an) B.platzen(ss(.6, 1, k)); else { B.zeig('freude', .5); B.F.welle(0, 0, 1.5 + 3 * k, { v: 60, b: 5 }); } },
+  tock: () => { B.zeig('autsch', .18); K.tock(); const s = (S.side === 'right') === B.spiegel ? 1 : -1; B.treffer([7.5 * s, 1, .5], .8); }, schritt: ({ k }) => { B.schrittWelle(k); K.takt(S.schr.T); }, schlag: (k) => { B.schrittWelle(k * .8); K.takt(S.takt.T); } });
+B.spiegel = merk.get('spiegel', true); $('spiegel').checked = B.spiegel; $('gain').value = gain;
 
 /** Jeder Messwert, egal ob von den AirPods oder aus dem Beispiel */
 function wert(d) { const dt = (d.t - tLetzt) / 1000; tLetzt = d.t; S.nimm(d); mund.take(d.a, d.r, d.t, d.side); if (dt > 0 && dt < .5) B.stoss(S, dt); letzte = performance.now(); }
-function neuStart() { S.neu(); S.zentriere(); mund.reset(); tLetzt = 0; letzte = -1e9; }
+function neuStart() { B.verb = true; B.platzen(1); S.neu(); S.zentriere(); mund.reset(); tLetzt = 0; letzte = -1e9; }
 
 // ---------- Verbindung
 const HIER = IPHONE || IPAD, TEXT = { laden: 'Einen Moment …', bereit: HIER ? 'Bereit.' : 'Bereit für dein iPhone.', kommt: 'Sensor Logger gefunden, verbinde …', da: 'Sensor Logger ist verbunden. Setz die AirPods ein und erlaube dort „Bewegung & Fitness“.', an: 'AirPods verbunden.', netz: 'Kein Internet. Ich versuche es gleich noch mal.', alt: 'Dieser Browser kann sich nicht direkt verbinden. Nimm Safari oder Chrome.' };
@@ -40,8 +42,13 @@ let rt; function rege() { $('leiste').classList.remove('ruht'); clearTimeout(rt)
 for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, rege, { passive: true });
 function geradeaus() { S.zentriere(); funk.tap(); melde('Hier ist jetzt geradeaus.', 1500); }
 $('mitte').onclick = geradeaus; $('zu').onclick = () => zeigTafel(false); $('mehr').onclick = () => { $('probe2').hidden = funk.s === 'an'; $('info').showModal(); }; $('neuverb').onclick = () => { $('info').close(); zeigTafel(true); };
-$('spiegel').onclick = () => { B.spiegel = !B.spiegel; $('spiegel').setAttribute('aria-pressed', B.spiegel); merk.set('spiegel', B.spiegel); };
+$('spiegel').onchange = () => { B.spiegel = $('spiegel').checked; merk.set('spiegel', B.spiegel); };
 $('gain').oninput = () => { gain = +$('gain').value; merk.set('gain', gain); }; $('info').addEventListener('click', (e) => { if (e.target === $('info') || e.target.closest('[data-zu]')) $('info').close(); });
+// Klang: Musik, die auf den Kopf hört. Startet nur auf Tippen
+$('klang').onclick = async () => { if (K.an) K.stop(); else { try { await K.start(); } catch { return melde('Dieser Browser kann hier keinen Klang erzeugen.', 4000); } melde('Die leuchtende Perle klingt genau dort, wo sie schwebt. Schau sie an, um sie zu fangen.', 7000); } $('klang').setAttribute('aria-pressed', K.an); };
+$('buehne').addEventListener('pointerdown', (e) => { K.weck(); B.finger(e.clientX, e.clientY); });
+$('hell').checked = merk.get('hell', false); B.immerHell = $('hell').checked; $('hell').onchange = () => { B.immerHell = $('hell').checked; merk.set('hell', B.immerHell); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) K.weck(); else if (quelle === 'probe') K.ac?.suspend?.(); });
 addEventListener('keydown', (e) => { if (!e.target.closest('button, input, a, dialog') && (e.key === ' ' || e.key === 'g') && quelle === 'pods') { e.preventDefault(); geradeaus(); } });
 let sperre; async function wach() { try { if (!sperre || sperre.released) sperre = await navigator.wakeLock?.request('screen'); } catch {} } document.addEventListener('visibilitychange', () => !document.hidden && quelle && wach());
 
@@ -58,7 +65,7 @@ async function beispiel() { $('info').open && $('info').close(); try { await pro
 $('probe').onclick = $('probe2').onclick = beispiel;
 
 // ---------- Bild
-let vor = 0; function bild(t) { requestAnimationFrame(bild); const dt = Math.min(.05, (t - vor) / 1000 || .016); vor = t; if (quelle === 'probe') probe.bild(t); const an = !quelle || performance.now() - letzte < 1500, M = mund.step(dt, gain); M.kau = mund.kau * mund.act; if (S.schr.lauf > .5) for (const k in M) if (k !== 'kau') M[k] *= .3; B.schritt(dt, S, M, an); }
+let vor = 0, sk = 0, last = 16, stufe = 0, pruef = 5000, war30 = 0, dk = false; /* zu langsam: schrittweise sparen; hilft es nicht (Stromsparmodus mit 30 Bildern), zurück zu voll */ function bild(t) { requestAnimationFrame(bild); const roh = t - vor, dt = Math.min(.05, roh / 1000 || .016); vor = t; if (roh < 200) last += (roh - last) * .02; if (t > pruef) { pruef = t + 3000; if (war30 && last > war30 * .85) { B.sparen(0); stufe = 9; } war30 = 0; if (last > 26 && stufe < 3) { war30 = last; B.sparen(++stufe); } const du = B.dunkel > .5; if (du !== dk) { dk = du; document.querySelector('meta[name=theme-color]').content = document.body.style.backgroundColor = du ? '#101112' : '#e4e6e7'; } } if (quelle === 'probe') probe.bild(t); const an = !quelle || performance.now() - letzte < 1500, M = mund.step(dt, gain); M.kau = mund.kau * mund.act; if (S.schr.lauf > .5) for (const k in M) if (k !== 'kau') M[k] *= .3; if (mund.syl.k !== sk) { sk = mund.syl.k; if (mund.act > .5 && an) B.silbe(Math.min(1, mund.open + .2)); } B.schritt(dt, S, M, an); K.bild(dt, S, M, an && quelle); }
 new ResizeObserver(() => { B.groesse(); platz(); }).observe(document.body); new ResizeObserver(platz).observe($('tafel'));
 funk.open(); try { await B.lade((p) => { if (funk.s === 'laden') return; $('buehne').style.opacity = .2 + p * .8; }); $('buehne').style.opacity = 1; platz(); requestAnimationFrame(bild); document.documentElement.dataset.fertig = 1; } catch (e) { console.error(e); melde(/WebGL/i.test(e.message) ? 'Dieser Browser kann kein 3D anzeigen.' : 'Der Kopf konnte nicht geladen werden. Lade die Seite bitte neu.', 0); }
-if (new URLSearchParams(location.search).has('test')) window.kk = { S, B, mund, funk, probe, wert };
+if (new URLSearchParams(location.search).has('test')) window.kk = { K, S, B, mund, funk, probe, wert };

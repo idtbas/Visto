@@ -24,9 +24,9 @@
 </section>
 
 <nav id="leiste" aria-label="Steuerung" hidden>
+  <button type="button" id="klang" aria-pressed="false">Klang</button>
   <button type="button" id="mitte">Geradeaus</button>
   <button type="button" id="lern">Mund anlernen</button>
-  <button type="button" id="spiegel" aria-pressed="true">Spiegelbild</button>
   <button type="button" id="mehr" aria-label="Verbindung und Infos">Mehr</button>
 </nav>
 
@@ -36,8 +36,18 @@
   <div class="kopfzeile"><h2 id="infoT">Mehr</h2><button type="button" class="rund" data-zu aria-label="Schließen">✕</button></div>
   <div class="knoepfe"><button type="button" id="neuverb">Verbindung anzeigen</button><button type="button" id="probe2">Beispiel ansehen</button></div>
   <label class="regler">Mund: Empfindlichkeit<input type="range" id="gain" min=".7" max="1.6" step=".1" value="1"></label>
+  <label class="haken"><input type="checkbox" id="spiegel">Spiegelbild</label>
+  <label class="haken"><input type="checkbox" id="hell">Raum hell lassen</label>
+  <h3>Das geht alles</h3>
+  <ul>
+    <li><b>Klang an:</b> Die Musik steht fest im Raum. Dreh den Kopf, und sie bleibt, wo sie ist. Schau die Perle an, um sie zu fangen.</li>
+    <li><b>Mund auf:</b> Der Kopf singt. Blick nach oben macht den Ton höher.</li>
+    <li><b>Gehen, laufen, im Takt nicken:</b> Die Musik übernimmt dein Tempo.</li>
+    <li><b>Nach unten schauen</b> dämpft den Klang, <b>Kopf schief</b> verbiegt ihn, <b>Hinlegen</b> beruhigt ihn.</li>
+    <li><b>Wild schütteln, hart landen oder antippen:</b> Der Kopf zerspringt und setzt sich wieder zusammen.</li>
+  </ul>
   <h3>Was ist gemessen, was gespielt?</h3>
-  <p><b>Gemessen:</b> Drehen, Nicken, Neigen, Wippen, Gehen, Laufen, Springen, Hinlegen, Kieferbewegung und, wenn du ganz ruhig bist, der Puls als sanftes Leuchten am Hals.</p>
+  <p><b>Gemessen:</b> Drehen, Nicken, Neigen, Wippen, Gehen, Laufen, Springen, Hinlegen, Kieferbewegung und, wenn du ganz ruhig bist, der Puls als Leuchten am Hals und rote Wellen im Boden.</p>
   <p><b>Geraten:</b> welchen Laut du gerade sprichst. Die AirPods spüren nur, wie sich dein Kiefer bewegt.</p>
   <p><b>Gespielt:</b> Blinzeln, Lächeln und Stirnrunzeln. Dein Gesicht können die AirPods nicht sehen, der Kopf reagiert auf deine Gesten.</p>
   <p>Der Puls ist kein Messgerät und nicht für medizinische Zwecke gedacht.</p>
