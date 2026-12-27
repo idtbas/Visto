@@ -14,7 +14,7 @@ export function hairShape(P, L, V, out, F = 0, B = 0, map = null, wide = 0, fron
   }
   return out;
 }
-const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), s1 = new THREE.Vector3();
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), s1 = new THREE.Vector3();
 // Welche Materialgruppe Schmuck ist und welche ausgeblendet wird
 export const HAIRX = { bob: { acc: 1 }, flauschig: { acc: 2 }, seitlich: { acc: 2 }, zoepfe: { acc: 1 }, stufen: { file: 'wolf', hide: 2 } };
 export class Hair {
@@ -59,7 +59,7 @@ export class Hair {
       j.cur.add(go); j.prev.add(go); v3.copy(j.cur).sub(j.prev).multiplyScalar(dt > 0 ? Math.pow(1 - Math.min(.8, j.d * .55 * kD), hz) : 0).add(j.cur); const k = dt * s1.x;
       v3.addScaledVector(v2, (j.s * 1.15 + .10) * kS * k); v3.y -= ((j.g + .16) * kG + (kG - 1) * .25) * k; v3.x += wind.x * k; v3.y += (wind.y || 0) * k; v3.z += wind.z * k;
       v3.sub(v1).setLength(len).add(v1);
-      for (const s of spheres) { const r = s.r + j.r * s1.x * .4; v4.copy(v3).sub(s.c); const l = v4.length(); if (l < r) { v3.copy(s.c).addScaledVector(v4, r / (l || 1)).sub(v1).setLength(len).add(v1); } }
+      for (const s of spheres) { const r = s.r + j.r * s1.x * .4; if (s.e) { v5.copy(s.e).sub(s.c); const q = v4.copy(v3).sub(s.c).dot(v5) / (v5.lengthSq() || 1); v5.multiplyScalar(q < 0 ? 0 : q > 1 ? 1 : q).add(s.c); } else v5.copy(s.c); v4.copy(v3).sub(v5); const l = v4.length(); if (l < r) { v3.copy(v5).addScaledVector(v4, r / (l || 1)).sub(v1).setLength(len).add(v1); } }
       v4.copy(v3).sub(v1).normalize(); const c = v4.dot(v2), lim = j.lim; if (c < lim) { v4.addScaledVector(v2, -c); if (v4.lengthSq() < 1e-6) v4.set(0, 0, 1); v4.normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(v2, lim); v3.copy(v1).addScaledVector(v4, len); } // Haar knickt nicht um
       if (dt > 0) j.prev.copy(j.cur); else j.prev.add(v3).sub(j.cur); j.cur.copy(v3); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
       q3.copy(q1).invert().multiply(q2).multiply(q1); b.quaternion.copy(q3); b.updateMatrixWorld();
