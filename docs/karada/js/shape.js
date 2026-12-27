@@ -26,16 +26,18 @@ export function weld(P) {
 
 /** Glatte Normalen ueber UV-Naehte hinweg */
 export function normals(P, I, w, out) {
-  const acc = (w.acc ??= new Float32Array(w.n * 3)); acc.fill(0);
-  for (let t = 0; t < I.length; t += 3) {
-    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
-    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+  const acc = (w.acc ??= new Float32Array(w.n * 3)), id = w.id; acc.fill(0);
+  // Dreiecke mit Zielstelle je Ecke, einmal je Netz nachgeschlagen
+  let T = (w.tri ??= new WeakMap()).get(I); if (!T) { T = new Uint32Array(I.length * 2); for (let t = 0; t < I.length; t++) { T[t * 2] = I[t] * 3; T[t * 2 + 1] = id[I[t]] * 3; } w.tri.set(I, T); }
+  for (let t = 0; t < T.length; t += 6) {
+    const a = T[t], b = T[t + 2], c = T[t + 4], i = T[t + 1], j = T[t + 3], k = T[t + 5], x = P[a], y = P[a + 1], z = P[a + 2];
+    const ux = P[b] - x, uy = P[b + 1] - y, uz = P[b + 2] - z, vx = P[c] - x, vy = P[c + 1] - y, vz = P[c + 2] - z;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (let k = 0; k < 3; k++) { const j = w.id[I[t + k]] * 3; acc[j] += nx; acc[j + 1] += ny; acc[j + 2] += nz; }
+    acc[i] += nx; acc[i + 1] += ny; acc[i + 2] += nz; acc[j] += nx; acc[j + 1] += ny; acc[j + 2] += nz; acc[k] += nx; acc[k + 1] += ny; acc[k + 2] += nz;
   }
-  for (let i = 0; i < w.id.length; i++) {
-    const j = w.id[i] * 3, l = Math.hypot(acc[j], acc[j + 1], acc[j + 2]) || 1;
-    out[i * 3] = acc[j] / l; out[i * 3 + 1] = acc[j + 1] / l; out[i * 3 + 2] = acc[j + 2] / l;
+  for (let i = 0; i < id.length; i++) {
+    const j = id[i] * 3, o = i * 3, x = acc[j], y = acc[j + 1], z = acc[j + 2], l = Math.sqrt(x * x + y * y + z * z) || 1;
+    out[o] = x / l; out[o + 1] = y / l; out[o + 2] = z / l;
   }
   return out;
 }
@@ -320,20 +322,23 @@ export function settle(pre, p, v, sc, eyeShift, out) {
 export function drapeSet(pre, act) { const { w } = pre, li = [], fr = []; for (let i = 0; i < w.n; i++) { const a = act[w.rep[i]]; if (a > 0) { li.push(i); fr.push(a > 1 ? 1 : 0); } } const on = new Uint8Array(w.n); li.forEach((i) => (on[i] = 1)); const vs = []; for (let i = 0; i < w.id.length; i++) if (on[w.id[i]]) vs.push(i); return { li: Uint32Array.from(li), fr: Uint8Array.from(fr), vs: Uint32Array.from(vs) }; }
 export function drape(pre, v, N, set, iter, out, extra = 0) {
   const { w, off, lst } = pre, { li, fr, vs } = set; let A = (pre.dA ??= new Float32Array(w.n * 3)), C = (pre.dB ??= new Float32Array(w.n * 3)); for (let i = 0; i < w.n; i++) { const r = w.rep[i] * 3, o = i * 3; C[o] = A[o] = v[r]; C[o + 1] = A[o + 1] = v[r + 1]; C[o + 2] = A[o + 2] = v[r + 2]; }
+  let g = set.g; if (!g) { const ps = [0], q = []; for (const i of li) { for (let k = off[i]; k < off[i + 1]; k++) q.push(lst[k] * 3); ps.push(q.length); } g = set.g = { ps: Uint32Array.from(ps), q: Uint32Array.from(q), o: li.map((i) => i * 3), r: li.map((i) => w.rep[i] * 3) }; }
+  const { ps, q: Q, o: O, r: R } = g, m = li.length;
   for (let it = 0; it < iter + extra; it++) { // extra: weitere Runden nur fuer frei geglaettete Stellen
-    for (let n = 0; n < li.length; n++) {
-      if (it >= iter && !fr[n]) continue; const i = li[n], s = off[i], e = off[i + 1]; let x = 0, y = 0, z = 0; for (let k = s; k < e; k++) { const q = lst[k] * 3; x += A[q]; y += A[q + 1]; z += A[q + 2]; } const m = e - s, o = i * 3; x /= m; y /= m; z /= m;
-      if (!fr[n]) { const r = w.rep[i] * 3, d = (x - v[r]) * N[r] + (y - v[r + 1]) * N[r + 1] + (z - v[r + 2]) * N[r + 2]; if (d < 0) { x -= d * N[r]; y -= d * N[r + 1]; z -= d * N[r + 2]; } } C[o] = x; C[o + 1] = y; C[o + 2] = z;
-    } const t = A; A = C; C = t; for (let n = 0; n < li.length; n++) { const o = li[n] * 3; C[o] = A[o]; C[o + 1] = A[o + 1]; C[o + 2] = A[o + 2]; }
+    if (it === iter) for (let n = 0; n < m; n++) { const o = O[n]; C[o] = A[o]; C[o + 1] = A[o + 1]; C[o + 2] = A[o + 2]; }
+    for (let n = 0; n < m; n++) {
+      if (it >= iter && !fr[n]) continue; const s = ps[n], e = ps[n + 1], c = e - s, o = O[n]; let x = 0, y = 0, z = 0; for (let k = s; k < e; k++) { const q = Q[k]; x += A[q]; y += A[q + 1]; z += A[q + 2]; } x /= c; y /= c; z /= c;
+      if (!fr[n]) { const r = R[n], a = N[r], b = N[r + 1], h = N[r + 2], d = (x - v[r]) * a + (y - v[r + 1]) * b + (z - v[r + 2]) * h; if (d < 0) { x -= d * a; y -= d * b; z -= d * h; } } C[o] = x; C[o + 1] = y; C[o + 2] = z;
+    } const t = A; A = C; C = t;
   }
   for (let n = 0; n < vs.length; n++) { const i = vs[n], q = w.id[i] * 3, o = i * 3; out[o] = A[q] - v[o]; out[o + 1] = A[q + 1] - v[o + 1]; out[o + 2] = A[q + 2] - v[o + 2]; }
 }
 
 /** Umfang wie mit dem Massband: konvexe Huelle eines waagerechten Schnitts */
-export function girth(v, I, use, y) {
-  const pts = [];
+const cuts = new WeakMap();
+export function girth(v, I0, use, y) {
+  const pts = []; let I = cuts.get(use); if (!I) { const l = []; for (let t = 0; t < I0.length; t += 3) if (use[I0[t]] && use[I0[t + 1]] && use[I0[t + 2]]) l.push(I0[t], I0[t + 1], I0[t + 2]); cuts.set(use, (I = Uint32Array.from(l))); }
   for (let t = 0; t < I.length; t += 3) {
-    if (!use[I[t]] || !use[I[t + 1]] || !use[I[t + 2]]) continue;
     for (let k = 0; k < 3; k++) { const a = I[t + k] * 3, b = I[t + (k + 1) % 3] * 3, ya = v[a + 1] - y, yb = v[b + 1] - y; if (ya * yb < 0) { const f = ya / (ya - yb); pts.push([v[a] + (v[b] - v[a]) * f, v[a + 2] + (v[b + 2] - v[a + 2]) * f]); } }
   }
   if (pts.length < 3) return 0;

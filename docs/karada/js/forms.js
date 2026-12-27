@@ -5,12 +5,12 @@ const TAU = Math.PI * 2, sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
 /** Netz aus Ringen: rows x cols, in cols-Richtung geschlossen */
 export class Loft {
   constructor(rows, cols, extra = {}) {
-    const n = (this.n = rows * (cols + 1)); Object.assign(this, { rows, cols }); this.P = new Float32Array(n * 3); this.N = new Float32Array(n * 3); this.J = new Uint8Array(n * 4); this.W = new Float32Array(n * 4); this.Z = new Float32Array(n * 4); this.R = new Float32Array(n * 3); const uv = new Float32Array(n * 2), ix = [];
+    const n = (this.n = rows * (cols + 1)); Object.assign(this, { rows, cols, fresh: extra.fresh }); this.P = new Float32Array(n * 3); this.N = new Float32Array(n * 3); this.J = new Uint8Array(n * 4); this.W = new Float32Array(n * 4); this.Z = new Float32Array(n * 4); this.R = new Float32Array(n * 3); const uv = new Float32Array(n * 2), ix = [];
     for (let j = 0; j < rows; j++) for (let i = 0; i <= cols; i++) { const o = j * (cols + 1) + i; uv[o * 2] = i / cols; uv[o * 2 + 1] = j / (rows - 1); if (j < rows - 1 && i < cols) { const a = o, b = o + cols + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } }
     this.I = new Uint16Array(extra.flip ? ix.map((_, k) => ix[k - (k % 3) + [0, 2, 1][k % 3]]) : ix); const g = (this.geo = new THREE.BufferGeometry()), at = (a, s) => new THREE.BufferAttribute(a, s).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', at(this.P, 3)); g.setAttribute('normal', at(this.N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('skinIndex', at(this.J, 4)); g.setAttribute('skinWeight', at(this.W, 4)); g.setAttribute('zone', at(this.Z, 4)); g.setAttribute('rest', at(this.R, 3)); g.setIndex(new THREE.BufferAttribute(this.I, 1));
   }
   put(j, i, x, y, z, w) { const o = j * (this.cols + 1) + i; this.P[o * 3] = x; this.P[o * 3 + 1] = y; this.P[o * 3 + 2] = z; let s = 0; const q = w.length > 4 ? [...w].sort((a, b) => b[1] - a[1]).slice(0, 4) : w; for (const e of q) s += e[1]; for (let k = 0; k < 4; k++) { this.J[o * 4 + k] = q[k] ? q[k][0] : 0; this.W[o * 4 + k] = q[k] ? q[k][1] / s : 0; } return o; }
-  done() { this.w = weld(this.P); normals(this.P, this.I, this.w, this.N); for (const a of ['position', 'normal', 'skinIndex', 'skinWeight', 'zone', 'rest']) this.geo.attributes[a].needsUpdate = true; }
+  done() { if (!this.w || this.fresh) this.w = weld(this.P); normals(this.P, this.I, this.w, this.N); for (const a of ['position', 'normal', 'skinIndex', 'skinWeight', 'zone', 'rest']) this.geo.attributes[a].needsUpdate = true; }
 }
 
 /** Fuss vermessen: Laenge, Breite und Ristprofil (linker Fuss, Ruhepose nach der Verformung) */
