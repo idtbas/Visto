@@ -9,6 +9,7 @@ const Q = () => new THREE.Quaternion(), V = (x = 0, y = 0, z = 0) => new THREE.V
 const LIMB = { arm: ['UpperArm', 'LowerArm', 'Hand'], leg: ['UpperLeg', 'LowerLeg', 'Foot'] };
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), a6 = V(), b1 = Q(), b2 = Q(), b3 = Q();
 
+const WEGE = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) WEGE.push([x, y, z]);
 const WAFFE = { katana: [-.115, .82, .020], gross: [-.20, 1.02, .045], stab: [-.52, .74, .016] }; // laengs der Faust: von, bis, halbe Dicke (gear.js)
 export class Rig {
   constructor(fig) { this.f = fig; this.auf = new Auflage(fig); this.pose = 'stand'; this.play = null; this.fade = 1; this.fadeT = .5; this.y = 0; this.lift = 0; this.m = [0, 0]; this.yaw = 0; this.up = 0; this.air = 0; this.free = 0; this.cl = [0, 0]; this.speed = 1; this.amp = 1; }
@@ -19,9 +20,10 @@ export class Rig {
   // ---------- Wechsel
   keep(T) { this.snap = this.f.bones.map((b) => b.quaternion.clone()); this.snapS = { y: this.y, free: this.free, m: this.m.slice(), yaw: ((this.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, lift: this.lift }; this.fade = 0; this.fadeT = T; }
   /** x: Name einer Vorgabe oder eigenes Posenobjekt */
-  setPose(x, instant) { if (!this.f.bones) return; this.pose = x; this.base = poseQuats(this.f.d.bones, x); if (instant) { this.fade = 1; this.cl = [0, 0]; this.nach = 0; this.hb = this.wq = this.wz = null; this.rutsch = 0; } else this.keep(.5); }
+  setPose(x, instant) { if (!this.f.bones) return; this.wa = null; this.ruh = 0; this.pose = x; this.base = poseQuats(this.f.d.bones, x); if (instant) { this.fade = 1; this.cl = [0, 0]; this.nach = 0; this.hb = this.wq = this.wz = null; this.rutsch = 0; } else this.keep(.5); }
   /** Bewegung (Name), eigene Animation (Objekt) oder null */
   setMove(x, o = {}) {
+    this.wa = null; this.ruh = 0;
     if (typeof x === 'string' && !MOVES[x]) x = null; if (!o.instant) this.keep(.32); else this.fade = 1;
     this.play = x ? (typeof x === 'string' ? { name: x, t: 0, loop: !MOVES[x].once || !!o.loop } : { clip: new Clip(this.f.d.bones, x), t: o.t || 0, loop: x.loop }) : null; if (this.play) this.play.run = o.run !== false;
   }
@@ -53,7 +55,7 @@ export class Rig {
     if (idle && !this.play) { const t = f.t, br = Math.sin(t * 1.55); rot('upperChest', -.012 * br, 0, 0); rot('chest', -.008 * br, 0, .004 * Math.sin(t * .6)); rot('leftShoulder', 0, 0, .014 * br); rot('rightShoulder', 0, 0, -.014 * br); rot('spine', 0, .008 * Math.sin(t * .47), .006 * Math.sin(t * .53)); rot('head', .010 * Math.sin(t * .9 + 1), .022 * Math.sin(t * .37), .012 * Math.sin(t * .43)); rot('leftLowerArm', 0, .015 * Math.sin(t * 1.1), 0); rot('rightLowerArm', 0, .015 * Math.sin(t * 1.1 + 1), 0); }
     const po = (f.p?.posture || 0) / 100; if (po && rot) { const k = po > 0 ? -.10 * po : -.30 * po; rot('spine', k * .25, 0, 0); rot('chest', k * .45, 0, 0); rot('upperChest', k * .45, 0, 0); rot('neck', po < 0 ? k * .55 : -k * .35, 0, 0); rot('head', po < 0 ? -k * 1.25 : -k * .5, 0, 0); for (const [n, s] of [['leftShoulder', 1], ['rightShoulder', -1]]) rot(n, 0, (po > 0 ? .13 : .26) * po * s, 0); }
     this.place(); this.reach(r, w, idle); this.ruhig(dt); if (rot && idle !== null) f.phys.sway(dt, rot);
-    f.root.rotation.y = -(f.th || 0) + this.yaw; this.settle(); if (f.grip && !(this.free > .5 && !this.play)) this.weich(dt); else this.wq = this.wz = null;
+    f.root.rotation.y = -(f.th || 0) + this.yaw; this.settle(); if (f.grip && !(this.free > .5 && !this.play)) this.weich(dt); else this.wq = this.wz = this.wa = null;
   }
   place() { const f = this.f, h = f.bones[0], s = f.scale || 1; h.position.set(f.J[0] + this.m[0] / s, f.J[1] + this.lift, f.J[2] + this.m[1] / s); f.root.updateMatrixWorld(true); }
   /** auf den Boden stellen */
@@ -88,6 +90,7 @@ export class Rig {
     if (!r.own) { from(P.reach, P.hip, w * (1 - (r.w || 0))); if (this.play) from(r.reach, r.hip, w * (r.reach?.w ?? r.w ?? 1)); }
     // Mit Schwert oder Stab: statt auf Bein, Huefte oder Kopf zu greifen, liegt die Waffe laessig ueber der Schulter
     if (f.grip) for (const e of list) { const herz = e.R.tip; if (herz && !e.i) Object.assign(e, { d: ['huefte', 1], R: {}, pl: [1, .05, -.42] }); else if (e.i && (herz || /UpperLeg$|^huefte$/.test(e.d[0]))) e.waffe = 1; }
+    if (f.grip && !r.own && P.waffe) list.push({ s: 'right', i: 1, d: ['huefte', -1], pl: [-1, .05, -.42], R: {}, k: w * (1 - (r.w || 0)), waffe: 1 }); // Bizeps: links zeigen, rechts die Waffe
     // Was die Hand beruehrt: Oberschenkel, Huefte, Rumpf oder den anderen Arm. or: Richtung der Finger und der Handflaeche am Zielknochen
     const A = this.auf, rq = f.root.getWorldQuaternion(Q()), hs = f.sc[f.pre.B.leftHand * 3 + 1], bq = (b) => this.bone(b).getWorldQuaternion(Q()), mir = (v, i) => V(i ? -v[0] : v[0], v[1], v[2]);
     for (const e of list) {
@@ -122,18 +125,21 @@ export class Rig {
     const f = this.f, L = WAFFE[f.p.gw]; if (!L) return; const H = this.bone('rightHand'), B = f.pre.B, s = f.scale, k = f.sc[B.rightHand * 3] ** .4 * s, stab = f.p.gw === 'stab', c = (this.wq ??= Q()), base = H.quaternion.clone(); f.root.updateMatrixWorld(true);
     const pw = H.parent.getWorldQuaternion(Q()), pi = pw.clone().invert(), W = H.getWorldPosition(V()), lim = c.clone(), caps = [], own = [B.rightUpperArm, B.rightLowerArm, B.rightHand], li = [B.leftUpperArm, B.leftLowerArm];
     for (const e of f.phys.caps) if (!own.includes(e.a) && !(this.beid && li.includes(e.a))) { const m = f.bones[e.a].matrixWorld; caps.push([e.A.clone().applyMatrix4(m), e.E.clone().applyMatrix4(m), e.ra * s, e.rb * s]); } { const h = f.boneWorld('head', 0, .085, .005); caps.push([h, h, .102 * f.sc[B.head * 3] * s, .102 * f.sc[B.head * 3] * s]); }
-    let sl = stab ? .33 * Math.max(this.trag, this.rutsch || 0) : 0, hin = 0, soll = 0; const g = V(), d = V(), p = V(), n = V(), m = V(), ab = V(), P = V(), N = V(); c.slerp(b1.identity(), 1 - Math.exp(-dt * 4));
-    let bt = 9; const bc = Q(); for (let j = 0; j < 8; j++) {
+    let sl = stab ? .33 * Math.max(this.trag, this.rutsch || 0) : 0, hin = 0, soll = 0; const g = V(), d = V(), p = V(), n = V(), m = V(), ab = V(), P = V(), N = V(); const ak = this.wa || b1.identity(); c.slerp(ak, 1 - Math.exp(-dt * 4)); let bt; const bc = Q();
+    const loese = () => { bt = 9; for (let j = 0; j < 8; j++) {
       const q = b2.copy(pw).multiply(c).multiply(base); d.set(-.497, .087, .864).applyQuaternion(q); g.set(-.072, -.022, .004).multiplyScalar(k).applyQuaternion(q).add(W); let tief = 0, zt = 0;
       for (let z = L[0] + sl; z < L[1] + sl + .02; z += .04) { if (Math.abs(z) < .10) continue; p.copy(g).addScaledVector(d, z * k); const r = L[2] * s; if (r - p.y > tief) { tief = r - p.y; zt = z; P.copy(p); N.set(0, 1, 0); }
         for (const [a, b, ra, rb] of caps) { ab.copy(b).sub(a); const t = clamp(m.copy(p).sub(a).dot(ab) / (ab.lengthSq() || 1), 0, 1); n.copy(p).sub(a).addScaledVector(ab, -t); const l = n.length(), e = ra + (rb - ra) * t + r - l; if (e > tief) { tief = e; zt = z; P.copy(p); N.copy(n).multiplyScalar(1 / (l || 1)); } } }
       if (tief < bt - .001) { bt = tief; bc.copy(c); } if (tief < .0002) break; if (j === 7) break; if (stab && zt < 0) hin = 1; P.sub(g); const l = P.length(); n.crossVectors(P, N); if (n.lengthSq() < 1e-8) n.set(0, 1, 0); n.normalize(); b3.setFromAxisAngle(n, Math.min(.5, tief / l)); c.premultiply(b3.premultiply(pi).multiply(pw));
-      const an = 2 * Math.acos(Math.min(1, Math.abs(c.w))); if (an > 1.2) c.slerp(b1.identity(), 1 - 1.2 / an);
-    }
+      const an = 2 * Math.acos(Math.min(1, Math.abs(c.w))); if (an > 1.4) c.slerp(b1.identity(), 1 - 1.4 / an);
+    } };
+    loese(); const neu = !this.wz; if (neu && stab && hin && !this.rutsch) { this.rutsch = 1.25; this.wq = null; return this.weich(dt); }
+    // steckt sie fest, andere Handhaltungen versuchen und bei der besten bleiben
+    this.not = bt > .004 && !this.play && this.fade >= 1 ? (this.not || 0) + dt : 0; if (bt > .004 && !this.play && (neu || this.not > .3)) { this.not = -2; let w = bt; const e = c.clone(), eb = bc.clone(), fest = V(); for (const x of WEGE) for (const a of [.6, 1.1]) { c.setFromAxisAngle(fest.fromArray(x).normalize(), a); loese(); const r = bt < .004 ? -1 + bc.angleTo(b1.identity()) * .1 : bt; if (r < w - .003) { w = r; e.copy(c); eb.copy(bc); (this.wa ??= Q()).copy(bc); } } c.copy(e); bc.copy(eb); bt = Math.max(0, w); }
     if (this.nach > 0 || this.play) { const an = lim.angleTo(c), mx = dt * 14; if (an > mx) c.copy(lim.slerp(c, mx / an)); }
-    if (stab) { const u = this.rutsch || 0; if (hin) this.ruh = .8; else this.ruh = Math.max(0, (this.ruh || 0) - dt); soll = hin || this.ruh > 0 ? 1.25 : 0; this.rutsch = u + clamp(soll - u, -dt * 1.2, dt * 6); } else this.rutsch = 0;
+    if (stab) { const u = this.rutsch || 0; if (hin) this.ruh = this.play ? .8 : 1e9; else this.ruh = Math.max(0, (this.ruh || 0) - dt); soll = hin || this.ruh > 0 ? 1.25 : 0; this.rutsch = u + clamp(soll - u, -dt * 1.2, dt * 6); } else this.rutsch = 0;
     const eng = bt > .004; if (eng) c.copy(bc); // keine freie Lage: die beste nehmen und ruhig halten
-    const z = this.wz; if (!z) this.wz = c.clone(); else { const an = z.angleTo(c); z.slerp(c, 1 - Math.exp(-dt * (eng ? (this.play ? 14 : 2) : 6 + 70 * an))); if (eng) c.copy(z); } // kleine Aenderungen ganz weich, grosse sofort
+    const z = this.wz; if (!z) this.wz = c.clone(); else { const an = z.angleTo(c); { const u = 1 - Math.exp(-dt * (eng ? (this.play ? 14 : 2) : 6 + 70 * an)); z.slerp(c, this.play || an < 1e-4 ? u : Math.min(u, dt * 3 / an)); } if (eng) c.copy(z); } // kleine Aenderungen ganz weich, grosse sofort
     H.quaternion.copy(this.wz).multiply(base); H.updateMatrixWorld(true);
   }
   /** rechte Hand vor der Schulter, Klinge nach hinten oben; sie wird angehoben, bis sie Schulter und Ruecken nicht beruehrt */
