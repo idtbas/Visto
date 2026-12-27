@@ -177,7 +177,7 @@ export const DEFAULTS = {
   'nav.stops': [],
   'nav.info': null,               // { dist, time, eta, next:{type,mod,dist,street}, ... }
   'nav.places': true,
-  'nav.route': null, 'nav.prog': 0, 'nav.alts': null, 'nav.place': '', 'nav.saved': null, 'nav.mute': false, 'nav.side': true, 'nav.autodrive': true,
+  'nav.route': null, 'nav.away': false, 'nav.vel': 0, 'nav.yaw': 0, 'nav.prog': 0, 'nav.alts': null, 'nav.place': '', 'nav.saved': null, 'nav.mute': false, 'nav.side': true, 'nav.autodrive': true,
 
   // Laden / Energie
   'chg.target': 80, 'chg.reserve': 55, 'chg.ev': 'Hybrid', 'chg.acLimit': 'Maximal', 'chg.battCare': true, 'chg.unlock': true,
@@ -250,11 +250,12 @@ export const DEFAULTS = {
   'sim.blinkL': false, 'sim.blinkR': false, 'sim.hazard': false, 'sim.flash': false, 'sim.alt': 374, 'sim.pitch': 0, 'sim.roll': 0,
   'sim.src': 'aus',               // aus | route | manuell | telemetrie
   'sim.gmax': [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1],
-  'sim.accActive': false, 'sim.accSet': 0, 'sim.lead': 60,
+  'sim.accActive': false, 'sim.accSet': 0, 'sim.lead': 999, 'sim.leadX': 0, 'sim.leadB': false, 'sim.off': 0, 'sim.curv': 0,
+  'sim.road': null, 'sim.tl': null, 'sim.lights': [], 'drv.keep': true, 'drv.sound': true, 'drv.lights': true, 'drv.traffic': true,
   'sim.trailer': false, 'sim.tires': [2.5, 2.5, 2.7, 2.7], 'sim.brakeT': 25, 'sim.battT': 21, 'sim.warp': 1, 'sim.ready': true, 'sim.boost': 0, 'sim.kw': 0, 'sim.sign': null, 'sim.consNow': 0,
 };
 
-const VOLATILE = /^(sim\.|media\.(pos|dur|playing|coverUrl)|nav\.(info|active|dest|stops|route|prog|pos|heading|alts|place|jams|soc|preview)|phone\.(call|muted)|disp\.off|pax\.off|chg\.(charging|power))/;
+const VOLATILE = /^(sim\.|media\.(pos|dur|playing|coverUrl)|nav\.(away|vel|yaw|info|active|dest|stops|route|prog|pos|heading|alts|place|jams|soc|preview)|phone\.(call|muted)|disp\.off|pax\.off|chg\.(charging|power))/;
 const LS = 'mmi26.state.v1';
 
 const state = structuredClone(DEFAULTS);

@@ -131,6 +131,8 @@ const P = {
   parking: '<rect x="6" y="6" width="36" height="36" rx="4"/><path d="M18 35V13h8c9 0 9 12 0 12h-8"/>',
   shop: '<path d="M8 15h32l3 27H5zM16 20v-6a8 8 0 0 1 16 0v6"/>',
   // System
+  user: '<circle cx=\"24\" cy=\"16\" r=\"8\"/><path d=\"M9 41c1-10 7-14 15-14s14 4 15 14\"/>',
+  expand: '<path d=\"M18 8H8v10M30 8h10v10M18 40H8V30M30 40h10V30\"/>',
   display: '<rect x="4" y="8" width="40" height="26" rx="2"/><path d="M18 42h12M24 34v8"/>',
   dispOff: '<path d="M14 34H4V8h40v26H34"/><path d="M19 24a8 8 0 1 0 10 0M24 20v9"/>',
   headset: '<path d="M8 30v-6a16 16 0 0 1 32 0v6M8 28h6v12H8zM34 28h6v12h-6z"/>',

@@ -72,6 +72,14 @@ export function tap(el, fn) {
   el.addEventListener('click', e => { if (el._held) { el._held = false; return; } if (dragScroll.moved) return; feedback(); fn(e); });
   return el;
 }
+// Mehrere Finger: liegt schon einer auf (Gaspedal), erzeugt der Browser fuer den zweiten keinen Klick. Das holen wir nach.
+{
+  const F = new Map(); let fake = null, t0 = 0;
+  addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; for (const f of F.values()) f.multi = true; F.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.target, at: e.timeStamp, multi: F.size > 0 }); }, true);
+  addEventListener('pointercancel', e => F.delete(e.pointerId), true);
+  addEventListener('pointerup', e => { const f = F.get(e.pointerId); F.delete(e.pointerId); if (!f || !f.multi || e.timeStamp - f.at > 700 || Math.hypot(e.clientX - f.x, e.clientY - f.y) > 14 || f.t.closest?.('.noscroll')) return; let real = false; const see = () => { real = true; }; addEventListener('click', see, true); setTimeout(() => { removeEventListener('click', see, true); if (real || !f.t.isConnected) return; const c = new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: f.x, clientY: f.y }); fake = c; t0 = performance.now(); f.t.dispatchEvent(c); fake = f.t; }, 45); }, true);
+  addEventListener('click', e => { if (e.isTrusted && fake === e.target && performance.now() - t0 < 500) { e.stopPropagation(); e.preventDefault(); fake = null; } }, true);
+}
 export function hold(el, fn, ms = 550) {
   let t, x, y;
   const stop = () => clearTimeout(t);

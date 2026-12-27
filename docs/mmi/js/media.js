@@ -68,6 +68,7 @@ function applySound() {
   if (pan.pan) pan.pan.value = Math.max(-1, Math.min(1, get('snd.balance') / 9));
 }
 
+export const audio = () => (owner ? ctxOn() : null);
 // kurzer Bedienton / Warntoene
 export function beep(freq = 1800, dur = .012, g = .05, type = 'sine') {
   if (!owner) return; const c = ctxOn(); if (!c) return;

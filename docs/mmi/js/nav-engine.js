@@ -4,6 +4,7 @@ import { dist, cumulate, at, nearest, angDiff, bearing } from './geo.js';
 import { fmtKm, fmtDur, clock, now } from './ui.js';
 import { say, beep } from './media.js';
 import { PLACES } from './places.js';
+import { smooth } from './roads.js';
 
 const PHOTON = 'https://photon.komoot.io', OSRM = 'https://router.project-osrm.org/route/v1/driving/';
 const getJson = async (u, ms = 9000) => { if (!get('net.data')) throw new Error('offline'); const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(u, { signal: c.signal, referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } };
@@ -44,21 +45,31 @@ export function geometry() {
   return geom;
 }
 const LIM = (ref, spd, name) => { const k = spd * 3.6; if (/^A ?\d/.test(ref || '') && k > 55) return k > 100 ? 130 : 120; if (k > 88) return 120; if (k > 62) return 100; if (k > 50) return 70; if (k > 26) return 50; return 30; };
+// Der Routendienst rechnet mit festen Abschlaegen auf das erlaubte Tempo; daraus ergibt sich das Limit je Abschnitt (0 = frei)
+const DEC = [[7, 10], [16, 20], [24, 30], [32, 40], [40, 50], [48, 60], [56, 70], [64, 80], [72, 90], [80, 100], [88, 110], [96, 120], [104, 130], [112, 0]];
+function decode(k, ref, name) { const A = /^A ?\d/.test(ref || ''); if (k > 53.5 && k < 55.6 && !A) return name ? 50 : 100; if (Math.abs(k - 65) < .9 && !A) return name ? 50 : 100; if (A && k > 84 && k < 94) return 0; return DEC.reduce((a, b) => (Math.abs(b[0] - k) < Math.abs(a[0] - k) ? b : a))[1]; }
+function limits(rt, cum, map) {
+  const sp = [], di = [], rf = []; rt.legs.forEach(l => { sp.push(...(l.annotation?.speed || [])); di.push(...(l.annotation?.distance || [])); l.steps.forEach(s => { for (let i = 1; i < (s.geometry?.coordinates.length || 1); i++) rf.push([s.ref, s.name]); }); }); if (!sp.length || Math.abs(sp.length - (map.length - 1)) > 3) return null;
+  const L = []; for (let i = 0; i < sp.length; i++) { let a = i, b = i, d = di[i]; while (d < 90 && (a > 0 || b < sp.length - 1)) { if (a > 0) d += di[--a]; if (b < sp.length - 1) d += di[++b]; } const w = []; for (let j = a; j <= b; j++) w.push([sp[j] * 3.6, di[j]]); w.sort((x, y) => x[0] - y[0]); let h = 0, med = w[0][0]; for (const [v, g] of w) { h += g; med = v; if (h >= d / 2) break; } const v = decode(med, rf[i]?.[0], rf[i]?.[1]), m = Math.round(cum[map[i]]), q = L.at(-1); if (!q) L.push([0, v]); else if (q[1] !== v) { if (m - q[0] < 110 && L.length > 1) { L.pop(); if (L.at(-1)[1] !== v) L.push([q[0], v]); } else L.push([m, v]); } }
+  return L;
+}
 function build(rt, dest, stops) {
-  const coords = rt.geometry.coordinates.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]), cum = cumulate(coords); const steps = [], lim = []; let m = 0, legStart = 0;
-  const scale = cum[cum.length - 1] / (rt.distance || 1); let legM = [];
+  const raw = rt.geometry.coordinates, { c, map } = smooth(raw, true), coords = c.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), cum = cumulate(coords); const steps = [], lim = [], tm = [[0, 0]]; let m = 0, k = 0, T = 0;
+  const own = rt.legs.every(l => l.steps.every(s => s.geometry)), scale = cum[cum.length - 1] / (rt.distance || 1); let legM = [];
   rt.legs.forEach((leg, li) => {
-    let k = 0; leg.steps.forEach((s, si) => {
+    leg.steps.forEach((s, si) => {
       const mv = s.maneuver, last = si === leg.steps.length - 1; const lanes = s.intersections?.[0]?.lanes;
       if (!(si === 0 && li > 0)) steps.push({ m, type: last ? 'arrive' : mv.type, mod: mv.modifier || 'straight', exit: mv.exit, name: s.name || '', ref: (s.ref || '').split(';')[0].trim(), dest: (s.destinations || '').split(',')[0].replace(/^[^:]*: /, '').trim(), exits: s.exits, stop: last && li < rt.legs.length - 1 ? stops[li]?.name : undefined, lanes: lanes?.length > 1 ? lanes.map(l => ({ v: l.valid, d: l.indications })) : null, side: s.driving_side });
-      const spd = s.duration > 0 ? s.distance / s.duration : 8; lim.push([m, LIM(s.ref, spd, s.name)]); m += s.distance * scale;
+      const spd = s.duration > 0 ? s.distance / s.duration : 8; lim.push([m, LIM(s.ref, spd, s.name)]); if (own) { k += last ? 0 : s.geometry.coordinates.length - 1; m = cum[map[Math.min(map.length - 1, k)]]; } else m += s.distance * scale; T += s.duration; if (!last) tm.push([Math.round(m), Math.round(T)]);
     });
-    legM.push(m); void k; void legStart;
+    legM.push(m);
   });
-  const L = []; for (const [a, v] of lim) if (!L.length || L.at(-1)[1] !== v) L.push([Math.round(a), v]);
+  let L = limits(rt, cum, map); if (!L) { L = []; for (const [a, v] of lim) if (!L.length || L.at(-1)[1] !== v) L.push([Math.round(a), v]); }
   const mw = steps.reduce((s, x, i) => s + (/^A ?\d/.test(x.ref) ? (steps[i + 1]?.m ?? m) - x.m : 0), 0);
-  return { id: Math.random().toString(36).slice(2), coords, steps, lim: L, dist: rt.distance, time: rt.duration, mw, legM, via: viaName(steps, m) };
+  return { id: Math.random().toString(36).slice(2), coords, steps, lim: L, tm, dist: rt.distance, time: rt.duration, mw, legM, via: viaName(steps, m) };
 }
+// Restfahrzeit aus den Abschnittszeiten statt gleichmaessig ueber die Strecke
+function timeAt(r, m) { const t = r.tm; if (!t || t.length < 2) return r.time * m / r.dist; let i = 0; while (i < t.length - 1 && t[i + 1][0] <= m) i++; const a = t[i], b = t[i + 1] || [r.dist, r.time]; return a[1] + (b[1] - a[1]) * Math.min(1, (m - a[0]) / Math.max(1, b[0] - a[0])); }
 function viaName(st, total) { const sum = {}; st.forEach((s, i) => { const n = s.ref || s.name; if (n) sum[n] = (sum[n] || 0) + (st[i + 1]?.m ?? total) - s.m; }); return Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]).join(' · '); }
 
 const KWH = () => ({ elektro: 83, phev: 20.7, verbrenner: 0 })[get('car.drive')];
@@ -67,7 +78,9 @@ export const socAt = m => get('sim.batt') - (m / 1000) * consKwh() / 100 / KWH()
 
 export async function plan(dest, stops = [], from = get('nav.pos')) {
   const pts = [from, ...stops.map(s => s.pos), dest.pos].map(p => p.map(x => x.toFixed(5)).join(',')).join(';');
-  let j; try { j = await getJson(`${OSRM}${pts}?overview=full&geometries=geojson&steps=true&alternatives=${stops.length ? 'false' : '3'}`, 15000); if (j.code !== 'Ok') throw 0; }
+  // in Fahrt die Fahrtrichtung mitgeben, damit die Route nicht mit einer Kehrtwende beginnt
+  const u = `${OSRM}${pts}?overview=full&geometries=geojson&steps=true&annotations=speed,distance&alternatives=${stops.length ? 'false' : '3'}`, hd = get('sim.speed') > 3 ? `&bearings=${Math.round(get('nav.heading')) % 360},50${';'.repeat(stops.length + 1)}` : '';
+  let j; try { j = await getJson(u + hd, 15000).catch(e => { if (!hd) throw e; return getJson(u, 15000); }); if (j.code !== 'Ok') throw 0; }
   catch { j = await demo(dest, from); if (!j) { const e = new Error('Keine Datenverbindung'); e.off = true; throw e; } }
   let r = j.routes.map(x => build(x, dest, stops));
   const seen = new Set(); r = r.filter(x => { const k = Math.round(x.dist / 200); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -104,7 +117,7 @@ export function start(sel) {
   setTimeout(() => speak('Die Route wird berechnet. Bitte folgen Sie dem Straßenverlauf.', 'Route gestartet.'), 300);
 }
 export function stop(arrived) {
-  geom = null; patch({ 'nav.active': false, 'nav.route': null, 'nav.info': null, 'nav.stops': [], 'nav.prog': 0, 'nav.dest': null, 'nav.jams': [] });
+  geom = null; patch({ 'nav.active': false, 'nav.away': false, 'nav.route': null, 'nav.info': null, 'nav.stops': [], 'nav.prog': 0, 'nav.dest': null, 'nav.jams': [] });
   if (arrived && get('sim.src') === 'route') set('sim.src', 'aus');
 }
 async function go(dest) { fire('open', ['nav', null, null]); if (await preview(dest)) start(0); }
@@ -137,7 +150,7 @@ export function guide() {
   const r = get('nav.route'); if (!get('nav.active') || !r) return; const g = geometry(), m = get('nav.prog'), rest = Math.max(0, g.len - m);
   const st = r.steps, i = st.findIndex(s => s.m > m + 2 && relevant(s)), s = st[i] || st.at(-1); const nx = st.slice(i + 1).find(relevant); const d = Math.max(0, s.m - m);
   const jm = (get('nav.jams') || []).reduce((a, j) => a + Math.max(0, j.b - Math.max(j.a, m)) * (3.6 / j.v - 3.6 / 100), 0);
-  const tm = r.time * rest / g.len + jm, eta = clock(new Date(+now() + tm * 1000)); const step = x => x && { type: x.type, mod: x.mod, exit: x.exit, street: x.type === 'arrive' ? (x.stop || get('nav.dest')?.name || 'Ziel') : road(x), ref: x.ref, dest: x.dest, lanes: x.lanes, m: Math.max(0, x.m - m), dist: fmtKm(Math.max(0, x.m - m)), side: x.side };
+  const tm = Math.max(0, r.time - timeAt(r, m)) * 1.08 + jm, eta = clock(new Date(+now() + tm * 1000)); const step = x => x && { type: x.type, mod: x.mod, exit: x.exit, street: x.type === 'arrive' ? (x.stop || get('nav.dest')?.name || 'Ziel') : road(x), ref: x.ref, dest: x.dest, lanes: x.lanes, m: Math.max(0, x.m - m), dist: fmtKm(Math.max(0, x.m - m)), side: x.side };
   patch({ 'nav.info': { m: rest, s: tm, dist: fmtKm(rest), time: fmtDur(tm), eta, next: step(s), after: nx && nx.m - s.m < 400 ? step(nx) : null, soc: get('car.drive') === 'elektro' ? Math.max(0, Math.round(socAt(rest))) : null, delay: Math.round(jm / 60), road: st.filter(x => x.m <= m + 1).at(-1) } });
   // Ansagen
   const v = get('sim.speed') / 3.6, fast = v > 24; const marks = fast ? [2000, 1000, 400, 120] : [800, 300, 60];
@@ -148,7 +161,7 @@ export function guide() {
 
 // Verkehrsdaten, Zwischenziele, Neuberechnung
 export function limitAt(m) { const l = get('nav.route')?.lim; if (!l) return null; let v = l[0][1]; for (const [a, x] of l) { if (a > m) break; v = x; } return v; }
-export async function reroute() { const d = get('nav.dest'); if (!d) return; const st = get('nav.stops').filter(s => (s.m ?? 1e12) > get('nav.prog') + 20); try { const x = await plan(d, st); const r = x[0]; patch({ 'nav.route': r, 'nav.prog': 0, 'nav.jams': jams(r), 'nav.stops': st.map((s, i) => ({ ...s, m: r.legM[i] })) }); guide(); return true; } catch { fire('toast', { i: 'route', t: 'Keine Datenverbindung', s: 'Die Route bleibt unverändert.' }); return false; } }
+export async function reroute() { const d = get('nav.dest'); if (!d) return; const st = get('nav.stops').filter(s => (s.m ?? 1e12) > get('nav.prog') + 20); try { const x = await plan(d, st); const r = x[0]; patch({ 'nav.route': r, 'nav.prog': 0, 'nav.away': false, 'nav.jams': jams(r), 'nav.stops': st.map((s, i) => ({ ...s, m: r.legM[i] })) }); guide(); return true; } catch { fire('toast', { i: 'route', t: 'Keine Datenverbindung', s: 'Die Route bleibt unverändert.' }); return false; } }
 export async function addStop(p) { if (!get('nav.active')) return go(p); set('nav.stops', [...get('nav.stops').filter(s => (s.m ?? 1e12) > get('nav.prog')), p].map(({ m, ...x }) => x).sort((a, b) => dist(get('nav.pos'), a.pos) - dist(get('nav.pos'), b.pos))); if (await reroute()) fire('toast', { i: 'flag', t: 'Zwischenziel hinzugefügt', s: p.name }); }
 export const off = m => { const g = geometry(); if (!g) return 0; return nearest(g.c, g.cum, m); };
 
