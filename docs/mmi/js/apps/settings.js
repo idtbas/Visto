@@ -5,6 +5,7 @@ import { h, ico, tap, bind, row, scroller, pill, settingsList, clock, now, popup
 import { listCard } from '../shell.js';
 import { beep, gong, say } from '../media.js';
 import { COLORS } from '../vehicle-data.js';
+import { linkSheet, linkText } from '../link.js';
 
 const VERSION = 'MMI 26.52 · E3 1.2 Nachbau';
 const pct = v => v + ' %';
@@ -140,7 +141,8 @@ export const PAGES = {
     ['seg', 'Antrieb', 'car.drive', { opts: [['verbrenner', 'Verbrenner'], ['phev', 'e-hybrid'], ['elektro', 'Elektro']] }],
     ['seg', 'Ausstattung', 'car.variant', { sub: 'allroad ergänzt Offroad, RS ergänzt myRS und Audi driving experience', opts: [['serie', 'Serie'], ['allroad', 'allroad'], ['rs', 'RS']], onchange: v => set('theme', v === 'rs' ? 'RS' : get('theme') === 'RS' ? 'Vektor' : get('theme')) }],
     ['sel', 'Fahrzeugfarbe', 'car.color', { opts: Object.entries(COLORS).map(([k, v]) => [k, v[0]]) }],
-    ['seg', 'Fahrsignale', 'sim.src', { sub: 'Automatisch fährt selbst: mit Ziel auf der Route, sonst frei auf echten Straßen. Manuell: Pedale, Pfeiltasten, W/S oder Lenkrad/Gamepad. Telemetrie kommt über die Brücke.', opts: [['aus', 'Stand'], ['route', 'Automatisch'], ['manuell', 'Manuell'], ['telemetrie', 'Telemetrie']] }],
+    ['seg', 'Fahrsignale', 'sim.src', { sub: 'Automatisch fährt selbst: mit Ziel auf der Route, sonst frei auf echten Straßen. Manuell: Pedale, Pfeiltasten, W/S oder Lenkrad/Gamepad. Telemetrie kommt aus dem Spiel.', opts: [['aus', 'Stand'], ['route', 'Automatisch'], ['manuell', 'Manuell'], ['telemetrie', 'Telemetrie']] }],
+    ['nav', 'Mit BeamNG verbinden', linkSheet, { val: linkText(), sub: 'Fahrdaten aus dem Spiel, auch von einem Cloud-PC' }],
     ['tgl', 'Zündung', 'sim.ign'],
     ['tgl', 'Auf Straßen bleiben', 'drv.keep', { sub: 'Der Wagen folgt dem Straßennetz. Blinker oder Lenkrad wählen an Kreuzungen die Richtung. Aus: frei lenken.' }],
     ['tgl', 'Ampeln', 'drv.lights', { sub: 'Simulierte Ampeln an größeren Kreuzungen, mit Ampelinformation im Virtual Cockpit' }],

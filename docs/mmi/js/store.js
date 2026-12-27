@@ -253,9 +253,10 @@ export const DEFAULTS = {
   'sim.accActive': false, 'sim.accSet': 0, 'sim.lead': 999, 'sim.leadX': 0, 'sim.leadB': false, 'sim.off': 0, 'sim.curv': 0,
   'sim.road': null, 'sim.tl': null, 'sim.lights': [], 'drv.keep': true, 'drv.sound': true, 'drv.lights': true, 'drv.traffic': true, 'drv.zeit': 'echt', 'drv.wetter': 'echt',
   'sim.trailer': false, 'sim.tires': [2.5, 2.5, 2.7, 2.7], 'sim.brakeT': 25, 'sim.battT': 21, 'sim.warp': 1, 'sim.ready': true, 'sim.boost': 0, 'sim.kw': 0, 'sim.sign': null, 'sim.consNow': 0,
+  'link.code': '', 'link.st': 'aus', // Kopplung mit BeamNG: aus | sucht | pc | spiel
 };
 
-const VOLATILE = /^(sim\.|media\.(pos|dur|playing|coverUrl)|nav\.(away|vel|yaw|info|active|dest|stops|route|prog|pos|heading|alts|place|jams|soc|preview)|phone\.(call|muted)|disp\.off|pax\.off|chg\.(charging|power))/;
+const VOLATILE = /^(sim\.|tele\.|link\.st$|media\.(pos|dur|playing|coverUrl)|nav\.(away|vel|yaw|info|active|dest|stops|route|prog|pos|heading|alts|place|jams|soc|preview)|phone\.(call|muted)|disp\.off|pax\.off|chg\.(charging|power))/;
 const LS = 'mmi26.state.v1';
 
 const state = structuredClone(DEFAULTS);

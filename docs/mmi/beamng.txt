@@ -1,0 +1,93 @@
+# MMI Simulator: schickt die Fahrdaten von BeamNG.drive an iPad oder Handy.
+#
+# In PowerShell auf dem PC einfuegen, auf dem BeamNG laeuft:
+#   irm https://idtbas.github.io/Visto/mmi/beamng.txt | iex
+#
+# Das Skript installiert nichts und braucht keine Administratorrechte. Es liest die Fahrdaten, die BeamNG
+# auf diesem Rechner verschickt, und reicht sie an eine Seite im Browser weiter (nur http://localhost).
+# Diese Seite baut die verschluesselte Verbindung zum iPad auf. Beenden: Fenster schliessen oder Strg+C.
+& {
+  $ErrorActionPreference = 'Stop'
+  $web = 'https://idtbas.github.io/Visto/mmi'; if ($env:MMI_WEB) { $web = $env:MMI_WEB }
+  $port = 47815; if ($env:MMI_PORT) { $port = [int]$env:MMI_PORT }
+  $udp = 4444, 4445, 4446; if ($env:MMI_UDP) { $udp = $env:MMI_UDP -split ',' | ForEach-Object { [int]$_ } }
+  $url = "http://localhost:$port/"
+  $html = '<!doctype html><html lang="de"><head><meta charset="utf-8"><title>MMI und BeamNG</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#12151f;color:#e8ebf2;font:18px system-ui"><p id="lade">Wird geladen ...</p><script type="module" src="' + $web + '/js/koppel-pc.js"></script></body></html>'
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+
+  $http = New-Object System.Net.HttpListener
+  $http.Prefixes.Add($url)
+  try { $http.Start() } catch {
+    Write-Host 'Das Skript laeuft schon in einem anderen Fenster. Ich oeffne nur die Seite.' -ForegroundColor Yellow
+    if (-not $env:MMI_STILL) { Start-Process $url }
+    return
+  }
+  $socks = @()
+  foreach ($p in $udp) {
+    try { $socks += New-Object System.Net.Sockets.UdpClient -ArgumentList (New-Object System.Net.IPEndPoint -ArgumentList ([System.Net.IPAddress]::Loopback), $p) }
+    catch { Write-Host "Port $p ist belegt, vermutlich von einem anderen Tacho-Programm (z. B. SimHub)." -ForegroundColor Yellow }
+  }
+  Write-Host ''
+  Write-Host '  MMI und BeamNG sind startklar.' -ForegroundColor Green
+  Write-Host "  Der Code fuer das iPad steht im Browser: $url"
+  Write-Host '  Dieses Fenster und die Seite im Browser offen lassen.'
+  Write-Host ''
+  if (-not $env:MMI_STILL) { Start-Process $url }
+
+  $streams = New-Object System.Collections.ArrayList
+  $from = New-Object System.Net.IPEndPoint -ArgumentList ([System.Net.IPAddress]::Any), 0
+  $last = @{}; $clock = [System.Diagnostics.Stopwatch]::StartNew(); $sent = 0; $tick = 0; $seen = $false
+  $wait = $http.GetContextAsync()
+  try {
+    while ($true) {
+      # Pakete einsammeln, je Sorte zaehlt nur das neueste
+      foreach ($s in $socks) {
+        while ($s.Available -gt 0) {
+          $b = $s.Receive([ref]$from)
+          if ($b.Length -ge 88 -and $b[0] -eq 66 -and $b[1] -eq 78 -and $b[2] -eq 71) { $last['m'] = $b }
+          elseif ($b.Length -eq 92 -or $b.Length -eq 96) {
+            $last['o'] = $b
+            if (-not $seen) { $seen = $true; Write-Host '  BeamNG sendet Fahrdaten.' -ForegroundColor Green }
+          }
+        }
+      }
+      # Anfragen des Browsers
+      if ($wait.IsCompleted) {
+        $c = $null; try { $c = $wait.GetAwaiter().GetResult() } catch { }
+        $wait = $http.GetContextAsync()
+        if ($c) {
+          try {
+            $r = $c.Response; $r.Headers.Add('Cache-Control', 'no-store')
+            if ($c.Request.Url.AbsolutePath -eq '/strom') {
+              $r.ContentType = 'text/event-stream'; $r.SendChunked = $true
+              $x = $utf8.GetBytes("retry: 1000`n`n"); $r.OutputStream.Write($x, 0, $x.Length); $r.OutputStream.Flush()
+              [void]$streams.Add($r)
+            } elseif ($c.Request.Url.AbsolutePath -eq '/') {
+              $r.ContentType = 'text/html; charset=utf-8'; $x = $utf8.GetBytes($html); $r.ContentLength64 = $x.Length
+              $r.OutputStream.Write($x, 0, $x.Length); $r.Close()
+            } else { $r.StatusCode = 404; $r.Close() }
+          } catch { }
+        }
+      }
+      # Weiterreichen, hoechstens 40-mal je Sekunde; dazu jede Sekunde ein Lebenszeichen
+      $now = $clock.ElapsedMilliseconds; $out = ''
+      if ($last.Count -gt 0 -and $now - $sent -ge 25) {
+        $sent = $now
+        foreach ($k in 'm', 'o') { if ($last.ContainsKey($k)) { $out += 'data: ' + [Convert]::ToBase64String($last[$k]) + "`n`n" } }
+        $last.Clear()
+      }
+      if ($now - $tick -ge 1000) { $tick = $now; $out += "event: takt`ndata: 1`n`n" }
+      if ($out) {
+        $x = $utf8.GetBytes($out)
+        foreach ($r in @($streams)) {
+          try { $r.OutputStream.Write($x, 0, $x.Length); $r.OutputStream.Flush() }
+          catch { $streams.Remove($r); try { $r.Abort() } catch { } }
+        }
+      }
+      Start-Sleep -Milliseconds 5
+    }
+  } finally {
+    foreach ($s in $socks) { $s.Close() }
+    $http.Close()
+  }
+}

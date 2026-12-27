@@ -30,6 +30,7 @@ import { callBar } from './apps/phone.js';
 import { initPhone } from './phone.js';
 import { initNav } from './nav-engine.js';
 import { initSim } from './sim.js';
+import { initLink } from './link.js';
 import { mountCockpit, offScreen } from './cockpit.js';
 import { mountPassenger } from './passenger.js';
 import { standby } from './standby.js';
@@ -101,6 +102,7 @@ else if (kind === 'passenger') { // ohne MMI-Fenster uebernimmt das Beifahrerdis
   setTimeout(() => fire('main-who'), 700); setTimeout(() => { if (!here) { own = true; initMedia(true); lead(); } }, 2200);
 }
 if (kind !== 'start') initSim();
+initLink(q.get('pc'));
 const opt1 = { fill: hand || matchMedia('(pointer:coarse)').matches };
 if (kind === 'mmi') window.MMI.shell = mountMMI(root, opt1);
 else if (kind === 'cockpit') mountVC(root, opt1);
