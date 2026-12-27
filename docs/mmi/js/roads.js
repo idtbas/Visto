@@ -11,13 +11,14 @@ function reader(b, p = 0, end = b.length) {
   return { get p() { return p; }, set p(x) { p = x; }, more: () => p < end, v, sub() { const n = v(), s = p; p += n; return [s, p]; }, skip(t) { if (t === 0) v(); else if (t === 1) p += 8; else if (t === 2) { const n = v(); p += n; } else p += 4; }, str(s, e) { return new TextDecoder().decode(b.subarray(s, e)); } };
 }
 function value(b, s, e) { const r = reader(b, s, e); let o; while (r.more()) { const k = r.v(), f = k >> 3; if (f === 1) o = r.str(...r.sub()); else if (f === 4 || f === 5) o = r.v(); else if (f === 6) { const n = r.v(); o = n % 2 ? -(n + 1) / 2 : n / 2; } else if (f === 7) o = !!r.v(); else { r.skip(k & 7); o ??= 1; } } return o; }
-export function parseTile(b, want) {
+export function parseTile(b, want) { const g = parseGen(b, want); let q; do q = g.next(); while (!q.done); return q.value; }
+export function* parseGen(b, want) {
   const out = {}, r = reader(b);
   while (r.more()) {
     const k = r.v(); if (k >> 3 !== 3) { r.skip(k & 7); continue; } const [s, e] = r.sub(), l = reader(b, s, e); let name = '', ext = E; const fs = [], keys = [], vals = [];
     while (l.more()) { const q = l.v(), f = q >> 3; if (f === 1) { name = l.str(...l.sub()); if (!want.includes(name)) break; } else if (f === 2) fs.push(l.sub()); else if (f === 3) keys.push(l.str(...l.sub())); else if (f === 4) vals.push(value(b, ...l.sub())); else if (f === 5) ext = l.v(); else l.skip(q & 7); }
     if (!want.includes(name)) continue;
-    out[name] = fs.map(([a, z]) => {
+    const list = out[name] = []; let nr = 0; for (const [a, z] of fs) { if (!(++nr % 24)) yield; list.push((() => {
       const f = reader(b, a, z), p = {}, lines = []; let type = 0;
       while (f.more()) { const q = f.v(); if (q >> 3 === 3) type = f.v(); else f.skip(q & 7); }
       const g = reader(b, a, z); let x = 0, y = 0, cur;
@@ -28,12 +29,12 @@ export function parseTile(b, want) {
         else g.skip(q & 7);
       }
       return { p, type, lines };
-    });
+    })()); }
   }
   return out;
 }
 // Linie auf die Kachel zuschneiden, damit sich Nachbarkacheln nicht ueberlappen
-function clip(l) {
+export function clip(l) {
   const out = []; let cur = null;
   for (let i = 0; i < l.length - 1; i++) {
     const a = l[i], b = l[i + 1]; let t0 = 0, t1 = 1; const d = [b[0] - a[0], b[1] - a[1]]; let ok = true;
@@ -128,11 +129,16 @@ export function createNet(fetchTile) {
   }
   /** Strassenklasse unter einem Punkt */
   function roadAt(pos, head) { const s = snap(pos, head, 14); return s && { k: s.w.k, c: s.w.c, ow: !!s.w.ow, ramp: s.w.ramp, br: s.w.br, name: s.w.n, ref: s.w.r, town: inTown(nodes[s.b].x, nodes[s.b].y), lim: limit(s.w, nodes[s.b].x, nodes[s.b].y) }; }
+  /** Alle Strassenstuecke mit Mittelpunkt im Rechteck: [Knoten, Knoten, Weg] */
+  function segs(x0, y0, x1, y1) { const S = new Set(); for (let i = Math.floor(x0 / C) - 1; i <= Math.floor(x1 / C) + 1; i++) for (let j = Math.floor(y0 / C) - 1; j <= Math.floor(y1 / C) + 1; j++) for (const s of segGrid.get(i * 1e6 + j) || []) { if (s.dead) continue; const a = nodes[s[0]], b = nodes[s[1]], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; if (mx >= x0 && mx < x1 && my >= y0 && my < y1) S.add(s); } return [...S]; }
   const coord = i => toLL(nodes[i].x, nodes[i].y);
   const has = p => { const [x, y] = toG(p); return [[-9, -9], [9, -9], [-9, 9], [9, 9]].every(([i, j]) => loaded.has(Math.floor((x + i) / E) + '/' + Math.floor((y + j) / E))); }; const inArm = (n, b) => nodes[n].e.map(e => ({ a: e.to, w: e.w, d: Math.abs(angDiff(brg(nodes[n], nodes[probe(n, e, 15).n]), b + 180)) })).sort((x, y) => x.d - y.d)[0];
-  return { ensure, has, inArm, snap, walk, coord, junctions, roadAt, limit: (w, i) => limit(w, nodes[i].x, nodes[i].y), nodes, stats: () => ({ nodes: nodes.length, tiles: tiles.size, town: town.length, loose: nodes.filter(n => n.e.length === 1).length, x3: nodes.filter(n => n.e.length > 2).length }) };
+  return { ensure, has, segs, inTown, inArm, snap, walk, coord, junctions, roadAt, limit: (w, i) => limit(w, nodes[i].x, nodes[i].y), nodes, stats: () => ({ nodes: nodes.length, tiles: tiles.size, town: town.length, loose: nodes.filter(n => n.e.length === 1).length, x3: nodes.filter(n => n.e.length > 2).length }) };
 }
-let tpl; export async function fetchTile(z, x, y) { tpl ||= fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]).catch(e => { tpl = null; throw e; }); const u = (await tpl).replace('{z}', z).replace('{x}', x).replace('{y}', y); const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }
+let tpl; const raw = new Map();
+/** Vektorkachel holen; die letzten bleiben im Speicher, weil Fahrlogik und 3D-Welt dieselben brauchen */
+export function fetchTile(z, x, y) { const k = `${z}/${x}/${y}`; let p = raw.get(k); if (!p) { p = load(z, x, y); raw.set(k, p); p.catch(() => raw.delete(k)); if (raw.size > 14) raw.delete(raw.keys().next().value); } return p; }
+async function load(z, x, y) { tpl ||= fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]).catch(e => { tpl = null; throw e; }); const u = (await tpl).replace('{z}', z).replace('{x}', x).replace('{y}', y); const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }
 
 // ---------- Linien glaetten: Ecken werden zu befahrbaren Boegen ----------
 export function smooth(c, keep) {

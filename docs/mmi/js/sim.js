@@ -36,7 +36,7 @@ function read(dt) {
 // ---- Strasse, Fahrer, Verkehr ----
 let simT = Date.now() / 1000; const wob = (a, b) => Math.sin(simT * a) * .5 + Math.sin(simT * b + 2) * .5;
 const stau = (P, m) => { if (P.kind !== 'route') return null; const j = (get('nav.jams') || []).find(x => m > x.a && m < x.b); return j ? Math.max(4, j.v * (.8 + .45 * wob(.21, .083))) : null; };
-const net = createNet(fetchTile), D = createDriver(net, { clock: () => simT, jam: stau });
+export const net = createNet(fetchTile); export const D = createDriver(net, { clock: () => simT, jam: stau });
 let gid = null, mine = null, latch = 0, wantT = 0, reT = 0, nextPub = 0, startT = 0, brisk = 0, signT = 0;
 
 // Den passenden Weg unter die Raeder legen: Route, freie Fahrt im Strassennetz oder (ohne Netz) freies Lenken

@@ -33,7 +33,7 @@ import { initSim } from './sim.js';
 import { mountCockpit, offScreen } from './cockpit.js';
 import { mountPassenger } from './passenger.js';
 import { standby } from './standby.js';
-import { buildStage } from './stage.js';
+import { buildPad } from './pad.js';
 import { buildHand, isHand } from './hand.js';
 import { initSound } from './sound.js';
 import { mountHud } from './hud.js';
@@ -101,12 +101,12 @@ else if (kind === 'passenger') { // ohne MMI-Fenster uebernimmt das Beifahrerdis
   setTimeout(() => fire('main-who'), 700); setTimeout(() => { if (!here) { own = true; initMedia(true); lead(); } }, 2200);
 }
 if (kind !== 'start') initSim();
-const opt1 = { fill: hand };
+const opt1 = { fill: hand || matchMedia('(pointer:coarse)').matches };
 if (kind === 'mmi') window.MMI.shell = mountMMI(root, opt1);
 else if (kind === 'cockpit') mountVC(root, opt1);
 else if (kind === 'passenger') window.MMI.shell = mountPax(root, { ...opt1, app: q.get('app'), tab: q.get('tab') });
 else if (kind === 'stage' && hand) buildHand(root, { mmi: el => { window.MMI.shell = mountMMI(el, { fill: true }); }, cockpit: el => mountVC(el, { fill: true }), passenger: el => mountPax(el, { fill: true }) })(q.get('zeige') || 'mmi');
-else if (kind === 'stage') { const s = buildStage(root); mountVC(s.vc); window.MMI.shell = mountMMI(s.mm); mountPax(s.px); }
+else if (kind === 'stage') buildPad(root, { mmi: el => { window.MMI.shell = mountMMI(el, { fill: true }); }, cockpit: el => mountVC(el, { fill: true }), passenger: el => mountPax(el, { fill: true }) });
 else if (kind === 'hud') mountHud(root, q.has('mirror'));
 else mountLauncher(root);
 
