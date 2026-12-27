@@ -10,7 +10,7 @@ function umbruch(g, t, max) { const L = []; for (const z of String(t).split('\n'
 const rand = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 /** Untertitel eines Dialogs. st: normal | gedanke | off | ruf | fluestern */
 export function untertitel(g, W, H, c, name, farbe, l, o = {}) {
-  const t = String(c.s || '').trim(); if (!t) return; const a = Math.min(1, l / .08, (c.d + .1 - l) / .1); if (a <= 0) return; const px = H * (W < H ? .034 : .054) * (o.gr || 1), kur = c.stil === 'gedanke' || c.stil === 'off'; g.save(); g.globalAlpha = a; g.font = `${kur ? 'italic ' : ''}700 ${px}px ${TEXT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; const L = umbruch(g, c.stil === 'gedanke' ? '(' + t + ')' : t, W * .82).slice(0, 3), lh = px * 1.26, y0 = H * (W < H ? .80 : .925) - (L.length - 1) * lh; L.forEach((z, i) => { const y = y0 + i * lh; g.lineWidth = px * .22; g.strokeStyle = 'rgba(12,10,20,.92)'; g.strokeText(z, W / 2, y); g.fillStyle = '#fff'; g.fillText(z, W / 2, y); }); void name; void farbe; g.restore();
+  const t = String(c.s || '').trim(); if (!t) return; const a = Math.min(1, l / .08, (c.d + .1 - l) / .1); if (a <= 0) return; const px = H * (W < H ? .034 : .054) * (o.gr || 1), kur = c.stil === 'gedanke' || c.stil === 'off'; g.save(); g.globalAlpha = a; g.font = `${kur ? 'italic ' : ''}700 ${px}px ${TEXT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; const L = umbruch(g, c.stil === 'gedanke' ? '(' + t + ')' : t, W * .82).slice(0, 3), lh = px * 1.26, y0 = H * ((W < H ? .80 : .925) - (o.hoch || 0)) - (L.length - 1) * lh; L.forEach((z, i) => { const y = y0 + i * lh; g.lineWidth = px * .22; g.strokeStyle = 'rgba(12,10,20,.92)'; g.strokeText(z, W / 2, y); g.fillStyle = '#fff'; g.fillText(z, W / 2, y); }); void name; void farbe; g.restore();
 }
 /** Ein Titel zur Zeit l nach seinem Beginn */
 export function titel(g, W, H, c, l, akz = '#ff4b33') {
@@ -37,4 +37,4 @@ export function titel(g, W, H, c, l, akz = '#ff4b33') {
   g.restore();
 }
 /** alles, was zur Szenenzeit t auf der Ebene liegt */
-export function ebene(g, W, H, sz, t, film) { for (const c of sz.clips) { if (c.k === 'titel' && t >= c.t && t < c.t + c.d) titel(g, W, H, c, t - c.t, film.akz); } if (film.ut !== false) for (const c of sz.clips) if (c.k === 'text' && t >= c.t && t < c.t + c.d + .1 && c.ut !== false) untertitel(g, W, H, c, '', '', t - c.t); }
+export function ebene(g, W, H, sz, t, film, o = {}) { for (const c of sz.clips) { if (c.k === 'titel' && t >= c.t && t < c.t + c.d) titel(g, W, H, c, t - c.t, film.akz); } if (film.ut !== false) for (const c of sz.clips) if (c.k === 'text' && t >= c.t && t < c.t + c.d + .1 && c.ut !== false) untertitel(g, W, H, c, '', '', t - c.t, o); }
