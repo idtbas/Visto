@@ -26,7 +26,22 @@ Die Startseite bietet die Displays an. Direkt geht es über die Adresse:
 
 Fenster im selben Browser gleichen sich automatisch ab. Tippen mit drei Fingern schaltet Vollbild um. Antrieb, Ausstattung, Farbe und Fahrsignale stehen unter *Einstellungen → Simulator*.
 
-## Telemetrie
+## BeamNG.drive, auch auf einem Cloud-PC
+
+Spiel und iPad müssen dafür nicht im selben Netz sein:
+
+1. Auf dem PC, auf dem BeamNG läuft, PowerShell öffnen und einfügen: `irm https://idtbas.github.io/Visto/mmi/beamng.txt | iex`. Im Browser erscheint ein Code.
+2. In BeamNG in den Optionen unter „Protokolle“ (je nach Version bei „Andere“ oder „Erweitert“) *OutGauge* und *MotionSim* einschalten, beide mit IP `127.0.0.1` und Port `4444`.
+3. Auf dem iPad auf der Startseite *Mit BeamNG verbinden* antippen und den Code eingeben. Er bleibt gleich und wird gespeichert.
+
+Sobald das Spiel sendet, zeigt die Bühne nur noch Cockpit und MMI groß. *Lenkrad*, *Straße* und *MMI* holen die anderen Ansichten zurück. Mehrere Geräte können denselben Code benutzen.
+
+- **Aus dem Spiel:** Tempo, Drehzahl, Gang, Gas, Bremse, Tank, Öltemperatur, Ladedruck, Blinker, Fernlicht, Parkbremse. Mit MotionSim auch Querkraft und Lenkung, berechnet aus der gefahrenen Spur.
+- **Nicht aus dem Spiel:** die Karte. Das Navi kennt die BeamNG-Welt nicht und fährt mit dem Tempo des Spiels über echte Straßen. Das Tempolimit bleibt deshalb ausgeblendet.
+- **Technik:** Das Skript ([beamng.txt](beamng.txt)) installiert nichts und öffnet keinen Port nach außen. Es reicht die UDP-Pakete an eine Seite unter `http://localhost:47815` weiter, die per WebRTC direkt und verschlüsselt mit dem iPad spricht. Den Kontakt vermittelt der öffentliche Dienst PeerJS. Lässt ein Netz keine Direktverbindung zu, läuft der verschlüsselte Strom über dessen Relais.
+- **Grenze:** Es braucht einen Cloud-PC mit eigenem Windows. Reine Spiele-Streams wie GeForce NOW lassen kein Skript neben dem Spiel zu.
+
+## Telemetrie im Heimnetz
 
 Die Brücke nimmt Fahrdaten entgegen und stellt alle Displays auf „Telemetrie“ um.
 
@@ -104,6 +119,6 @@ npm i --no-save esbuild && node tools/bundle.mjs mmi-simulator.html
 
 ## Daten und Lizenzen
 
-Karten © OpenStreetMap-Mitwirkende (ODbL) über OpenFreeMap/OpenMapTiles, Satellitenbild Esri World Imagery, Routen OSRM, Zielsuche Photon (Komoot), Wetter Open-Meteo (CC BY 4.0), Sender radio-browser.info, Geländehöhen Terrain Tiles (AWS Open Data, Mapzen/Tilezen), Grundkarte Natural Earth (gemeinfrei). MapLibre GL JS (BSD-3-Clause), three.js (MIT), Schrift Encode Sans (OFL), Lizenztexte in `vendor/` und `fonts/`.
+Karten © OpenStreetMap-Mitwirkende (ODbL) über OpenFreeMap/OpenMapTiles, Satellitenbild Esri World Imagery, Routen OSRM, Zielsuche Photon (Komoot), Wetter Open-Meteo (CC BY 4.0), Sender radio-browser.info, Geländehöhen Terrain Tiles (AWS Open Data, Mapzen/Tilezen), Grundkarte Natural Earth (gemeinfrei). MapLibre GL JS (BSD-3-Clause), three.js (MIT), PeerJS (MIT), uqr (MIT), Schrift Encode Sans (OFL), Lizenztexte in `vendor/` und `fonts/`.
 
 Beim Benutzen gehen Kartenausschnitt, Suchtext und simulierte Position an diese Dienste. Unter *Einstellungen → Verbindungen* lässt sich die Datenverbindung abschalten.

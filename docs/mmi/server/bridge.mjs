@@ -8,6 +8,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { toPatch, beam } from '../js/tele.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split(/=(.*)/s); return [k, v ?? true]; }));
@@ -50,23 +51,16 @@ function accept(req, sock) {
 setInterval(() => { for (const c of clients) c.sock.write(frame(9, Buffer.alloc(0))); }, 25000).unref();
 
 // ---------- Telemetrie ----------
-let lastT = 0, acc = {}, flushT = null, src = ''; const num = v => (Number.isFinite(+v) ? +v : undefined), cl = (v, a, b) => Math.max(a, Math.min(b, v));
-/** Einheitliches Format: speed km/h, rpm, gear (-1 R, 0 N, 1..), throttle/brake 0..1, steer -1..1, ax/ay in g, fuel 0..1 ... */
-function telemetry(t, name) {
-  const d = {}, put = (k, v) => { if (v !== undefined && v === v) d[k] = v; }; const f = (k, key, a = -1e9, b = 1e9) => { if (t[k] != null && num(t[k]) !== undefined) put(key, cl(num(t[k]), a, b)); }; const b = (k, key) => { if (t[k] != null) put(key, !!t[k]); };
-  f('speed', 'sim.speed', 0, 450); f('rpm', 'sim.rpm', 0, 20000); f('throttle', 'sim.throttle', 0, 1); f('brake', 'sim.brake', 0, 1); f('steer', 'sim.steer', -1, 1); f('ax', 'sim.ax', -5, 5); f('ay', 'sim.ay', -5, 5); f('fuel', 'sim.fuel', 0, 1); f('oil', 'sim.oil', -40, 250); f('limit', 'sim.limit', 0, 300); f('boost', 'sim.boost', -1, 5); f('battery', 'sim.batt', 0, 100); f('odo', 'sim.odo', 0, 1e7); f('cruiseSet', 'sim.accSet', 0, 300);
-  b('handbrake', 'sim.handbrake'); b('blinkL', 'sim.blinkL'); b('blinkR', 'sim.blinkR'); b('hazard', 'sim.hazard'); b('highbeam', 'sim.flash'); b('cruise', 'sim.accActive'); b('ignition', 'sim.ign');
-  if (t.gear != null) { const g = typeof t.gear === 'string' && !/^-?\d+$/.test(t.gear) ? t.gear.toUpperCase() : +t.gear; if (typeof g === 'number') { d['sim.gear'] = g < 0 ? 'R' : g === 0 ? 'N' : 'D'; if (g > 0) d['sim.gearNo'] = Math.min(10, g); } else if (/^[PRNDSB]$/.test(g)) d['sim.gear'] = g; }
-  if (Array.isArray(t.pos) && t.pos.length === 2 && t.pos.every(v => num(v) !== undefined) && Math.abs(t.pos[1]) < 86) { d['nav.pos'] = t.pos.map(Number); d['tele.pos'] = true; } if (num(t.heading) !== undefined && t.heading != null) d['nav.heading'] = ((+t.heading % 360) + 360) % 360;
-  if (!Object.keys(d).length) return false; const now = Date.now(); if (now - lastT > 5000 || src !== name) { d['sim.src'] = 'telemetrie'; src = name; console.log('Telemetrie: ' + name); } lastT = now; Object.assign(acc, d); flushT ||= setTimeout(() => { flushT = null; Object.assign(state, acc); empty = false; cast({ t: 'patch', d: acc }); acc = {}; }, 33); return true;
+let lastT = 0, acc = {}, flushT = null, src = '';
+const telemetry = (t, name) => push(toPatch(t), name);
+function push(d, name) {
+  if (!d) return false; const now = Date.now(); if (now - lastT > 5000 || src !== name) { d['sim.src'] = 'telemetrie'; src = name; console.log('Telemetrie: ' + name); } lastT = now; Object.assign(acc, d); flushT ||= setTimeout(() => { flushT = null; Object.assign(state, acc); empty = false; cast({ t: 'patch', d: acc }); acc = {}; }, 33); return true;
 }
-// Live for Speed / BeamNG.drive: OutGauge
-export function outgauge(b) { if (b.length < 92) return null; const f = o => b.readFloatLE(o), L = b.readUInt32LE(44), g = b[10]; return { speed: f(12) * 3.6, rpm: f(16), boost: f(20), fuel: f(28), oil: f(36), throttle: f(48), brake: f(52), gear: g - 1, highbeam: L & 2, handbrake: L & 4, blinkL: L & 32, blinkR: L & 64 }; }
 // Forza Motorsport und Horizon: "Data Out"
 export function forza(b) { if (b.length < 311 || b.readInt32LE(0) !== 1) return null; const o = b.length === 324 || b.length === 323 ? 12 : 0, f = i => b.readFloatLE(i); const g = b[307 + o]; return { rpm: f(16), ay: f(20) / 9.81, ax: f(28) / -9.81, speed: f(244 + o) * 3.6, boost: Math.max(0, f(272 + o) / 14.5), fuel: f(276 + o), throttle: b[303 + o] / 255, brake: b[304 + o] / 255, handbrake: b[306 + o] > 20, gear: g === 0 ? -1 : g === 11 ? 0 : g, steer: b.readInt8(308 + o) / 127 }; }
 // Assetto Corsa: UDP-Telemetrie (Port 9996)
 export function assetto(b) { if (b.length < 80 || b.length === 408) return null; const f = o => b.readFloatLE(o); return { speed: f(8), ay: f(32), ax: -f(36), throttle: f(56), brake: f(60), rpm: f(68), steer: f(72) / 450, gear: b.readInt32LE(76) - 1 }; }
-function udp(port, name, parse) { const s = dgram.createSocket('udp4'); s.on('message', b => { try { const t = parse(b); if (t) telemetry(t, name); } catch { /* fremdes Paket */ } }); s.on('error', e => console.warn(`${name}: Port ${port} nicht verfügbar (${e.code})`)); s.bind(port); }
+function udp(port, name, take) { const s = dgram.createSocket('udp4'); s.on('message', b => { try { take(b); } catch { /* fremdes Paket */ } }); s.on('error', e => console.warn(`${name}: Port ${port} nicht verfügbar (${e.code})`)); s.bind(port); }
 function assettoClient(ip) { const s = dgram.createSocket('udp4'); let last = 0; const hs = op => { const b = Buffer.alloc(12); b.writeInt32LE(1, 0); b.writeInt32LE(1, 4); b.writeInt32LE(op, 8); s.send(b, 9996, ip); }; s.on('message', b => { last = Date.now(); if (b.length === 408) return hs(1); const t = assetto(b); if (t) telemetry(t, 'Assetto Corsa'); }); s.on('error', () => {}); setInterval(() => { if (Date.now() - last > 3000) hs(0); }, 3000); hs(0); }
 // Euro Truck Simulator 2 / American Truck Simulator: "ets2-telemetry-server" (HTTP, JSON)
 function ets2(url) { const go = async () => { try { const j = await (await fetch(url, { signal: AbortSignal.timeout(1500) })).json(), t = j.truck || {}; if (j.game?.connected !== false) telemetry({ speed: Math.abs(t.speed), rpm: t.engineRpm, gear: t.displayedGear, throttle: t.gameThrottle, brake: t.gameBrake, steer: -t.gameSteer, fuel: t.fuelCapacity ? t.fuel / t.fuelCapacity : undefined, oil: t.oilTemperature, handbrake: t.parkBrakeOn, blinkL: t.blinkerLeftActive, blinkR: t.blinkerRightActive, highbeam: t.lightsBeamHighOn, cruise: t.cruiseControlOn, cruiseSet: t.cruiseControlSpeed || undefined, limit: j.navigation?.speedLimit || undefined, odo: t.odometer }, 'Truck Simulator'); } catch { await new Promise(r => setTimeout(r, 2000)); } setTimeout(go, 60); }; go(); }
@@ -85,5 +79,5 @@ const log = () => console.log(`${clients.size} Display(s) verbunden`);
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt. Anderen Port wählen: --port=8090` : e.message); process.exit(1); });
 server.listen(PORT, () => {
   console.log('MMI-Brücke läuft:\n  Dieser Rechner:  http://localhost:' + PORT); for (const l of Object.values(networkInterfaces()).flat()) if (l.family === 'IPv4' && !l.internal) console.log(`  Im Heimnetz:     http://${l.address}:${PORT}`);
-  udp(+(args.outgauge || 4444), 'OutGauge', outgauge); udp(+(args.forza || 5300), 'Forza', forza); if (args.ac) assettoClient(args.ac === true ? '127.0.0.1' : args.ac); if (args.ets2) ets2(args.ets2 === true ? 'http://127.0.0.1:25555/api/ets2/telemetry' : args.ets2);
+  const og = beam(); udp(+(args.outgauge || 4444), 'OutGauge', b => push(og.packet(b, performance.now()), 'OutGauge')); udp(+(args.forza || 5300), 'Forza', b => { const t = forza(b); if (t) telemetry(t, 'Forza'); }); if (args.ac) assettoClient(args.ac === true ? '127.0.0.1' : args.ac); if (args.ets2) ets2(args.ets2 === true ? 'http://127.0.0.1:25555/api/ets2/telemetry' : args.ets2);
 });

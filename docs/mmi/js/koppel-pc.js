@@ -1,0 +1,36 @@
+// Gegenstueck auf dem PC mit BeamNG.drive: Diese Seite oeffnet das Skript beamng.txt unter http://localhost.
+// Sie bekommt dort die rohen UDP-Pakete und reicht sie per WebRTC an alle Geraete weiter, die den Code kennen.
+import { Peer } from '../vendor/peerjs.module.js';
+import { renderSVG } from '../vendor/uqr.module.js';
+import { peerId, newCode, pretty } from './code.js';
+
+const LS = 'mmi-code', site = new URL('../', import.meta.url).href;
+let code = localStorage.getItem(LS); if (!/^[A-Z]{8}$/.test(code || '')) localStorage.setItem(LS, code = newCode());
+document.body.style.cssText = 'margin:0;min-height:100vh;background:radial-gradient(80% 90% at 70% 80%,#3f4468,#12151f);color:#e8ebf2;font:18px/1.5 system-ui,sans-serif;display:grid;place-items:center';
+document.body.innerHTML = `<style>main{display:grid;grid-template-columns:auto auto;gap:18px 54px;align-items:center;padding:32px;max-width:980px}h1{font-size:30px;font-weight:560;margin:0;grid-column:1/-1}.c{font:700 64px/1.1 ui-monospace,Consolas,monospace;letter-spacing:.06em;white-space:nowrap}.q{width:230px;background:#fff;border-radius:18px;padding:12px;box-sizing:border-box}.q svg{display:block;width:100%}ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-column:1/-1}li{display:flex;gap:14px;align-items:baseline;background:#0a0d17b0;border-radius:14px;padding:12px 18px}li i{flex:none;width:13px;height:13px;border-radius:50%;background:#6b7288}li.ok i{background:#45d957}li.los i{background:#ffb020}li span{color:#bcc3da}small{color:#bcc3da;grid-column:1/-1}button{font:inherit;font-size:15px;color:#e8ebf2;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}@media(max-width:760px){main{grid-template-columns:1fr}.c{font-size:44px}}</style>
+<main><h1>Diesen Code auf dem iPad eingeben</h1><div><div class="c"></div><p>Auf dem iPad: MMI Simulator öffnen, <b>Mit BeamNG verbinden</b> antippen.<br>Der Code bleibt gleich, Sie brauchen ihn nur einmal.</p></div><div class="q"></div>
+<ul><li id="s1"><i></i><b>BeamNG</b><span></span></li><li id="s2"><i></i><b>iPad</b><span></span></li></ul>
+<small>Diese Seite und das PowerShell-Fenster während der Fahrt offen lassen. Übertragen werden nur Fahrdaten wie Tempo, Drehzahl und Gang. <button>Neuen Code erzeugen</button></small></main>`;
+const $ = s => document.querySelector(s), say = (id, cls, t) => { const e = $(id); if (e.className !== cls) e.className = cls; const p = e.querySelector('span'); if (p.textContent !== t) p.textContent = t; };
+$('.c').textContent = pretty(code); $('.q').innerHTML = renderSVG(`${site}?display=stage&pc=${code}`, { border: 1 }); $('button').onclick = () => { if (confirm('Neuer Code? Bereits verbundene Geräte brauchen ihn dann auch.')) { localStorage.removeItem(LS); location.reload(); } };
+
+// ---------- Vermittlung: Peer mit fester Kennung, haelt sich selbst am Leben ----------
+let peer = null, tryAt = 0, why = ''; const conns = new Set();
+function open() {
+  peer = new Peer(peerId(code), { debug: 0 }); peer.on('open', () => { why = ''; });
+  peer.on('connection', c => { c.on('open', () => { conns.add(c); show(); }); const weg = () => { conns.delete(c); show(); }; c.on('close', weg); c.on('error', weg); });
+  peer.on('error', e => { why = e.type === 'unavailable-id' ? 'Der Code ist noch von der letzten Sitzung belegt, einen Moment bitte' : e.type === 'browser-incompatible' ? 'Dieser Browser kann keine Direktverbindung, bitte Edge oder Chrome nehmen' : 'Vermittlungsdienst nicht erreichbar, neuer Versuch läuft'; });
+}
+function keep() { const now = Date.now(); if (now < tryAt) return; if (!peer || peer.destroyed) { tryAt = now + 5000; open(); } else if (peer.disconnected) { tryAt = now + 4000; peer.reconnect(); } else try { peer.socket.send({ type: 'HEARTBEAT' }); tryAt = now + 4000; } catch { /* naechster Takt */ } }
+
+// ---------- Strom vom Skript ----------
+let gauge = -1e9, move = -1e9, alive = -1e9; const all = m => { for (const c of conns) { const d = c.dataChannel; if (c.open && d && d.bufferedAmount < 16384) c.send(m); } };
+const es = new EventSource('/strom');
+es.onmessage = e => { const s = atob(e.data), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); if (b.length === 88) move = performance.now(); else gauge = performance.now(); all(b); };
+es.addEventListener('takt', () => { alive = performance.now(); keep(); all('{"h":1}'); show(); }); // der Takt kommt vom Skript, laeuft also auch im Hintergrund weiter
+function show() {
+  const n = performance.now(), g = n - gauge < 2500, m = n - move < 2500, live = n - alive < 4000;
+  if (!live) say('#s1', 'los', 'Das PowerShell-Fenster antwortet nicht. Bitte das Skript neu starten.'); else if (g) say('#s1', 'ok', m ? 'sendet Fahrdaten (OutGauge und MotionSim)' : 'sendet Fahrdaten. Mit MotionSim kommen Querkräfte und Lenkung dazu.'); else if (m) say('#s1', 'los', 'MotionSim kommt an, aber OutGauge fehlt noch'); else say('#s1', '', 'noch keine Daten. Im Spiel in den Optionen unter „Protokolle“ OutGauge und MotionSim einschalten, IP 127.0.0.1, Port 4444, dann losfahren.');
+  const k = [...conns].filter(c => c.open).length; if (k) say('#s2', 'ok', k > 1 ? k + ' Geräte verbunden' : 'verbunden'); else say('#s2', why ? 'los' : '', why || (peer?.open ? 'wartet auf die Eingabe des Codes' : 'Vermittlung wird aufgebaut'));
+}
+keep(); show(); setInterval(() => { show(); if (performance.now() - alive > 3000) { keep(); all('{"h":0}'); } }, 1500);
