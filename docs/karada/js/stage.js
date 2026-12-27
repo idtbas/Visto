@@ -15,7 +15,7 @@ export const SCENES = {
   dojo: { label: 'Kampfrot', sky: ['#e8351f', '#ff7a3d'], line: 'rgba(255,240,220,.6)', ink: '#fff4e4', tint: [1.03, .97, .93], sh: [.92, .80, .86], floor: '#c9281a', disc: '#ffe6cf', shc: [.45, .06, .08], rays: 1 },
 };
 const TALL = { hase: .17, katze: .05, fuchs: .07, teufel: .10, oni: .05, heilig: .07, krone: .05 }; // Platz fuer Kopfschmuck
-export const CAMS = { full: [0, .50, 1.13, .0], torso: [.60, .70, .52, .25], arms: [.55, .66, .72, .30], legs: [.50, .30, .66, .35], face: ['head', .075, .30, .32], eyes: ['head', .070, .20, .18], head: ['head', .07, .46, .45] };
+export const CAMS = { full: [0, .50, 1.13, .0], torso: [.60, .715, .60, .25], arms: [.55, .66, .72, .30], legs: [.50, .30, .66, .35], face: ['head', .075, .30, .32], eyes: ['head', .070, .20, .18], head: ['head', .07, .46, .45], hat: ['head', .13, .60, .45], feet: [0, .075, .24, .35] };
 
 export class Stage {
   V3 = THREE.Vector3;
@@ -43,6 +43,11 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   resize(w, h, dpr) { if (w === this.w && h === this.h && dpr === this.dpr) return; this.w = w; this.h = h; this.dpr = dpr; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.sheet.width = Math.round(w * dpr); this.sheet.height = Math.round(h * dpr); U.uPx.value = dpr; U.uRes.value.set(w * dpr, h * dpr); this.sheetKey = ''; this.bg = null; }
   /** Kamera weich zu einem Bereich fahren */
   focus(k, now) { this.camName = k; const c = CAMS[k] || CAMS.full; this.to = { k, c }; this.from = { dist: this.dist, ty: this.ty, th: this.th, ph: this.ph, tx: this.tx, tz: this.tz || 0 }; this.ft = now ? 1 : 0; this.zoom = 1; this.px = 0; this.py = 0; if (now) this.solve(1); }
+  /** Verwandlung: ein Bereich (Anteil der Koerperhoehe) leuchtet auf und wird von unten nach oben freigegeben; k: 0 alles, 1 nur Kleidung, 2 nur Haare */
+  change(a, b, k = 1) { this.wv = { a, b, k, t: 0, T: .30 + .42 * (b - a) }; }
+  waveStep(dt) {
+    const w = this.wv, u = U.uWave.value; if (!w) { u.y = 0; return; } w.t += dt; const H = this.fig.height, k = w.t / w.T, q = Math.max(0, k - .16) / .84; if (k >= 1.35) { this.wv = null; u.y = 0; return; } const y = H * (w.a - .04 + (w.b - w.a + .08) * q); u.set(y, k > 1 ? 1 - (k - 1) / .35 : 1, H * w.a, H * w.b); U.uWaveK.value = w.k; if (k < 1 && k > .1) this.fx.glint(y, dt * (w.b - w.a > .6 ? 110 : 70));
+  }
   turnTo(th) { let d = ((th - this.th + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; this.turn = { a: this.th, b: this.th + d, t: 0 }; this.vth = 0; }
   target() { const f = this.fig, H = f.height, c = this.to.c; if (c[0] === 'head' && f.ready) { const p = f.boneWorld('head', 0, c[1], .02), s = f.scale * f.sc[f.pre.B.head * 3]; return { dist: c[2] * s, ty: p.y, tx: p.x, tz: p.z }; } if (c[0] === 'head') return { dist: c[2], ty: 1.5, tx: 0, tz: 0 }; if (this.to.k === 'full') return this.frameFull(H); return { dist: c[2] * H, ty: H * c[1], tx: 0, tz: 0 }; }
   /** ganze Figur im Bild: folgt Spruengen, Sitz- und Streckposen */
@@ -68,7 +73,7 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
     const hid = []; scene.traverse((o) => { if (o.isMesh && (o.userData.noShadow || o.userData.line) && o.visible) { o.visible = false; hid.push(o); } }); scene.overrideMaterial = this.dm; U.uShMap.value = null; r.setRenderTarget(this.rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(scene, this.lcam); r.setRenderTarget(null); r.setClearColor(0, 0); scene.overrideMaterial = null; U.uShMap.value = this.rt.texture; for (const o of hid) o.visible = true;
   }
   render(dt) {
-    if (!this.w || !this.fig.ready) return; this.spinStep(dt); this.fig.th = this.th; this.fig.update(dt, this.cam.position, this.idle); this.pt += dt; this.petals.step(dt, this.pt, this.fig.phys.windV, this.fig.phys.capW, this.fig.height, this.fig.p.grav / 100); this.solve(dt); this.fx.set(this.fig.p); this.fx.step(dt, this.cam, this.style, this.w / this.h); const hr = this.fig.rig.r?.hit, hp = this.fig.rig.play?.t; if (hr && hp >= hr && this.hp < hr) { this.fx.hit(1); this.thud = 1; } this.hp = hp ?? 9; this.lights(); const { r, scene, cam } = this; U.uTime.value += dt; U.uLineW.value = this.style === 1 ? 0 : this.lines;
+    if (!this.w || !this.fig.ready) return; this.spinStep(dt); this.fig.th = this.th; this.fig.update(dt, this.cam.position, this.idle); this.pt += dt; this.petals.step(dt, this.pt, this.fig.phys.windV, this.fig.phys.capW, this.fig.height, this.fig.p.grav / 100); this.solve(dt); if (dt) this.waveStep(dt); this.fx.set(this.fig.p); this.fx.step(dt, this.cam, this.style, this.w / this.h); const hr = this.fig.rig.r?.hit, hp = this.fig.rig.play?.t; if (hr && hp >= hr && this.hp < hr) { this.fx.hit(1); this.thud = 1; } this.hp = hp ?? 9; this.lights(); const { r, scene, cam } = this; U.uTime.value += dt; U.uLineW.value = this.style === 1 ? 0 : this.lines;
     if (!this.skip || (this.fr = (this.fr || 0) + 1) % 2 === 0 || dt === 0) this.shadows(); U.uShMap.value = this.rt.texture;
     cam.layers.enable(0); if (this.style === 1) cam.layers.disable(1); else cam.layers.enable(1); for (const m of this.fig.meshes) if (m.userData.ghost) m.visible = this.style !== 1; r.clear(); r.render(scene, cam); this.drawSheet();
   }
@@ -97,11 +102,25 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   }
   /** Bilderfolge in fester Groesse: { c, grab(dt), end() } */
   take(w, h, o = {}) {
+    this.wv = null; U.uWave.value.y = 0;
     const keep = [this.w, this.h, this.dpr, { ...this.inset }, this.ruler], c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; this.inset = { top: 0, bottom: 0 }; this.ruler = !!o.lines; const k = Math.max(1, Math.min(2, w / 300)); this.resize(w / k, h / k, k); this.settleBox();
     return { c, grab: (dt) => { this.render(dt); g.drawImage(this.sheet, 0, 0, w, h); g.drawImage(this.canvas, 0, 0, w, h); return c; }, end: () => { this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); this.render(0); } };
   }
+  /** Kopfbild der Figur in einen kleinen Canvas zeichnen, ohne das Hauptbild anzufassen. o: { style, scene, span, turn } */
+  portrait(cv, o = {}) {
+    const f = this.fig, { r, scene } = this, w = cv.width, h = cv.height, B = f.bones[f.pre.B.head], q = B.getWorldQuaternion(new THREE.Quaternion()), hh = f.height / (f.measure.heads || 7), c = B.getWorldPosition(V()).add(V(0, hh * (o.up ?? .40), .02).applyQuaternion(q)), a = o.turn ?? .38, D = hh * (o.span || 1.42) / 2 / Math.tan(10 * Math.PI / 180), dir = V(Math.sin(a), .03, Math.cos(a)).applyQuaternion(q);
+    const cam = (this.pcam ??= new THREE.PerspectiveCamera(20, 1, .1, 30)), st = o.style ?? this.style, sc = o.scene ? SCENES[o.scene] : this.sc; cam.aspect = w / h; cam.up.set(0, 1, 0).applyQuaternion(q); cam.position.copy(c).addScaledVector(dir, D); cam.near = Math.max(.05, D - 1.2); cam.far = D + 2; cam.lookAt(c); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); cam.layers.enable(0); if (st === 1) cam.layers.disable(1); else cam.layers.enable(1);
+    const keep = [U.uLight.value.clone(), U.uRimDir.value.clone(), U.uCam.value.clone(), U.uShOn.value, U.uLineW.value, U.uStyle.value, U.uTint.value.clone(), U.uShTint.value.clone(), U.uRes.value.clone(), U.uPx.value], hid = [this.disc, this.petals.m, this.fx.g].map((m) => [m, m.visible]), ghosts = f.meshes.filter((m) => m.userData.ghost).map((m) => [m, m.visible]);
+    U.uLight.value.set(-.55, .62, .75).normalize().applyQuaternion(q); U.uRimDir.value.set(.8, .25, -.6).normalize().applyQuaternion(q); U.uCam.value.copy(cam.position); U.uShOn.value = 0; U.uLineW.value = st === 1 ? 0 : this.lines; U.uStyle.value = st; U.uTint.value.set(...sc.tint); U.uShTint.value.set(...sc.sh); U.uRes.value.set(w, h); U.uPx.value = 2; for (const [m] of hid) m.visible = false; for (const [m] of ghosts) m.visible = st !== 1;
+    const wy = U.uWave.value.y; U.uWave.value.y = 0;
+    const k = w + 'x' + h, rt = ((this.prt ??= {})[k] ??= new THREE.WebGLRenderTarget(w, h, { samples: 4 })), px = new Uint8Array(w * h * 4); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, w, h, px); r.setRenderTarget(null);
+    U.uWave.value.y = wy; U.uLight.value.copy(keep[0]); U.uRimDir.value.copy(keep[1]); U.uCam.value.copy(keep[2]); [U.uShOn.value, U.uLineW.value, U.uStyle.value] = keep.slice(3, 6); U.uTint.value.copy(keep[6]); U.uShTint.value.copy(keep[7]); U.uRes.value.copy(keep[8]); U.uPx.value = keep[9]; for (const [m, v] of [...hid, ...ghosts]) m.visible = v;
+    const t = document.createElement('canvas'); t.width = w; t.height = h; const im = new ImageData(w, h), d = im.data; for (let y = 0; y < h; y++) { const s = (h - 1 - y) * w * 4, e = y * w * 4; for (let x = 0; x < w * 4; x += 4) { const A = px[s + x + 3]; if (!A) continue; const m = 255 / A; d[e + x] = px[s + x] * m; d[e + x + 1] = px[s + x + 1] * m; d[e + x + 2] = px[s + x + 2] * m; d[e + x + 3] = A; } } t.getContext('2d').putImageData(im, 0, 0);
+    const g = cv.getContext('2d'), s0 = this.sc, n0 = this.scName, y0 = this.style; if (o.scene || st > 1) { this.sc = st > 1 ? SCENES.papier : sc; this.scName = st > 1 ? 'papier' : o.scene; this.style = st; this.paint(g, w, h); this.sc = s0; this.scName = n0; this.style = y0; } else { g.fillStyle = '#bfe6f3'; g.fillRect(0, 0, w, h); } g.drawImage(t, 0, 0); return cv;
+  }
   /** Foto: Hintergrund + Figur in einem Bild */
   photo(w = 1080, h = 1440, o = {}) {
+    this.wv = null; U.uWave.value.y = 0;
     const keep = [this.w, this.h, this.dpr, { ...this.inset }, this.ruler]; this.inset = { top: 0, bottom: 0 }; if (o.lines !== undefined) this.ruler = o.lines; this.resize(w / 2, h / 2, 2); const K = [this.dist, this.ty, this.tx, this.tz, this.ft, this.box]; this.settleBox(); this.render(0); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (!o.clear) { this.drawSheet(true); g.drawImage(this.sheet, 0, 0); } if (o.clear) this.disc.visible = false; this.r.clear(); this.r.render(this.scene, this.cam); g.drawImage(this.canvas, 0, 0); this.disc.visible = true; this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); [this.dist, this.ty, this.tx, this.tz, this.ft, this.box] = K; this.render(0); return c;
   }
 }

@@ -1,4 +1,16 @@
 // Zwölf eigene Figuren als Startpunkte. Alle Werte beziehen sich auf die Regler in params.js.
+/** Koerpertypen: h = Groesse Frau, Mann; alles andere steht auf Grundstellung */
+export const TYPES = {
+  normal: { label: 'Ausgewogen', h: [170, 180], p: {} },
+  zart: { label: 'Zierlich', h: [160, 170], p: { fat: -48, mass: 4, defi: 10, shoulder: -24, waist: -8, upperArm: -20, foreArm: -14, thigh: -14, calf: -12, hand: -15, neckW: -20 } },
+  hoch: { label: 'Langbeinig', h: [184, 194], p: { fat: -32, legL: 58, neckL: 22, armL: 12, head: -52, shoulder: 6 } },
+  sport: { label: 'Sportlich', h: [172, 184], p: { mass: 46, defi: 56, shoulder: 14, waist: -8, mAbs: 22, thigh: 6 } },
+  sprint: { label: 'Sprinter', h: [170, 181], p: { fat: -10, mass: 40, defi: 64, legL: 28, thigh: 30, calf: 22, mLeg: 40, mCalf: 30, head: -42 } },
+  held: { label: 'Superheld', h: [180, 196], p: { mass: 68, defi: 70, shoulder: 46, back: 36, chestW: 16, waist: -22, trap: 24, legL: 36, head: -65, mChest: 20, posture: 18 } },
+  kraft: { label: 'Kraftpaket', h: [180, 206], p: { mass: 96, defi: 86, shoulder: 52, back: 52, trap: 58, chestW: 28, upperArm: 28, foreArm: 28, thigh: 24, calf: 20, neckW: 46, head: -62, hand: 15, vein: 30 } },
+  rund: { label: 'Rundlich', h: [166, 177], p: { fat: 72, mass: 20, defi: 0, belly: 14, waist: 18, upperArm: 32, foreArm: 22, thigh: 30, calf: 24, neckW: 20, head: -25 } },
+  chibi: { label: 'Chibi', h: [160, 160], p: { chibi: 100, head: 0, mass: 0, defi: 0 } },
+};
 export const PRESETS = [
   { id: 'akari', name: 'Akari', note: 'Heldin mit Schal', p: { base: 'f', face: 0, hair: 'hime', expr: 'laecheln', pose: 'kontra', top: 'shirt', bottom: 'radler', waistw: 'rock', over: 'schal', height: 170, defi: 28, mass: 18, cHair: '#2b3358', cTip: '#5f7be0', hairTip: 45, cEye: '#e0672a', cEye2: '#ffc04d', cTop: '#f7f7f5', cTop2: '#ff4b33', cWaist: '#3553b5', cWaist2: '#ffffff', cBottom: '#23283a', cBottom2: '#ff4b33', cOver: '#ff4b33', cOver2: '#ffffff', cShoe: '#f7f7f5', streak: 25, cStreak: '#5f7be0' } },
   { id: 'ren', name: 'Ren', note: 'Held mit Umhang', p: { base: 'm', face: 0, hair: 'kurz', expr: 'ernst', pose: 'held', top: 'anzug', bottom: 'anzug', over: 'umhang', height: 182, mass: 46, defi: 46, shoulder: 18, legL: 20, cHair: '#e8b83c', cTip: '#fff0a8', hairTip: 30, cEye: '#1f8a5a', cEye2: '#8fe3a8', cSkin: '#f7d9c2', cTop: '#1f4fa8', cTop2: '#ffd23f', cBottom: '#1f4fa8', cBottom2: '#ffd23f', cOver: '#d92b2b', cOver2: '#ffd23f', cShoe: '#d92b2b', wind: 38, patT: 0 } },

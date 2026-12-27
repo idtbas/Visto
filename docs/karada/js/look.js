@@ -13,6 +13,7 @@ export const U = { // gemeinsam fuer alle Materialien
   uTopOn: { value: 1 }, uTA: { value: new THREE.Vector4() }, uTB: { value: new THREE.Vector4() }, uBotOn: { value: 1 }, uBA: { value: new THREE.Vector4() }, uShoe: { value: 0 }, uNA: { value: new THREE.Vector4() },
   uJ: { value: Array.from({ length: 7 }, () => V3()) }, uHem: { value: Array.from({ length: 5 }, () => V3()) }, uWind: { value: new THREE.Vector4() }, // Physik
   uFA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFL: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFT: { value: new THREE.Vector4() }, uFK: { value: new THREE.Vector2(.01, .5) }, // Muskelspiel
+  uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, uWaveK: { value: 0 }, // Verwandlung: Hoehe der Welle, Staerke, Bereich unten und oben; K: 0 alles, 1 nur Kleidung, 2 nur Haare
   uPick: { value: new THREE.Vector4(0, 0, 0, 0) }, // Hervorhebung: Weltposition + Staerke
 };
 
@@ -94,15 +95,17 @@ float cutTop(vec4 q,float z){ // q: Rumpfhoehe u, Arm t, Bein t, |x|
 uniform vec4 uNA;
 float cutBot(vec4 q){ return min((uBA.x-q.x)*.18,(uBA.y-q.z)*.40); }`;
 
+const WAVE = `float wave(vec3 p,vec4 u,float t){ float d=u.x-p.y+.016*sin(p.x*46.+t*9.)+.010*sin(p.x*91.-t*7.); return (d<0.?1.:exp(-d*17.))*u.y*smoothstep(u.z-.05,u.z,p.y)*smoothstep(u.w+.05,u.w,p.y); }`;
 const FRAG = /* glsl */`
 #include <common>
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
-uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx; uniform vec4 uPick;
+uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx; uniform vec4 uPick,uWave; uniform float uWaveK;
 uniform sampler2D uShMap; uniform mat4 uShMat;
 #ifdef BAKE
 uniform float uBk,uBs; // 0 fertiges Bild, 1 Grundfarbe, 2 Schattenfarbe, 3 Linienstaerke
 #endif
 ${CUT}
+${WAVE}
 float dep(vec2 p){ return unpackRGBAToDepth(texture2D(uShMap,p)); }
 float shadow(vec3 w,vec3 n){
   if(uShOn<.5)return 1.; vec4 s=uShMat*vec4(w+n*.006+uLight*.004,1.); vec3 p=s.xyz*.5+.5; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)return 1.;
@@ -345,13 +348,23 @@ void main(){
   O=mix(O,uStyle>1.5?vec3(1.):min(base*1.12+.10,1.),uGlow>1.5?step(.5,vUv.x)*step(vUv.x,1.5):uGlow);
   #endif
   if(uPick.w>0.){ float r=distance(vW,uPick.xyz); float k=smoothstep(.17,.0,r)*uPick.w; O=mix(O,vec3(1.,.30,.20),k*.45); }
+  if(uWave.y>0.){ float w=wave(vW,uWave,uTime);
+  #if defined(FACE)||defined(SKIN)
+  w*=step(uWaveK,.5);
+  #elif defined(HAIR)
+  w*=step(.5,abs(uWaveK-1.));
+  #else
+  w*=step(uWaveK,1.5);
+  #endif
+  O=mix(O,vec3(1.),w); }
   gl_FragColor=vec4(O,1.);
 }`;
 
 const EYEF = /* glsl */`
 #include <common>
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
-uniform sampler2D uMap; uniform vec3 uColor,uTint,uShTint,uCam,uLight; uniform float uAlpha,uStyle,uMode,uShOn,uPx;
+uniform sampler2D uMap; uniform vec3 uColor,uTint,uShTint,uCam,uLight; uniform float uAlpha,uStyle,uMode,uShOn,uPx,uTime,uWaveK; uniform vec4 uWave;
+${WAVE}
 void main(){
   vec4 t=texture2D(uMap,vUv); vec3 c=t.rgb*uColor; float a=t.a*uAlpha;
   if(uMode>.5&&uMode<1.5){ a=1.; c=t.rgb*vec3(1.,.985,.985); }        // Augenweiss
@@ -359,6 +372,7 @@ void main(){
   if(a<.02)discard;
   float bl=dot(c,vec3(.3,.59,.11));
   if(uStyle<1.5)c*=mix(vec3(1.),uTint,.8); else if(uStyle<2.5)c=vec3(smoothstep(.12,.72,bl)); else c=mix(vec3(.16,.30,.52),vec3(.985,.985,.97),smoothstep(.1,.85,bl));
+  if(uWave.y>0.)c=mix(c,vec3(1.),wave(vW,uWave,uTime)*step(uWaveK,.5));
   float vis=1.; if(uAlpha<.99)vis=smoothstep(.15,.45,dot(normalize(vN),normalize(uCam-vW)));
   gl_FragColor=vec4(c,a*vis); }`;
 

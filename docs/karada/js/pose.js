@@ -13,7 +13,7 @@ function hand(c, sp = 0) {
   const out = {};
   FI.forEach((f, i) => SEG.forEach((s, k) => {
     const v = c[i];
-    out[f + s] = f === 'Thumb' ? [[0, 18 * v, -8 * v], [0, 34 * v, 0], [0, 40 * v, 0]][k] : [0, k ? 0 : (2.5 - i) * sp, -[62, 88, 62][k] * v * (1 + (i - 2) * .05)];
+    out[f + s] = f === 'Thumb' ? [[0, 18 * v, -8 * v], [0, 34 * v, 0], [0, 40 * v, 0]][k] : [0, k ? 0 : (i - 2.5) * sp, -[62, 88, 62][k] * v * (1 + (i - 2) * .05)];
   }));
   return out;
 }
@@ -23,9 +23,10 @@ export const HANDS = {
   spreiz: { label: 'Gespreizt', f: hand([-.25, 0, 0, 0, 0], 12) },
   faust: { label: 'Faust', f: hand([1, 1, 1, 1, 1]) },
   zeigen: { label: 'Zeigen', f: hand([.9, 0, 1, 1, 1]) },
-  peace: { label: 'Peace', f: { ...hand([1, 0, 0, 1, 1]), IndexProximal: [0, 13, 0], MiddleProximal: [0, -11, 0] } },
+  peace: { label: 'Peace', f: { ...hand([1, 0, 0, 1, 1]), IndexProximal: [0, -13, 0], MiddleProximal: [0, 11, 0] } },
   daumen: { label: 'Daumen hoch', f: { ...hand([0, 1, 1, 1, 1]), ThumbProximal: [0, -28, 26] } },
   kralle: { label: 'Kralle', f: hand([.3, .55, .55, .55, .55], 9) },
+  rock: { label: 'Rock', f: { ...hand([.9, 0, 1, 1, 0]), IndexProximal: [0, -8, 0], LittleProximal: [0, 14, 0] } },
   sanft: { label: 'Sanft', f: hand([.30, .10, .18, .26, .34], 3) },
 };
 
