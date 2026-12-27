@@ -32,6 +32,10 @@ function ease(p, T, e) {
   }
   if (!any) return p; const o = { ...p }; for (let k = 0; k < n; k++) if (mob[k]) o[ks[k]] = def[k] + x[k] * 100; return o;
 }
+/** Liegt schon die Grundfigur (Chibi) auf oder jenseits einer Grenze, braucht es dort etwas Luft, sonst waere jede kleinste Aenderung verboten */
+const LUFT = .03;
+/** So kleine Ueberschreitungen sieht niemand: dafuer wird nie eine ganze Figur zurueckgenommen */
+const KLEIN = .006, fast = (y, lim) => { for (let r = 0; r < lim.length; r++) if (y[r] > lim[r][1] + KLEIN || y[r] < lim[r][0] - KLEIN) return false; return true; };
 const miss = (y, lim) => { let b = 0; for (let r = 0; r < lim.length; r++) { const d = y[r] > lim[r][1] ? y[r] - lim[r][1] : y[r] < lim[r][0] ? lim[r][0] - y[r] : 0; if (d > 1e-4) b++; } return b; };
 /** Regler k Richtung Grundfigur, dort gelten alle Regeln */
 const back = (q, T, on, f) => { const o = { ...q }; for (const k of on) if (T.mob[k]) o[T.ks[k]] = T.def[k] + (q[T.ks[k]] - T.def[k]) * f; return o; };
@@ -43,6 +47,7 @@ function hold(p, T, lim, mz, xt) {
     for (let r = 0; r < n; r++) { const d = y[r] > lim[r][1] ? y[r] - lim[r][1] + .0015 : y[r] < lim[r][0] ? y[r] - lim[r][0] - .0015 : 0; if (d && r < R.length) { only = false; sum += Math.abs(d); } e[r] += d * 1.6; }
     if (only || (sum > last * .75 && ++worse > 1)) break; last = sum;
   }
+  if (fast(y, lim)) return q;
   // Widersprechen sich die Wuensche, gehen die beteiligten Regler Stueck fuer Stueck Richtung Grundfigur
   for (let it = 0; it < 14; it++) { const on = new Set(); for (let r = 0; r < n; r++) if (y[r] > lim[r][1] || y[r] < lim[r][0]) for (const k of r < R.length ? R[r].i : xt[r - R.length]) on.add(k); q = back(q, T, on, .8); y = mz(q); if (!miss(y, lim)) return q; }
   return q;
@@ -59,16 +64,16 @@ export function natural(p, pre, w = TYP) {
   // Bezug: die Grundfigur, gleich gross an Chibi-Anteil, und das unverformte Gesicht dieses Typs
   const gk = w.join(); let g0 = N.g.get(gk); if (!g0) { N.kf = ''; const h = new Float32Array(pre.hn * 3); sculptHead(pre, { ...NEU, base: p.base }, w, {}, h); N.g.set(gk, (g0 = faceMeasure(pre, h))); }
   const zk = p.chibi + gk; let z0 = N.z.get(zk); if (!z0) { if (N.z.size > 200) N.z.clear(); z0 = { ...body({ ...NEU, base: p.base, chibi: p.chibi, shoes: p.shoes }) }; N.z.set(zk, z0); }
-  const c0 = rate(z0, z0, RULES, ABS[p.base]), limB = [...B.lim.map(([a, b], i) => [Math.min(a, c0[i]), Math.max(b, c0[i])]), [Math.min(-.0015, z0.luecke), 9]];
+  const c0 = rate(z0, z0, RULES, ABS[p.base]), limB = [...B.lim.map(([a, b], i) => [Math.min(a, c0[i] - LUFT), Math.max(b, c0[i] + LUFT)]), [Math.min(-.0015, z0.luecke), 9]];
   const limF = (o) => { // Fuelle, Masse und Chibi praegen das Gesicht mit: so weit reicht der Spielraum mindestens
     const k = gk + key(o, ['fat', 'mass', 'chibi']); if (k !== N.lk) { N.lk = k; const h = (N.hb ??= new Float32Array(pre.hn * 3)); sculptHead(pre, { ...NEU, base: p.base, fat: o.fat, mass: o.mass, chibi: o.chibi }, w, {}, h); const g = faceMeasure(pre, h), a0 = rate(g0, g0, FR, FA, true), a1 = rate(g, g0, FR, FA, true); N.lf = [...F.lim.map(([a, b], i) => [Math.min(a, a0[i], a1[i]), Math.max(b, a0[i], a1[i])]), [0, Math.max(g.falten, g0.falten + 1)], [-.0034, .0034], [-.0039, .0039]]; } return N.lf; };
   const mF = (u) => { stat.g++; const f = head(u); return [...rate(f, g0, FR, FA, true), f.falten, f.irisX - g0.irisX, f.irisY - g0.irisY]; }, mB = (u) => { stat.k++; const b = body(u); return [...rate(b, z0, RULES, ABS[p.base]), b.luecke]; };
   const FX = (F.xt ??= (() => { const all = F.ks.map((_, i) => i), e = all.filter((i) => /^(eye|iris)/.test(F.ks[i])); return [all, e, e]; })()), BX = (B.xt ??= [B.ks.map((_, i) => i).filter((i) => /^(thigh|hip|knee|calf|fat|mass|legX|mLeg|mCalf)/.test(B.ks[i]))]);
   let q = q0, ok = false; for (let it = 0; it < 5 && !ok; it++) { // Gesicht und Koerper teilen sich Fuelle, Masse, Kinn und Gesichtslaenge
     const lf = limF(q), f = hold({ ...p, fat: q.fat, mass: q.mass, chin: q.chin, faceL: q.faceL }, F, lf, mF, FX), a = { ...p, chin: f.chin, faceL: f.faceL }; F.ks.forEach((k, i) => { if (F.mob[i]) a[k] = f[k]; });
-    q = hold(a, B, limB, mB, BX); ok = !miss(mF(q), limF(q)) && !miss(mB(q), limB);
+    q = hold(a, B, limB, mB, BX); ok = !miss(mF(q), limF(q)) && !miss(mB(q), limB) || it > 1 && fast(mF(q), limF(q)) && fast(mB(q), limB);
   }
-  if (!ok) { stat.hart++; const aB = B.ks.map((_, i) => i), aF = F.ks.map((_, i) => i); for (let it = 0; it < 30 && !ok; it++) { q = back(back(q, B, aB, .8), F, aF, .8); ok = !miss(mF(q), limF(q)) && !miss(mB(q), limB); } }
+  if (!ok) { stat.hart++; const aB = B.ks.map((_, i) => i), aF = F.ks.map((_, i) => i); for (let it = 0; it < 30 && !ok; it++) { q = back(back(q, B, aB, .8), F, aF, .8); ok = fast(mF(q), limF(q)) && fast(mB(q), limB); } }
   body(q); const c = N.c; if (c.kj !== N.kf) { c.kj = N.kf; c.J = settle(pre, q, c.v, c.sc, N.es, c.bp); } // Augen sitzen neu
   return { q, v: c.v, def: c.def, sc: c.sc, J: c.J, bp: c.bp, es: N.es, hv: N.hv };
 }

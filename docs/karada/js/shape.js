@@ -297,12 +297,21 @@ export function applyBones(v, J, W, S, J0, J1, out, off = null) {
   }
 }
 
+/** Nachbarschaft einer Auswahl li dicht gepackt. r: Stelle in der Haut je gepackter Ecke (x3), ps/q: Nachbarn (x3), vl: gepackte Stelle je Ecke aus vs (x3), A/B: Arbeitsfelder */
+function pack(pre, li, vs) {
+  const { w, off, lst } = pre, m = li.length, at = new Map(), all = Array.from(li); li.forEach((i, n) => at.set(i, n)); const ps = [0], q = [];
+  for (const i of li) { for (let k = off[i]; k < off[i + 1]; k++) { const j = lst[k]; let n = at.get(j); if (n === undefined) { at.set(j, (n = all.length)); all.push(j); } q.push(n * 3); } ps.push(q.length); }
+  const N = all.length; return { m, N, r: Uint32Array.from(all, (i) => w.rep[i] * 3), ps: Uint32Array.from(ps), q: Uint32Array.from(q), vl: Uint32Array.from(vs, (i) => at.get(w.id[i]) * 3), A: new Float32Array(N * 3), B: new Float32Array(N * 3) };
+}
+
 /** Uebergaenge entspannen: geglaettet wird nur die Verformung, nicht die Haut. Schluesselbein und Muskeln bleiben scharf, Knicke verschwinden */
 function relax(pre, out, iter = 16) {
   const { w, off, lst, R, L, d } = pre, P = d.body.P, z = (pre.rz ??= (() => { const li = [], k = []; for (let i = 0; i < w.n; i++) { const r = w.rep[i], u = R.u[r], x = Math.abs(P[r * 3]) / L.sx, a = ss(2.45, 2.8, u) * (1 - ss(3.42, 3.75, u)) * (1 - R.head[r]) * (1 - ss(.165, .20, x)), h = ss(-.75, -.35, u) * (1 - ss(.75, 1.15, u)) * (1 - R.arm[r]) * .8, q = Math.max(a, h); if (q > .01) { li.push(i); k.push(q * .72); } } const vs = [], on = new Uint8Array(w.n); li.forEach((i) => (on[i] = 1)); for (let i = 0; i < w.id.length; i++) if (on[w.id[i]]) vs.push(i); return { li: Uint32Array.from(li), k: Float32Array.from(k), vs: Uint32Array.from(vs) }; })());
-  const A = (pre.rA ??= new Float32Array(w.n * 3)), C = (pre.rC ??= new Float32Array(w.n * 3)); for (let i = 0; i < w.n; i++) { const r = w.rep[i] * 3, o = i * 3; for (let c = 0; c < 3; c++) A[o + c] = out[r + c] - P[r + c]; } const D = pre.rD ??= new Float32Array(w.n * 3); D.set(A);
-  for (let it = 0; it < iter; it++) { for (let n = 0; n < z.li.length; n++) { const i = z.li[n], s = off[i], e = off[i + 1], o = i * 3, m = e - s, q = z.k[n]; let x = 0, y = 0, v = 0; for (let k = s; k < e; k++) { const j = lst[k] * 3; x += A[j]; y += A[j + 1]; v += A[j + 2]; } C[o] = A[o] + (x / m - A[o]) * q; C[o + 1] = A[o + 1] + (y / m - A[o + 1]) * q; C[o + 2] = A[o + 2] + (v / m - A[o + 2]) * q; } for (let n = 0; n < z.li.length; n++) { const o = z.li[n] * 3; A[o] = C[o]; A[o + 1] = C[o + 1]; A[o + 2] = C[o + 2]; } }
-  for (const i of z.vs) { const q = w.id[i] * 3, o = i * 3; out[o] += A[q] - D[q]; out[o + 1] += A[q + 1] - D[q + 1]; out[o + 2] += A[q + 2] - D[q + 2]; }
+  // dicht gepackt: erst die geglaetteten Stellen, dann ihre Nachbarn. So liegt alles, was zusammen gebraucht wird, beieinander
+  const g = z.g ??= pack(pre, z.li, z.vs), { m, N, r: G, ps, q: Q, vl } = g, D = g.D ??= new Float32Array(N * 3); let { A, B: C } = g;
+  for (let n = 0; n < N; n++) { const r = G[n], o = n * 3; A[o] = out[r] - P[r]; A[o + 1] = out[r + 1] - P[r + 1]; A[o + 2] = out[r + 2] - P[r + 2]; } D.set(A); C.set(A);
+  for (let it = 0; it < iter; it++) { for (let n = 0, o = 0, k = 0; n < m; n++, o += 3) { const e = ps[n + 1], c = e - k, q = z.k[n]; let x = 0, y = 0, v = 0; for (; k < e; k++) { const j = Q[k]; x += A[j]; y += A[j + 1]; v += A[j + 2]; } C[o] = A[o] + (x / c - A[o]) * q; C[o + 1] = A[o + 1] + (y / c - A[o + 1]) * q; C[o + 2] = A[o + 2] + (v / c - A[o + 2]) * q; } const t = A; A = C; C = t; }
+  for (let n = 0; n < vl.length; n++) { const q = vl[n], o = z.vs[n] * 3; out[o] += A[q] - D[q]; out[o + 1] += A[q + 1] - D[q + 1]; out[o + 2] += A[q + 2] - D[q + 2]; }
 }
 
 /** Knochen setzen und Haut mitnehmen. Kraeftige Beine ruecken auseinander und liegen aneinander, statt sich zu durchdringen */
@@ -321,17 +330,16 @@ export function settle(pre, p, v, sc, eyeShift, out) {
  *  act: 0 = fest, 0..1 = darf nur nach aussen, >1 = wird frei geglaettet (Schritt, Zehen). Ergebnis: Versatz je Vertex */
 export function drapeSet(pre, act) { const { w } = pre, li = [], fr = []; for (let i = 0; i < w.n; i++) { const a = act[w.rep[i]]; if (a > 0) { li.push(i); fr.push(a > 1 ? 1 : 0); } } const on = new Uint8Array(w.n); li.forEach((i) => (on[i] = 1)); const vs = []; for (let i = 0; i < w.id.length; i++) if (on[w.id[i]]) vs.push(i); return { li: Uint32Array.from(li), fr: Uint8Array.from(fr), vs: Uint32Array.from(vs) }; }
 export function drape(pre, v, N, set, iter, out, extra = 0) {
-  const { w, off, lst } = pre, { li, fr, vs } = set; let A = (pre.dA ??= new Float32Array(w.n * 3)), C = (pre.dB ??= new Float32Array(w.n * 3)); for (let i = 0; i < w.n; i++) { const r = w.rep[i] * 3, o = i * 3; C[o] = A[o] = v[r]; C[o + 1] = A[o + 1] = v[r + 1]; C[o + 2] = A[o + 2] = v[r + 2]; }
-  let g = set.g; if (!g) { const ps = [0], q = []; for (const i of li) { for (let k = off[i]; k < off[i + 1]; k++) q.push(lst[k] * 3); ps.push(q.length); } g = set.g = { ps: Uint32Array.from(ps), q: Uint32Array.from(q), o: li.map((i) => i * 3), r: li.map((i) => w.rep[i] * 3) }; }
-  const { ps, q: Q, o: O, r: R } = g, m = li.length;
+  const { li, fr, vs } = set, g = set.g ??= pack(pre, li, vs), { m, N: all, r: R, ps, q: Q, vl } = g, V = g.V ??= new Float32Array(m * 3), W = g.W ??= new Float32Array(m * 3); let { A, B: C } = g;
+  for (let n = 0; n < all; n++) { const r = R[n], o = n * 3; A[o] = v[r]; A[o + 1] = v[r + 1]; A[o + 2] = v[r + 2]; if (n < m) { V[o] = v[r]; V[o + 1] = v[r + 1]; V[o + 2] = v[r + 2]; W[o] = N[r]; W[o + 1] = N[r + 1]; W[o + 2] = N[r + 2]; } } C.set(A);
   for (let it = 0; it < iter + extra; it++) { // extra: weitere Runden nur fuer frei geglaettete Stellen
-    if (it === iter) for (let n = 0; n < m; n++) { const o = O[n]; C[o] = A[o]; C[o + 1] = A[o + 1]; C[o + 2] = A[o + 2]; }
-    for (let n = 0; n < m; n++) {
-      if (it >= iter && !fr[n]) continue; const s = ps[n], e = ps[n + 1], c = e - s, o = O[n]; let x = 0, y = 0, z = 0; for (let k = s; k < e; k++) { const q = Q[k]; x += A[q]; y += A[q + 1]; z += A[q + 2]; } x /= c; y /= c; z /= c;
-      if (!fr[n]) { const r = R[n], a = N[r], b = N[r + 1], h = N[r + 2], d = (x - v[r]) * a + (y - v[r + 1]) * b + (z - v[r + 2]) * h; if (d < 0) { x -= d * a; y -= d * b; z -= d * h; } } C[o] = x; C[o + 1] = y; C[o + 2] = z;
+    if (it === iter) for (let o = 0; o < m * 3; o++) C[o] = A[o];
+    for (let n = 0, o = 0; n < m; n++, o += 3) {
+      if (it >= iter && !fr[n]) continue; const s = ps[n], e = ps[n + 1], c = e - s; let x = 0, y = 0, z = 0; for (let k = s; k < e; k++) { const q = Q[k]; x += A[q]; y += A[q + 1]; z += A[q + 2]; } x /= c; y /= c; z /= c;
+      if (!fr[n]) { const a = W[o], b = W[o + 1], h = W[o + 2], d = (x - V[o]) * a + (y - V[o + 1]) * b + (z - V[o + 2]) * h; if (d < 0) { x -= d * a; y -= d * b; z -= d * h; } } C[o] = x; C[o + 1] = y; C[o + 2] = z;
     } const t = A; A = C; C = t;
   }
-  for (let n = 0; n < vs.length; n++) { const i = vs[n], q = w.id[i] * 3, o = i * 3; out[o] = A[q] - v[o]; out[o + 1] = A[q + 1] - v[o + 1]; out[o + 2] = A[q + 2] - v[o + 2]; }
+  for (let n = 0; n < vs.length; n++) { const q = vl[n], o = vs[n] * 3; out[o] = A[q] - v[o]; out[o + 1] = A[q + 1] - v[o + 1]; out[o + 2] = A[q + 2] - v[o + 2]; }
 }
 
 /** Umfang wie mit dem Massband: konvexe Huelle eines waagerechten Schnitts */

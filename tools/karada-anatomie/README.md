@@ -6,8 +6,9 @@ Regler werden nicht einzeln begrenzt. Stattdessen gelten Regeln fuer Verhaeltnis
 2. Kontrolle: die App formt jede Figur, misst sie nach und zieht dort nach, wo eine Grenze ueberschritten ist, bis alle Regeln gelten
 
 - `probe.mjs f|m Anzahl zufall|ecken|mix [Start] [chibi]`: formt und misst Figuren unabhaengig vom Kern nach, alle Regler zugleich. Erwartet: jede Figur regelkonform
-- `sprung.mjs f|m Figuren mild|mix`: zieht Regler durch und sucht Spruenge in der Form
+- `sprung.mjs f|m Figuren mild|mix [chibi]`: zieht Regler (oder den Chibi-Regler) durch und sucht Spruenge in der Form
 - `anat.mjs`, `regeln.mjs`, `gesicht.mjs`: formen, messen und pruefen ohne Browser
+- `notbremse.mjs Anzahl`: wie oft der Kern eine Figur zurücknehmen muss, wie lange er rechnet und wie viel von den eingestellten Reglern übrig bleibt. Erwartet: fast nie, unter 0,1 s, über 90 %
 - `harm.mjs`: lernt die Vorhersage neu und schreibt `harmonie.js` (`node harm.mjs 500 3`, gut eine Minute). Nach jeder Aenderung an `shape.js`, `params.js` oder den Regeln noetig
 - `harmonie.src.js`: der Loeser, in den die Messwerte eingesetzt werden
 - `anat2.mjs f|m Anzahl alt|neu [ecken]`, `ges1.mjs f|m Anzahl alt|neu [ecken]`: Anteil zufaelliger Koerper und Gesichter ohne Regelbruch, ohne und mit Kern
