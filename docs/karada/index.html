@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Karada: Anime-Körper formen</title>
-<meta name="claude:search" content="Karada ist ein 3D-Figurenstudio fürs Handy im Anime-Stil. Man formt Körper, Muskeln, Knochen, Gesicht, Augen, Haare und Kleidung mit Reglern oder direkt mit dem Finger, stellt Posen über Griffe an der Figur ein, mischt Mimik, animiert auf einer Zeitleiste mit Schlüsselbildern und speichert Fotos, Modellblätter, GIFs und Videos. Haare, Stoff, Umhang, Schal und Rock schwingen mit Physik. Auch Character Creator, Avatar-Editor, Posen-Editor oder Animationsprogramm. Himmelblaue Bühne, weißes Bedienfeld, schwarze und zinnoberrote Akzente.">
+<meta name="claude:search" content="Karada ist ein 3D-Figurenstudio fürs Handy im Anime-Stil. Man formt Körper, Muskeln, Gesicht, Augen, Haare und Kleidung mit Reglern oder dem Finger, stellt Posen über Griffe ein, mischt Mimik und animiert auf einer Zeitleiste. Fertige Figuren sichert man als Foto, GIF, Video, 3D-Modell (GLB) oder VTuber-Avatar (VRM). Haare, Stoff, Umhang und Rock schwingen mit Physik. Auch Character Creator, Avatar-Editor, Posen-Editor oder Animationsprogramm. Himmelblaue Bühne, weißes Bedienfeld, schwarze und zinnoberrote Akzente.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#5cc3e6">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
@@ -70,6 +70,9 @@
   <div class="dh"><h2 id="menuH" tabindex="-1" autofocus>Speichern</h2><button type="button" class="ic shut" aria-label="Schließen"></button></div>
   <div class="join"><input id="slotName" maxlength="24" placeholder="Name der Figur" aria-label="Name der Figur" autocomplete="off"><button type="button" class="act main" id="keep">Speichern</button></div>
   <p class="hint" id="keepMsg" role="status">Körper, Gesicht, Kleidung, Pose und Animation werden zusammen gespeichert.</p>
+  <h3>Figur mitnehmen</h3>
+  <button type="button" class="act wide" id="to3d"><span>Als 3D-Datei</span></button>
+  <p class="hint">Als 3D-Modell für Blender und Spiele oder als VTuber-Avatar mit schwingenden Haaren.</p>
   <h3>Figur als Code weitergeben</h3>
   <div class="join"><input id="code" readonly aria-label="Code deiner Figur"><button type="button" class="act" id="copy">Kopieren</button></div>
   <div class="join"><input id="codeIn" placeholder="Code einfügen" aria-label="Code einfügen" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="act" id="paste">Laden</button></div>

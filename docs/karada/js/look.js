@@ -35,6 +35,9 @@ attribute float mat; varying float vMat; varying float vHy;
 #endif
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
 uniform vec2 uRes; uniform float uLineW, uPx; uniform vec3 uCam; uniform float uPush;
+#ifdef BAKE
+attribute vec2 buv; uniform vec2 uOff;
+#endif
 void main(){
   vUv=uv; vZone=zone; vDef=def;
   #include <skinbase_vertex>
@@ -61,7 +64,9 @@ void main(){
   vRest=rest;
   #endif
   gl_Position=projectionMatrix*viewMatrix*w;
-  #if defined(SHEET)&&!defined(OUT)
+  #ifdef BAKE
+  gl_Position=vec4((buv+uOff)*2.-1.,0.,1.); // Farben in die Textur statt auf den Bildschirm
+  #elif defined(SHEET)&&!defined(OUT)
   if(def<.5){ vec3 e=normalize(uCam-w.xyz); vec4 c=projectionMatrix*viewMatrix*vec4(w.xyz+e*uPush*smoothstep(.02,.30,dot(vN,e)),1.); gl_Position.z=c.z/c.w*gl_Position.w; } // Aussenseite liegt immer ueber dem, was darunter steckt
   #endif
   #ifdef PUSH
@@ -94,6 +99,9 @@ const FRAG = /* glsl */`
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
 uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx; uniform vec4 uPick;
 uniform sampler2D uShMap; uniform mat4 uShMat;
+#ifdef BAKE
+uniform float uBk,uBs; // 0 fertiges Bild, 1 Grundfarbe, 2 Schattenfarbe, 3 Linienstaerke
+#endif
 ${CUT}
 float dep(vec2 p){ return unpackRGBAToDepth(texture2D(uShMap,p)); }
 float shadow(vec3 w,vec3 n){
@@ -271,7 +279,13 @@ void main(){
     float cap=step(abs(vMat-uCapId),.1); float s=texture2D(uMap,vec2(vUv.x*1.,vUv.y)).r; vec4 cp=texture2D(uCap,vUv); if(cap>.5){ if(cp.a<.5)discard; s=dot(cp.rgb,vec3(.33)); }
     float acc=0.; vec3 ac=vec3(1.); if(abs(vMat-uHide)<.1)discard; if(abs(vMat-uAccN)<.1){acc=1.;ac=uAcc;}
     float tp=smoothstep(uHR.y,uHR.x,vHy)*uTipA; vec3 cb=mix(uColor,uTip,clamp(tp*1.25,0.,1.)),cs=mix(uShade,uTipSh,clamp(tp*1.25,0.,1.));
-    float rid=(vMat-floor(vMat+.05))/.08; if(uStrA>.01&&acc<.5&&cap<.5){ float k=step(rid,uStrA)*step(.012,rid); cb=mix(cb,uStr,k); cs=mix(cs,uStrS,k); } float st=smoothstep(.35,.95,s); base=cb*mix(.80,1.04,st); sh1=cs*mix(.86,1.02,st); sh2=sh1*.86; if(acc>.5){base=ac*mix(.9,1.,s);sh1=uAccS;sh2=sh1*.86;}
+    float rid=(vMat-floor(vMat+.05))/.08; if(uStrA>.01&&acc<.5&&cap<.5){ float k=step(rid,uStrA)*step(.012,rid); cb=mix(cb,uStr,k); cs=mix(cs,uStrS,k); } 
+    #ifdef BAKE
+    s=.7; float st=1.;
+    #else
+    float st=smoothstep(.35,.95,s);
+    #endif
+     base=cb*mix(.80,1.04,st); sh1=cs*mix(.86,1.02,st); sh2=sh1*.86; if(acc>.5){base=ac*mix(.9,1.,s);sh1=uAccS;sh2=sh1*.86;}
     ao=(1.-st)*.10+cap*.25; soft*=1.3;
     // Glanzring: Band quer zu den Straehnen, gezackt durch die Straehnentextur
     vec3 vn=normalize((viewMatrix*vec4(N,0.)).xyz); vec3 vl=normalize((viewMatrix*vec4(L,0.)).xyz); float y=vn.y+(s-.7)*.34+vl.x*vn.x*.12; float ring=smoothstep(.40,.47,y)*smoothstep(.66,.56,y); float ring2=smoothstep(.20,.24,y)*smoothstep(.31,.27,y)*.45;
@@ -287,7 +301,13 @@ void main(){
   #ifdef FACE
     sh=mix(1.,sh,.92);
   #endif
+  #ifdef BAKE
+  soft*=uBs;
+  #endif
   float x=nl-ao; float lit=smoothstep(.485-soft,.485+soft,x)*mix(1.,sh,smoothstep(.40,.55,nl)); float deep=smoothstep(.20+soft,.20-soft,x);
+  #ifdef BAKE
+  if(uBk>.5){ lit=uBk<1.5?1.:0.; deep=0.; }
+  #endif
   #ifdef HAIR
     lit=mix(lit,max(lit,.0),1.);
   #endif
@@ -295,6 +315,13 @@ void main(){
   float band=(1.-abs(lit*2.-1.))*sss; c=mix(c,c*vec3(1.05,.83,.74),band*.75);         // warme Kante am Schattenrand
   c=mix(c,sh2*vec3(.80,.66,.70),line);
   float fr=1.-max(dot(N,V),0.); float rl=smoothstep(.60,.68,fr)*smoothstep(-.05,.45,dot(N,L))*lit; float rb=smoothstep(.58,.70,fr)*smoothstep(.0,.5,dot(N,normalize(uRimDir)));
+  #ifdef BAKE
+  rl=0.; rb=0.; spec*=.0;
+  #ifdef HAIR
+  if(uBk<.5)spec=(ring+ring2)*uGloss*(1.-acc)*(1.-cap);
+  #endif
+  if(uBk>2.5){ gl_FragColor=vec4(vec3(vZone.w>.5?smoothstep(.055,-.005,vZone.z)*.8:0.),1.); return; }
+  #endif
   vec3 A=c*mix(uShTint,uTint,lit); A+=base*rl*.20*uRim*rimk; A=mix(A,A*.55+vec3(.52,.66,.82)*.62*(.45+.55*base),rb*.50*uRim*rimk);
   #ifdef HAIR
     A=mix(A,min(base*1.45+.22,1.),spec*mix(.25,1.,lit)*.85);
@@ -342,6 +369,10 @@ void main(){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`;
 
 const own = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { value: v }]));
 const frag = FRAG.replace('#include <common>', '#include <common>\n#include <packing>');
+
+const bakeFrag = frag.replace('cutTop(vZone,vRest.z)>.004)discard;', 'cutTop(vZone,vRest.z)>.02)discard ;').replace('cutBot(vZone)>.004)discard;', 'cutBot(vZone)>.02)discard ;').replace('if(ct>.005||cb>.005)discard;', 'if(ct>.02||cb>.02)discard ;').replace(/discard;/g, '{}').replace(/gl_FrontFacing/g, 'true');
+/** Schreibt die Farben eines Materials in Texturkoordinaten (Attribut buv) – fuer den 3D-Export */
+export const bakeMat = (src, mode = 0, soft = 1) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: bakeFrag, defines: { ...src.defines, BAKE: 1 }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { ...src.uniforms, uOff: { value: new THREE.Vector2() }, uBk: { value: mode }, uBs: { value: soft } }, extensions: { derivatives: true } });
 
 export function toon(kind, uniforms = {}, o = {}) {
   const defines = { [kind]: 1, ...(o.defines || {}) };
