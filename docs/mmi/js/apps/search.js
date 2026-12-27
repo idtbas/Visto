@@ -1,0 +1,20 @@
+// Globale Suche: Apps, Einstellungen, Kontakte, Ziele, Sender, Bordbuch.
+import { register, APPS } from '../registry.js';
+import { get, set, fire } from '../store.js';
+import { h, ico, tap, row, scroller, cleanup, icoBtn, initials } from '../ui.js';
+import { keys } from '../keyboard.js';
+import { settingsIndex } from './settings.js';
+import { appName, tile } from './grid.js';
+import { CONTACTS } from '../contacts.js';
+import { getStations, cmd } from '../media.js';
+import { search } from '../nav-engine.js';
+import { TOPICS, openTopic } from './manual.js';
+const N = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+register('search', { label: 'Suche', icon: 'search', full(ctx) {
+  let q = '', t = 0, tok = 0; const out = h('span'), res = h('div.list'), idx = settingsIndex(ctx); const hit = s => N(s).split(/[\s\-/]+/).some(w => w.startsWith(N(q))) || (q.length > 2 && N(s).includes(N(q)));
+  const save = () => set('app.search', [q, ...(get('app.search') || []).filter(x => x !== q)].slice(0, 6)); const sec = (n, l) => (l.length ? [h('div.sec', n), ...l] : []); const R = (l, o, fn) => row(l, { ...o, tap: () => { if (q) save(); fn(); } });
+  const local = () => { const a = [...new Set([...get('grid.order'), ...get('store.installed')])].filter(id => id !== 'folder' && hit(appName(id))).slice(0, 5); return [...sec('Apps', a.map(id => R(appName(id), { icon: h('span.stl', tile(id)) }, () => (APPS[id] ? ctx.open(id) : ctx.open('extapp', null, id))))), ...sec('Einstellungen & Funktionen', idx.filter(x => hit(x.t)).slice(0, 7).map(x => R(x.t, { sub: x.s, icon: x.i || 'gear' }, () => x.fn()))), ...sec('Kontakte', CONTACTS.filter(c => hit(c.n)).slice(0, 4).map(c => R(c.n, { sub: c.t, icon: h('span.av', initials(c.n)) }, () => fire('call', c.n)))), ...sec('Radio', getStations().filter(s => hit(s.name)).slice(0, 4).map(s => R(s.name, { sub: s.tags, icon: 'radio' }, () => { cmd('station', s); ctx.open('radio'); }))), ...sec('Bordbuch', TOPICS.filter(x => hit(x.t) || q.length > 3 && N(x.k || '').includes(N(q))).slice(0, 4).map(x => R(x.t, { sub: x.c, icon: 'book' }, () => openTopic(ctx, x))))]; };
+  const run = () => { out.textContent = q || ''; out.parentNode?.classList.toggle('gph', !q); if (!q) { const l = get('app.search') || []; res.replaceChildren(...sec('Letzte Suchen', l.map(x => row(x, { icon: 'history', tap: () => { q = x; run(); } }))), ...(l.length ? [] : [h('div.empty', { style: 'height:200px' }, 'Suchen Sie nach Apps, Einstellungen, Kontakten, Zielen oder Themen im Bordbuch.')])); return; } const L = local(); res.replaceChildren(...L, h('div.sec', 'Ziele'), h('div.row', 'Suche läuft …')); clearTimeout(t); const k = ++tok; t = setTimeout(async () => { const d = q.length > 2 ? await search(q).catch(() => []) : []; if (k !== tok) return; res.lastChild.remove(); res.append(...(d.length ? d.slice(0, 6).map(p => R(p.name, { sub: p.sub || p.city, icon: 'pin' }, () => ctx.open('nav', null, { dest: p }))) : [h('div.row', 'Keine Ziele gefunden')])); }, 380); };
+  const kb = keys({ onkey: c => { q += c; run(); }, ondel: () => { q = q.slice(0, -1); run(); }, onok: () => { if (q) save(); el.classList.remove('typ'); }, okLabel: 'Suchen' }); const kd = e => { if (e.target.closest?.('input')) return; if (e.key === 'Backspace') q = q.slice(0, -1); else if (e.key === 'Escape') return ctx.back(); else if (e.key === 'Enter') { el.classList.remove('typ'); return; } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) q += e.key; else return; e.preventDefault(); e.stopPropagation(); run(); }; addEventListener('keydown', kd, true); cleanup(() => removeEventListener('keydown', kd, true));
+  const fld = tap(h('button.gsf.gph', { type: 'button' }, ico('search'), out, h('i.cur')), () => el.classList.add('typ')); const el = h('div.gs.typ', h('div.gsh', icoBtn('back', () => ctx.back(), 'bk', 'Zurück'), fld, icoBtn('mic', () => ctx.open('assistant'), '', 'Sprache')), h('div.card.gsr', scroller(res, { cls: 'inlist' })), h('div.sk', kb)); run(); return el;
+} });

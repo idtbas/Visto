@@ -1,0 +1,23 @@
+// Medien: Wiedergabe, Titelliste, Alben, eigene Dateien.
+import { register, APPS } from '../registry.js';
+import { get, set } from '../store.js';
+import { h, ico, tap, bind, row, scroller, icoBtn, mmss, pill, toggleEl, cleanup } from '../ui.js';
+import { listCard } from '../shell.js';
+import { cmd, TRACKS, coverSvg, addFiles, fileList } from '../media.js';
+import { cover, sourcePill, playBtn, progress } from './home.js';
+import { player } from './radio.js';
+
+const favT = () => get('media.fav').includes(get('media.title'));
+function playing(ctx) {
+  const t = h('h2'), a = h('p'), al = h('small'), p1 = h('span'), p2 = h('span'), f = tap(h('button.ib', { type: 'button', 'aria-label': 'Favorit' }), () => { const n = get('media.title'); set('media.fav', favT() ? get('media.fav').filter(x => x !== n) : [...get('media.fav'), n]); }), sh = icoBtn('shuffle', () => set('media.shuffle', !get('media.shuffle')), '', 'Zufall'), rp = icoBtn('repeat', () => { const o = ['aus', 'alle', 'titel']; set('media.repeat', o[(o.indexOf(get('media.repeat')) + 1) % 3]); }, '', 'Wiederholen');
+  bind(['media.title', 'media.artist', 'media.album'], () => { t.textContent = get('media.title'); a.textContent = get('media.artist'); al.textContent = get('media.album'); }); bind(['media.fav', 'media.title'], () => f.replaceChildren(ico(favT() ? 'starF' : 'star'))); bind('media.shuffle', () => sh.classList.toggle('act', get('media.shuffle'))); bind('media.repeat', () => { rp.classList.toggle('act', get('media.repeat') !== 'aus'); rp.dataset.n = get('media.repeat') === 'titel' ? '1' : ''; }); bind(['media.pos', 'media.dur'], () => { const d = get('media.dur'); p1.textContent = d ? mmss(get('media.pos')) : ''; p2.textContent = d ? '-' + mmss(Math.max(0, d - get('media.pos'))) : 'Live'; });
+  const q = h('div.list'); bind(['media.index', 'media.source'], () => { const l = get('media.source') === 'files' ? fileList() : TRACKS; q.replaceChildren(h('div.sec', 'Aktuelle Wiedergabe'), ...l.map((x, i) => row(x.t, { sub: x.a, on: i === get('media.index'), right: h('span.val', x.d ? mmss(x.d) : ''), tap: () => cmd('index', { i }) }))); });
+  return h('div.mpl', h('div.card.big', cover(), h('div.in', h('div.tt', t, a, al), h('div.tm2', p1, p2), progress(), h('div.ct', sh, icoBtn('prev', () => cmd('prev'), '', 'Zurück'), playBtn('pbig'), icoBtn('next', () => cmd('next'), '', 'Weiter'), rp), f), sourcePill(ctx)), h('div.card.q', scroller(q, { cls: 'inlist' })));
+}
+const tracks = ctx => h('div.rad', h('div.lft', listCard(h('div.list', TRACKS.map((x, i) => { const r = row(x.t, { icon: h('span.lg', { html: coverSvg(x.c) }), sub: `${x.a} · ${x.al}`, right: h('span.val', mmss(x.d)), tap: () => cmd('index', { i, s: 'usb' }) }); bind(['media.index', 'media.source'], () => r.classList.toggle('sel', get('media.source') === 'usb' && get('media.index') === i)); return r; })))), player(ctx));
+const albums = ctx => { const m = new Map(); TRACKS.forEach((x, i) => { if (!m.has(x.al)) m.set(x.al, { x, i }); }); return scroller(h('div.alb', [...m].map(([al, { x, i }]) => tap(h('button', { type: 'button' }, h('span.cov', { html: coverSvg(x.c) }), h('b', al), h('small', x.a)), () => { cmd('index', { i, s: 'usb' }); ctx.openTab('play'); })))); };
+function files(ctx) {
+  const inp = h('input', { type: 'file', accept: 'audio/*', multiple: true, style: 'display:none' }), list = h('div.list'); const draw = () => list.replaceChildren(...(fileList().length ? fileList().map((f, i) => row(f.t, { sub: f.a, icon: 'note', on: get('media.source') === 'files' && get('media.index') === i, right: h('span.val', f.d ? mmss(f.d) : ''), tap: () => { cmd('index', { i, s: 'files' }); draw(); } })) : [h('div.empty', { style: 'height:420px' }, 'Wählen Sie Musikdateien von diesem Gerät. Sie bleiben im Browser und werden nirgendwohin übertragen.')])); inp.onchange = () => { const n = addFiles(inp.files); inp.value = ''; setTimeout(draw, 300); draw(); if (n) { ctx.toast({ i: 'folder', t: n + ' Titel hinzugefügt' }); if (get('media.source') !== 'files') cmd('source', 'files'); } }; draw();
+  return h('div.rad', h('div.lft', { style: 'display:flex;flex-direction:column;gap:18px' }, h('div', { style: 'flex:1;position:relative' }, listCard(list)), pill([ico('plus'), 'Dateien auswählen'], () => inp.click(), 'navy.wide'), inp), player(ctx));
+}
+register('media', { label: 'Medien', icon: 'media', gear: ctx => ctx.settings('Ton', () => APPS.settings.pages.sound.defs(ctx)), tabs: [{ id: 'play', label: 'Wiedergabe', render: playing }, { id: 'titel', label: 'Titel', render: tracks }, { id: 'alben', label: 'Alben', render: albums }, { id: 'files', label: 'Eigene Dateien', render: files }] });

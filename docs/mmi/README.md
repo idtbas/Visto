@@ -1,0 +1,80 @@
+# MMI Simulator
+
+Nachbau der Audi-Bedienung des Modelljahrs 2026 („Digitale Bühne“) für einen Fahrsimulator zu Hause: 14,5-Zoll-MMI, 11,9-Zoll-Virtual-Cockpit, 10,9-Zoll-Beifahrerdisplay und Head-up. Alles ist per Touch bedienbar.
+
+**Inoffizieller, nicht kommerzieller Nachbau. Kein Produkt der AUDI AG und nicht mit ihr verbunden. Nicht für echte Fahrzeuge.** Symbole, Fahrzeugmodell und Grafiken sind selbst gezeichnet, es sind keine Audi-Dateien enthalten.
+
+## Starten
+
+| Zweck | So geht es |
+|---|---|
+| Ein Rechner | Einzeldatei bauen (siehe unten) und doppelklicken, oder den Ordner über einen beliebigen Webserver öffnen |
+| Mehrere Geräte im Heimnetz | `node server/bridge.mjs`, dann auf jedem Gerät die angezeigte Adresse öffnen |
+
+Benötigt einen aktuellen Browser, für die Brücke Node.js 20 oder neuer. Es gibt keine weiteren Abhängigkeiten.
+
+Die Startseite bietet die Displays an. Direkt geht es über die Adresse:
+
+| Adresse | Anzeige |
+|---|---|
+| `?display=mmi` | MMI-Touchdisplay mit Klimaleiste |
+| `?display=cockpit` | Audi virtual cockpit |
+| `?display=passenger` | Beifahrerdisplay |
+| `?display=stage` | alles zusammen, dazu Lenkrad und Pedale |
+| `?display=hud` (`&mirror=1`) | Head-up, optional für eine Spiegelscheibe |
+
+Fenster im selben Browser gleichen sich automatisch ab. Tippen mit drei Fingern schaltet Vollbild um. Antrieb, Ausstattung, Farbe und Fahrsignale stehen unter *Einstellungen → Simulator*.
+
+## Telemetrie
+
+Die Brücke nimmt Fahrdaten entgegen und stellt alle Displays auf „Telemetrie“ um.
+
+| Quelle | Einrichtung |
+|---|---|
+| Live for Speed, BeamNG.drive | OutGauge an diesen Rechner, Port 4444 (`--outgauge=`) |
+| Forza Motorsport, Forza Horizon | „Data Out“ an diesen Rechner, Port 5300 (`--forza=`) |
+| Assetto Corsa | `--ac=IP-des-Spielrechners` |
+| Euro Truck / American Truck Simulator | ets2-telemetry-server starten, dann `--ets2` (`--ets2=URL` für andere Adressen) |
+| Alles andere | JSON per `POST /api/telemetry` |
+
+```sh
+curl -X POST http://localhost:8080/api/telemetry -H 'content-type: application/json' \
+  -d '{"name":"Mein Sim","speed":88,"rpm":2400,"gear":4,"throttle":0.3,"limit":100}'
+```
+
+Felder: `speed` (km/h), `rpm`, `gear` (Zahl oder P/R/N/D), `throttle`, `brake` (0 bis 1), `steer` (-1 bis 1), `ax`, `ay` (g), `fuel` (0 bis 1), `battery` (%), `oil` (°C), `boost` (bar), `odo` (km), `limit`, `cruise`, `cruiseSet`, `handbrake`, `blinkL`, `blinkR`, `hazard`, `highbeam`, `ignition`, `pos` ([Länge, Breite]), `heading` (Grad).
+
+Die Brücke hat keine Anmeldung. Sie gehört ins Heimnetz, nicht ins offene Internet.
+
+## Was echt ist und was simuliert
+
+- **Echt (Internet nötig):** Karte und Satellitenbild, Routen, Zielsuche, Wetter, Online-Radio. Ohne Netz bleiben eine Grundkarte und eine Beispielroute Ingolstadt–München.
+- **Echt im Gerät:** eigene Musikdateien, Sprachbedienung und Ansagen, soweit der Browser sie anbietet. Die Spracherkennung mancher Browser läuft über deren Anbieter.
+- **Simuliert:** Telefon und Nachrichten, CarPlay und Android Auto, Verkehrslage, Assistenz- und Parkfunktionen, UKW, Apps im Store (außer Wetter, Video, Vier in Reihe, Notizen).
+
+## Genauigkeit
+
+Aufbau, Farben, Proportionen und Funktionsumfang folgen veröffentlichten Fotos, Pressetexten und Anleitungen. Drei Einschränkungen:
+
+- Wo es keine deutsche Quelle gab, sind Menütexte eigene Übersetzungen.
+- Pixelmaße sind aus Fotos abgeleitet, Audi veröffentlicht sie nicht vollständig.
+- Tiefe Untermenüs stützen sich teils auf die Anleitung der direkten Vorgängerversion.
+
+Quellen:
+
+- Audi: [Updates für fünf Audi Baureihen (16916)](https://www.audi.com/de/medieninformationen/updates-fuer-fuenf-audi-baureihen-noch-mehr-emotionen-komfort-und-features-16916), [Bildalbum 3016](https://www.audi.com/en/images/album/updates-for-five-audi-model-series-more-emotion-comfort-and-features-in-store-3016), [Technik-Lexikon: Bedienung und Displays (16948)](https://www.audi.com/en/audi-technology-lexicon-7180/user-operation-displays-and-infotainment-16948), [Q6 e-tron: Anzeige- und Bedienkonzept (15941)](https://www.audi.com/en/the-audi-q6-e-tron-electric-mobility-on-a-new-level-15929/experience-digitalization-new-display-and-operating-concept-15941), dazu die Mitteilungen 16771, 17012, 17903, 18007, 18145 und 18329
+- Audi of America: [Meldung 660](https://media.audiusa.com/releases/660), [Meldung 666](https://media.audiusa.com/releases/666)
+- Berichte mit Fotos: [Motoring Chronicle](https://motoringchronicle.com/2026-model-year-audi-a5-and-q5-see-significant-digital-design-technology-and-dynamic-enhancements/), [Conceptcarz](https://www.conceptcarz.com/a59781/2026-model-year-audi-a5-q5.aspx), [The Modern Daily](https://themoderndaily.com/audi-unveils-2026-a6-tfsi-refresh-featuring-digital-stage-experience/)
+- Menüpfade (Vorgängerstand): [mycarusermanual.com](https://www.mycarusermanual.com/audi/a5/4-door/2025-2026/touch-display)
+
+## Einzeldatei bauen
+
+```sh
+npm i --no-save esbuild && node tools/bundle.mjs mmi-simulator.html
+```
+
+## Daten und Lizenzen
+
+Karten © OpenStreetMap-Mitwirkende (ODbL) über OpenFreeMap/OpenMapTiles, Satellitenbild Esri World Imagery, Routen OSRM, Zielsuche Photon (Komoot), Wetter Open-Meteo (CC BY 4.0), Sender radio-browser.info, Grundkarte Natural Earth (gemeinfrei). MapLibre GL JS (BSD-3-Clause), three.js (MIT), Schrift Encode Sans (OFL), Lizenztexte in `vendor/` und `fonts/`.
+
+Beim Benutzen gehen Kartenausschnitt, Suchtext und simulierte Position an diese Dienste. Unter *Einstellungen → Verbindungen* lässt sich die Datenverbindung abschalten.
