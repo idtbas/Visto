@@ -55,20 +55,20 @@ export const MOVES = {
     const cr = .34, A = .62, ld = .5, c = crouch(t, cr, A, ld), a = air(t, cr, A, .46), up = S(a.a * P), q = {};
     Object.assign(q, { leftUpperLeg: [-58 * c - 30 * up, 4, 5], rightUpperLeg: [-58 * c + 6 * up, -4, -5], leftLowerLeg: [98 * c + 62 * up, 0, 0], rightLowerLeg: [98 * c + 40 * up, 0, 0], leftFoot: [-40 * c + 34 * up, 5, -4], rightFoot: [-40 * c + 34 * up, -5, 4], spine: [16 * c - 6 * up, 0, 0], chest: [10 * c - 6 * up, 0, 0], head: [-14 * c - 6 * up, 0, 0] });
     arms(q, [t < cr ? 46 * c : -20 * up, 0, -72 + 116 * up], [0, -24 - 14 * up, 0], [t < cr ? 46 * c : -20 * up, 0, 72 - 116 * up], [0, 24 + 14 * up, 0]);
-    return { q, y: a.y, w: t < cr ? ez(t / .14) : 1 - ez((t - 1.24) / .22), x: up > .1 ? 'froh' : '', hit: cr + A };
+    return { q, arm: .8 * ez(t / .26) * (1 - ez((t - cr - A - .10) / .34)), y: a.y, w: t < cr ? ez(t / .14) : 1 - ez((t - 1.24) / .22), x: up > .1 ? 'froh' : '', hit: cr + A };
   } },
   salto: { label: 'Salto', g: 'akro', once: 1, T: 1.72, f: (t) => {
     const cr = .40, A = .78, ld = .5, c = crouch(t, cr, A, ld), a = air(t, cr, A, .92), u = a.a, tuck = ez((u - .10) / .20) * (1 - ez((u - .62) / .24)), auf = S(cl(u / .3) * P / 2) * (1 - tuck), rise = auf * (1 - ez((u - .84) / .16)), up = auf * (1 - ez((t - cr - A + .14) / .34)), q = {}; // Arme sinken erst mit der Landung
     const leg = [-62 * c - 112 * tuck + 6 * rise, 0, 3], knee = [102 * c + 126 * tuck + 6 * rise, 0, 0];
     Object.assign(q, { leftUpperLeg: leg, rightUpperLeg: [leg[0], 0, -3], leftLowerLeg: knee, rightLowerLeg: knee.slice(), leftFoot: [-40 * c + 30 * (tuck + rise), 4, -3], rightFoot: [-40 * c + 30 * (tuck + rise), -4, 3], spine: [18 * c + 20 * tuck - 10 * rise, 0, 0], chest: [10 * c + 12 * tuck - 8 * rise, 0, 0], neck: [-6 * c + 12 * tuck, 0, 0], head: [-12 * c - 10 * rise, 0, 0] });
     const x = t < cr ? 52 * c : -58 * tuck - 10 * up; arms(q, [x, 0, -72 + 128 * up + 8 * tuck], [0, -16 - 62 * tuck, 0], [x, 0, 72 - 128 * up - 8 * tuck], [0, 16 + 62 * tuck, 0]);
-    return { q, y: a.y, free: a.free, pitch: -360 * (u < 1 ? mix(u, ez(u), .55) : 1) * (t > cr ? 1 : 0), w: t < cr ? ez(t / .14) : 1 - ez((t - 1.46) / .26), hl: 'locker', x: 'ernst', hit: cr + A };
+    return { q, arm: ez(t / .30) * (1 - ez((t - cr - A - .10) / .34)), y: a.y, free: a.free, pitch: -360 * (u < 1 ? mix(u, ez(u), .55) : 1) * (t > cr ? 1 : 0), w: t < cr ? ez(t / .14) : 1 - ez((t - 1.46) / .26), hl: 'locker', x: 'ernst', hit: cr + A };
   } },
   schraube: { label: 'Schraube', g: 'akro', once: 1, T: 1.62, f: (t) => {
     const cr = .38, A = .72, ld = .5, c = crouch(t, cr, A, ld), a = air(t, cr, A, .66), u = a.a, tw = S(cl(u) * P), q = {};
     Object.assign(q, { leftUpperLeg: [-58 * c - 26 * tw, 0, 3 - 3 * tw], rightUpperLeg: [-58 * c + 2 * tw, 0, -3 + 3 * tw], leftLowerLeg: [98 * c + 58 * tw, 0, 0], rightLowerLeg: [98 * c + 10 * tw, 0, 0], leftFoot: [-40 * c + 40 * tw, 4, -4], rightFoot: [-40 * c + 40 * tw, -4, 4], hips: [0, -26 * c, 0], spine: [14 * c - 4 * tw, -16 * c, 0], chest: [8 * c, -12 * c, 0], head: [-10 * c, 20 * c, 0] });
     arms(q, [mix(24 * c, -84, tw), 0, mix(-66, -52, tw)], [0, mix(-26, -118, tw), 0], [mix(24 * c, -84, tw), 0, mix(66, 52, tw)], [0, mix(26, 118, tw), 0]);
-    return { q, y: a.y, free: a.free, yaw: 720 * ez(u) * P / 180, w: t < cr ? ez(t / .14) : 1 - ez((t - 1.38) / .24), hl: 'faust', x: 'ernst', hit: cr + A };
+    return { q, arm: ez(t / .28) * (1 - ez((t - cr - A - .08) / .32)), y: a.y, free: a.free, yaw: 720 * ez(u) * P / 180, w: t < cr ? ez(t / .14) : 1 - ez((t - 1.38) / .24), hl: 'faust', x: 'ernst', hit: cr + A };
   } },
   drehen: { label: 'Pirouette', g: 'akro', once: 1, T: 1.35, f: (t) => {
     const u = S(cl(t / 1.35) * P), q = { leftUpperLeg: [-6 * u, 0, 3], leftLowerLeg: [12 * u, 0, 0], leftFoot: [6 * u, 5, -3], rightUpperLeg: [-46 * u, -34 * u, -2], rightLowerLeg: [104 * u, 0, 0], rightFoot: [36 * u, 0, 2], spine: [-3 * u, 0, 0], head: [-3 * u, 0, 0] };

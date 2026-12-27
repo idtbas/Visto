@@ -9,7 +9,7 @@ const Q = () => new THREE.Quaternion(), V = (x = 0, y = 0, z = 0) => new THREE.V
 const LIMB = { arm: ['UpperArm', 'LowerArm', 'Hand'], leg: ['UpperLeg', 'LowerLeg', 'Foot'] };
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), a6 = V(), b1 = Q(), b2 = Q(), b3 = Q();
 
-const WEGE = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) WEGE.push([x, y, z]);
+const ARMIERT = { gehen: [0, .35], joggen: [0, .45], boxen: [.45, .15], tritt: [0, .5], reden: [0, .25], schreck: [.55, .25], tanzen: [0, .5], lachen: [0, .2] }, WEIT = [['rightShoulder', [0, 0, 0]], ['rightUpperArm', [-6, 0, 16]], ['rightLowerArm', [0, 10, 0]], ['rightHand', [0, 0, 0]]], WEGE = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) WEGE.push([x, y, z]);
 const WAFFE = { katana: [-.115, .82, .020], gross: [-.20, 1.02, .045], stab: [-.52, .74, .016] }; // laengs der Faust: von, bis, halbe Dicke (gear.js)
 export class Rig {
   constructor(fig) { this.f = fig; this.auf = new Auflage(fig); this.pose = 'stand'; this.play = null; this.fade = 1; this.fadeT = .5; this.y = 0; this.lift = 0; this.m = [0, 0]; this.yaw = 0; this.up = 0; this.air = 0; this.free = 0; this.cl = [0, 0]; this.speed = 1; this.amp = 1; }
@@ -36,6 +36,9 @@ export class Rig {
       if (p) {
         const mv = move(p.name, p.t, p.loop), B = this.f.pre.B; const w = mv.w, k = this.amp, bs = this.f.d.bones;
         for (const n in mv.q) if (B[n] !== undefined) { const e = mv.q[n]; quat(k === 1 ? e : e.map((v, i) => { const s = this.stand(n, i); return s + (v - s) * k; }), b1); G[B[n]].slerp(b1, w); }
+        if (this.f.grip) { // mit Waffe: Schwertarm weiter vom Koerper weg, beim Chibi (grosser Kopf) noch etwas mehr
+          const a = ARMIERT[p.name], k = mv.arm ?? (a ? (a[0] + a[1] * this.f.p.chibi / 100) * w : 0); if (k > 0) for (const [n, e] of WEIT) G[B[n]].slerp(quat(e, b1), k);
+        }
         if (mv.hl) for (let i = 0; i < bs.length; i++) if (isFinger(bs[i])) G[i].slerp(quat(fingerRot(bs[i], mv.hl, mv.hr), b1), w);
         const h = this.f.height / 1.72; r = { ...r, ...mv, y: (P.y || 0) * (1 - w) + (mv.y || 0) * h * (mv.once ? 1 : 1), free: (mv.free || 0), m: P.m || [0, 0], yaw: mv.yaw || 0 };
         if (mv.end) { this.setMove(null); this.onend?.(); }

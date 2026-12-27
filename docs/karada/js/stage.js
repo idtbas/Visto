@@ -76,7 +76,7 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   }
   solve(dt) { // dist = sichtbare Hoehe in Metern
     const t = this.target(); if (this.ft < 1) { this.ft = Math.min(1, this.ft + dt / .7); const e = ease(this.ft), f = this.from; for (const k of ['dist', 'ty', 'tx', 'tz']) this[k] = f[k] + (t[k] - f[k]) * e; } else { const s = 1 - Math.exp(-dt * 9); for (const k of ['dist', 'ty', 'tx', 'tz']) this[k] = (this[k] ?? t[k]) + (t[k] - (this[k] ?? t[k])) * s; }
-    const { cam, w, h, inset } = this, vis = Math.max(80, h - inset.top - inset.bottom); const fov = 20 * Math.PI / 180, span = (this.dist / this.zoom) * (h / vis), asp = w / h, need = span, D = need / 2 / Math.tan(fov / 2);
+    const { cam, w, h, inset } = this, vis = Math.max(80, h - inset.top - inset.bottom); const fov = (this.fov || 20) * Math.PI / 180; const span = (this.dist / this.zoom) * (h / vis), asp = w / h, need = span, D = need / 2 / Math.tan(fov / 2); cam.fov = this.fov || 20;
     const cy = this.ty + (this.py || 0), x = this.tx + (this.px || 0), z = this.tz; cam.position.set(x, cy + Math.sin(this.ph) * D, z + Math.cos(this.ph) * D); cam.lookAt(x, cy, z); cam.aspect = asp; cam.near = Math.max(.05, D - 2.4); cam.far = D + 4; cam.setViewOffset(w, h, 0, Math.round((inset.bottom - inset.top) / 2), w, h); cam.updateMatrixWorld(true); this.span = need;
   }
   lights() { const a = this.light, y = this.lightH; U.uLight.value.set(Math.sin(a), y, Math.cos(a)).normalize(); const b = Math.PI * .80 * (this.light < 0 ? 1 : -1); U.uRimDir.value.set(Math.sin(b), .25, Math.cos(b)).normalize(); U.uCam.value.copy(this.cam.position);
