@@ -56,7 +56,12 @@ export const stat = { k: 0, g: 0, hart: 0 };
 const BK = SLIDERS.filter((s) => !['gesicht', 'augen', 'haare'].includes(s.group)).map((s) => s.id), FK = [...SLIDERS.filter((s) => ['gesicht', 'augen'].includes(s.group)).map((s) => s.id), 'fat', 'mass', 'chibi'], key = (q, l) => { let s = ''; for (const k of l) s += q[k] + ','; return s; }, NEU = defaults(), TYP = [1, 0, 0, 0, 0, 0, 0, 0];
 /** Regler -> anatomisch stimmige Regler. Liegt alles im gruenen Bereich, bleibt jeder Wert genau wie eingestellt.
  *  pre: Grundfigur, w: Gewichte des Gesichtstyps. Liefert q und dazu gleich die fertig geformte Figur (v, def, sc, es, J, bp, hv) */
+/** Anmut und Feine Zuege: zwei Regler, die viele kleine Masse gemeinsam bewegen (nur Frauen). Werte bei Stellung 50 */
+const ANMUT = { head: -10, legL: 20, thigh: -13, thighO: -17, thighI: 5, calf: -10, knee: -7, ankle: -5, upperArm: -15, foreArm: -12, wrist: -10, hand: -14, fingerW: -8, foot: -13, footW: -12, shoulder: -7, chestW: -5, neckL: 15, neckW: -14, waist: -13, flank: -5, torsoL: -5, posture: 8, mass: -5, defi: -3 };
+const ZUEGE = { eyeS: 7, eyeH: 5, eyeA: 3, lash: 24, lineW: 18, iris: 6, jawW: -10, chinW: -9, cheek: -4, nose: -12, lips: 15, browT: -8 };
+export function anmut(p) { if (p.base !== 'f') return p; const g = (p.grace ?? 50) / 50, z = (p.schoen ?? 50) / 50, k = 1 - (p.chibi || 0) / 100 * .8, r = 1 - Math.max(0, Math.min(1, ((p.fat || 0) - 30) / 70)) * .5; if (!g && !z) return p; const o = { ...p }, dazu = (T, s) => { for (const i in T) { const b = byId[i]; o[i] = Math.max(b.min, Math.min(b.max, (p[i] ?? b.def) + T[i] * s)); } }; if (g) dazu(ANMUT, g * k * r); if (z) dazu(ZUEGE, z * (1 - (p.chibi || 0) / 100 * .5)); return o; }
 export function natural(p, pre, w = TYP) {
+  p = anmut(p);
   const m = p.base === 'm', B = prep(m ? 'm' : 'f'), F = prep(m ? 'M' : 'F', true), q0 = ease(p, B); if (!pre) return { q: ease(q0, F) };
   const n = pre.n, N = (pre.nat ??= { hv: new Float32Array(pre.hn * 3), z: new Map(), g: new Map(), kf: '', t: 0, tab: Array.from({ length: 8 }, () => ({ k: '', t: 0, v: new Float32Array(n * 3), def: new Float32Array(n), bp: new Float32Array(n * 3) })) }); // tab: die letzten geformten Koerper
   const head = (q) => { const k = w.join() + key(q, FK); if (k !== N.kf) { N.kf = k; N.es = sculptHead(pre, q, w, {}, N.hv); N.fm = null; } return (N.fm ??= faceMeasure(pre, N.hv)); };

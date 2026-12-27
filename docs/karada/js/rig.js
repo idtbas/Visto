@@ -190,7 +190,7 @@ export class Rig {
   }
   /** haengende Arme weichen Huefte, Bauch und Rock aus */
   clear(now) {
-    const f = this.f, c = f.phys.caps, p = f.p, rq = f.root.getWorldQuaternion(Q()), wd = Math.max(c[0].E.x + c[0].ra, c[1].E.x + c[1].ra, c[2].E.x + c[2].ra - .02), more = .040 + (p.waistw === 'rock' ? .085 : p.waistw === 'mantel' ? .045 : 0) + (p.bottom === 'shorts' ? .018 : 0), hy = f.J[1] + this.lift;
+    const f = this.f, c = f.phys.caps, p = f.p, rq = f.root.getWorldQuaternion(Q()), wd = Math.max(c[0].E.x + c[0].ra, c[1].E.x + c[1].ra, c[2].E.x + c[2].ra - .02), more = .040 + (p.waistw === 'rock' ? .085 : p.waistw === 'stift' ? .030 : p.waistw === 'mantel' ? .045 : 0) + (p.bottom === 'shorts' ? .018 : 0), hy = f.J[1] + this.lift;
     ['left', 'right'].forEach((n, i) => { const sg = i ? -1 : 1, up = this.bone(n + 'UpperArm'), u = f.root.worldToLocal(up.getWorldPosition(a1)), v = f.root.worldToLocal(this.bone(n + 'Hand').getWorldPosition(a2)), L = u.y - v.y, low = ss(.10, -.02, v.y - hy) * ss(.24, .10, Math.abs(v.z)) * ss(.2, .35, L), need = Math.max(0, wd + more - v.x * sg) * low, a = Math.min(.6, Math.atan2(need, Math.max(.2, L))); this.cl[i] += (a - this.cl[i]) * (now ? 1 : .35); if (this.cl[i] < .002) return; b1.setFromAxisAngle(AZ, sg * this.cl[i]).premultiply(rq).multiply(b2.copy(rq).invert()); up.parent.getWorldQuaternion(b2); b1.premultiply(b3.copy(b2).invert()).multiply(b2); up.quaternion.premultiply(b1); up.updateMatrixWorld(true); });
   }
   /** tiefster Punkt von Sohlen und Koerper (Gruppenkoordinaten) */

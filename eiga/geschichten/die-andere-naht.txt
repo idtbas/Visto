@@ -1,0 +1,297 @@
+titel: Die andere Naht
+untertitel: もうひとつの縫い目
+akzent: #e0a24a
+
+// Alle Figuren sind erwachsen: Noah ist 27, Valentin 29, Helena 41, Ada war 30.
+figur Noah = mann, haar kurz #6b4a38, augen gruen, groesse 181, oben weste #26433f weiss, krawatte schwarz, unten hose #23262e, schuhe stiefel dunkelbraun, farbe #7fd0b0
+form Noah frau = frau, stil elegant, groesse 169, stimme hoch, name Noa
+form Noah kostuem = frau, stil elegant, neue kleidung, groesse 169, stimme hoch, name Noa
+figur Valentin = mann, haar undercut blond, augen blau, groesse 186, oben lang dunkelrot, unten hose schwarz, schuhe stiefel schwarz, farbe #ffb35c
+figur Helena = helena, brille rund, farbe #a9b6ff
+figur Ada = viola, ohne waffe, haar wellen #1f1a24, augen gold, oben bluse creme gold, rock dunkelgruen midi, farbe #e0a24a
+
+# anfang: Die Weste
+@ stadt, nacht, regen, look melancholie, musik nacht
+* ort, titel logo "Die andere Naht" "もうひとつの縫い目"
+Das Stadttheater hat dreihundert Sitze, zwei Geister und einen Schneider.
+(totale) Die Geister kommen pünktlich. Der Schneider macht Überstunden.
+@ zimmer, nacht, luft staub, look kino, atmo regen
+(ort tisch) Mein Atelier liegt unter der Bühne. Hier wird enger gemacht, was gestern noch passte.
+@ Noah mitte
+Noah (muede, halbnah): Letzter Karton. Dann ist Feierabend.
+Noah (hand, blick unten): „Fundus 1926. Nicht umnähen.“
+Noah (laecheln, nah): Das ist das Unhöflichste, was man einem Schneider hinschreiben kann.
+(haende Noah, greifen) Darin lag eine Weste. Dunkelgrün, goldene Knöpfe. Kein einziger Faden war lose.
+Noah (staunen, gross): Diese Naht … die ist nicht genäht. Die ist gewachsen.
+? Und jetzt?
+- Anprobieren. Natürlich. -> anprobe | neugier +1
+- Erst das Etikett lesen. -> etikett | sorgfalt +1
+
+# etikett
+Noah (ernst, blick unten, nah): Innen steht etwas. Mit der Hand gestickt.
+(haende Noah) „Für die, die ich auch bin. A.“
+Noah (frech, halbnah): Hallo, A. Ich leihe sie mir nur kurz.
+-> anprobe
+
+# anprobe
+Noah (laecheln, bund): Sitzt wie angegossen. Unheimlich.
+(ort fenster, ton gong) Oben schlug die Bühnenuhr Mitternacht. Sie geht seit dreißig Jahren nicht mehr.
+@ musik geheimnis
+Noah (staunen, haende, 8% frau): Warum kribbeln mir die Finger?
+Noah (staunen, gross, 16% frau): Das … sind nicht meine Hände.
+(haende Noah, betrachten) Sie waren schmaler. Die Schwiele vom Fingerhut war weg.
+Noah (angst, halbnah, aermel, 28% frau): Und die Ärmel werden länger. Nein. Ich werde kürzer.
+Noah (schock, taumeln, 40% frau, ton puls): Der Tisch war eben noch niedriger!
+(ruecken Noah) Meine Schultern rutschten nach innen, als hätte jemand an einem Faden gezogen.
+Noah (angst, hals, nah, 52% frau): Meine Stim… meine Stimme?
+Noah (staunen, straehne, gross, 66% frau): Und wem gehören diese Haare?
+Noah (schock, gesicht, gross, 80% frau): Das Kinn. Die Wangen. Alles eine Größe feiner.
+@ Noah wird frau
+(gross Noah, ton funkeln, glanz) Dann war es still. So still, wie es nur nach einem Reißverschluss ist.
+Noah (angst, blick unten, haende): Ruhig. Du bist Schneider. Erst messen, dann schreien.
+Noah (ruft, nah, schreck): …Gemessen! AAAH!
+@ Noah spiegel
+(spiegel Noah, betrachten) Der Anprobespiegel lügt nie. Das war bisher sein größter Vorzug.
+Noah (staunen, spiegel, gesicht): Das ist nicht irgendeine Frau.
+Noah (denkt, gross): Das sind meine Augen. In einem Gesicht, das ich nie gesehen habe. Und trotzdem kenne.
+Noah (verlegen, bund, halbnah): Die Hose hält nur noch aus Höflichkeit.
+? Der Schneider in mir meldet sich.
+- Gürtel enger, Ärmel hoch. Weiter. -> stecken | mut +1
+- Zurück! Weste aus, sofort! -> ausziehen
+
+# ausziehen
+Noah (entschlossen, greifen, nah): Runter damit. Knopf auf, fertig.
+Noah (schock, gross): Die Knöpfe gehen nicht auf.
+(haende Noah) Es gab keine Knopflöcher mehr. Nur noch Naht.
+-> stecken
+
+# stecken
+Noah (ernst, aermel, halbnah): Sieben Zentimeter zu viel am Arm. Sechs am Bund.
+Noah (laecheln, haende): Drei Nadeln, ein Gürtel. Ich habe schon Könige enger gemacht.
+(totale) Zum ersten Mal in meinem Leben war ich mein eigener Kunde.
+@ Valentin tisch
+Valentin (froh, ton tuer, halbnah): Noah? Ich habe Nudeln! Und einen Riss im …
+Valentin (staunen, nah): … Oh. Verzeihung. Ich suche den Schneider.
+Noah (angst, gross): Steht vor dir.
+Valentin (lachen, halbnah): Sehr gut. Wo ist er?
+? Valentin ist mein ältester Freund. Er glaubt an Horoskope und an Nudeln.
+- Etwas sagen, das nur ich weiß. -> beweis | vertrauen +1
+- „Ich bin seine Cousine.“ -> cousine
+
+# beweis
+Noah (entschlossen, nah): Premiere, letzter Winter. Du hattest Lampenfieber und hast in den Hut von König Lear geweint.
+Valentin (schock, gross): Das weiß nur …
+Noah (laecheln, zweier): Ich habe den Hut gewaschen. Zweimal.
+Valentin (staunen, nah): Noah?
+Noah (nicken, halbnah): Im Moment eher Noa. Ohne h. Es wurde irgendwo unterwegs enger gemacht.
+-> nudeln
+
+# cousine
+Noah (laecheln, halbnah): Ich bin seine … Cousine. Noa.
+Valentin (froh, nah): Freut mich! Er hat nie eine Cousine erwähnt.
+Noah (genervt, gross): Er erwähnt auch nie, dass du ihm noch vierzig Euro schuldest.
+Valentin (staunen, gross): …
+Valentin (ernst, nah): Zweiunddreißig. Und das weiß nur einer.
+Noah (seufzen, halbnah): Mist.
+-> nudeln
+
+# nudeln: Zwei Portionen
+@ musik alltag, Noah bett, Valentin tisch
+(totale) Wir aßen die Nudeln schweigend. Manche Gespräche brauchen eine Grundlage.
+Valentin (ernst, nah): Tut es weh?
+Noah (denkt, blick unten, nah): Tut es weh? Komisch. Das hatte ich mich selbst noch gar nicht gefragt.
+Noah (laecheln, halbnah): Nein. Es ist wie … ein Mantel, der zu warm aussieht und genau richtig ist.
+Valentin (verlegen, haar, nah): Darf ich etwas Dummes sagen?
+Noah (frech, nah): Seit elf Jahren.
+Valentin (laecheln, gross): Du sitzt da genau wie immer. Ellenbogen auf dem Knie, Nudel am Kinn.
+(gross Noah, staunen) Ich wischte mir das Kinn ab. Es war ein anderes Kinn. Aber dieselbe Nudel.
+Noah (ernst, halbnah): Da stand ein Name in der Weste. A., neunzehnhundertsechsundzwanzig.
+Valentin (denkt, nah): Helena weiß so etwas. Helena weiß alles.
+@ alle weg
+(himmel) In dieser Nacht schlief ich keine Minute. Neue Schultern liegen anders.
+
+# helena: Probe
+@ dach, morgen, klar, musik alltag, atmo voegel, look kino
+* ort, titel karte "Zweiter Tag" "Noch neun Stunden bis zur Premiere"
+@ Helena zaun, Noah mitte
+Helena (ernst, halbnah): Sie tragen meine Weste.
+Noah (staunen, nah): Ihre?
+Helena (laecheln, nah): Die des Hauses. Ich leite dieses Theater seit zwölf Jahren. Vorher habe ich unterrichtet. Man erkennt Schüler, die etwas verschweigen.
+Noah (seufzen, nah): Ich bin siebenundzwanzig.
+Helena (laecheln, gross): Genau das sagen sie dann alle.
+Helena (ernst, halbnah): Sie gehörte Ada Morgenstern. Schneiderin. Und jeden Abend, von acht bis elf, stand Adam Morgenstern auf der Bühne.
+Noah (staunen, gross): Ihr Bruder?
+Helena (nein, nah): Sie hatte keinen Bruder.
+(himmel, ton glocke) Über der Stadt läuteten die Glocken. Ich hörte sie kaum.
+Noah (denkt, haende, betrachten): „Für die, die ich auch bin.“
+Helena (ernst, nah): Die Weste gibt nur, was schon da ist. Sie zwingt niemanden. Sie fragt.
+Noah (angst, gross): Und wenn man nicht antwortet?
+Helena (ernst, gross): Dann fragt sie heute um Mitternacht ein letztes Mal. Was Sie dann sind, bleiben Sie.
+? Helena hielt mir einen Kleidersack hin.
+- Annehmen. -> kostuem | mut +1
+- Ablehnen. Ich nähe mir selbst etwas. -> selbst | sorgfalt +1
+
+# kostuem
+Helena (laecheln, zeigen, halbnah): Von mir. Aus einer Zeit, in der ich mich beweisen musste. Stecken Sie es ab.
+-> anzug
+
+# selbst
+Noah (entschlossen, nah): Danke. Aber meine Haut nähe ich mir selbst zurecht.
+Helena (lachen, halbnah): Das, junge Dame, ist die erste richtige Antwort heute.
+-> anzug
+
+# anzug: Maß nehmen
+@ zimmer, tag, klar, musik romanze, luft staub, alle weg
+(ort tisch) Stoff verzeiht nichts. Aber er hört zu.
+@ Noah mitte
+Noah (ernst, haende): Schulter: vier schmaler. Taille: höher. Ärmel: neu denken.
+(haende Noah) Elf Jahre lang habe ich gelernt, was ein Kleidungsstück verschweigen soll.
+Noah (denkt, blick unten, nah): Heute soll es zum ersten Mal etwas sagen.
+@ Noah wird kostuem, Noah spiegel
+(spiegel Noah, glanz, ton auftritt) Der letzte Stich saß.
+Noah (staunen, spiegel, betrachten): …
+Noah (laecheln, gross): Hallo, Noa.
+Noah (weinen, laecheln, gross): Warum sieht das aus wie eine Heimkehr?
+@ Valentin tisch
+Valentin (froh, ton tuer, halbnah): Der Vorhang klemmt, die Souffleuse streikt, und ich …
+Valentin (staunen, gross, zeichen herz): … habe meinen Text vergessen.
+Noah (frech, nah): Du hast in diesem Stück gar keinen Text. Du bist der Baum.
+Valentin (verlegen, haar, nah): Dann hat der Baum ihn vergessen.
+? Er sah mich an wie jemand, der etwas sagen will.
+- „Sag schon.“ -> sagschon | vertrauen +1
+- „Hilf mir mit dem Vorhang.“ -> vorhang
+
+# sagschon
+Valentin (ernst, nah): Ich habe Angst, dass ich heute Abend meinen besten Freund verliere.
+Noah (ernst, gross): Und wenn du ihn nicht verlierst? Wenn er nur anders heißt?
+Valentin (laecheln, gross): Dann lerne ich den Namen. Ich bin Schauspieler. Namen kann ich.
+-> vorhang
+
+# vorhang: Premiere
+@ stadt, abend, klar, musik spannung, look kino, alle weg
+* ort, titel karte "Premiere" "20 Uhr"
+(totale) Dreihundert Sitze. Dreihundertzwölf Menschen. Helena hatte Stühle aus der Kantine geholt.
+@ leere, nacht, luft staub, atmo raum, Noah mitte
+(totale Noah) Hinter dem Vorhang ist es dunkler als irgendwo sonst.
+Valentin (angst, halbnah): Noa! Unser Hauptdarsteller hat Fieber. Neununddreißig acht.
+Noah (staunen, nah): Und die Zweitbesetzung?
+Valentin (verlegen, gross): … ist der Baum.
+Noah (denkt, gross): Ich kenne jedes Wort. Ich habe das Stück achtzigmal vom Nähtisch aus gehört.
+? Der Vorhang hebt sich in vierzig Sekunden.
+- Ich gehe raus. -> buehne | mut +2
+- Valentin, du schaffst das. -> baum | vertrauen +1
+
+# buehne
+Noah (entschlossen, gehen, ruecken): Licht auf mich. Den Rest mache ich.
+(totale Noah, ton gong, glanz) Das Licht war warm und kannte mich nicht. Es war mir egal.
+Noah (ruft, zeigen, frosch): „Fragt mich nicht, wer ich gestern war! Fragt, wer heute vor euch steht!“
+(gross Noah, ton applaus) So stand es im Text. Zum ersten Mal war es keine Rolle.
+@ musik weite
+Noah (weinen, froh, gross): …
+(totale, federn) Sie standen auf. Alle dreihundertzwölf.
+-> mitternacht
+
+# baum
+Noah (laecheln, hand, zweier): Schau mich an. Du hast Königen in den Hut geweint. Das hier ist nur Text.
+Valentin (entschlossen, nah): Bleibst du in der Gasse?
+Noah (nicken, gross): Ich halte die Nadel. Du hältst den Satz.
+(totale Valentin, ton applaus) Er war großartig. Ich habe jede Zeile stumm mitgesprochen.
+Noah (denkt, blick weg, gross): Und irgendwo in der dritten Reihe saß eine Frau, die vor hundert Jahren gestorben ist. Und nickte.
+-> mitternacht
+
+# mitternacht: Zwölf Schläge
+@ zimmer, nacht, klar, luft funken, musik geheimnis, look traum, alle weg
+(ort spiegel) Fünf vor zwölf. Der Spiegel war beschlagen. Von innen.
+@ Noah spiegel
+Noah (angst, spiegel): Ada?
+@ Ada fenster
+Ada (laecheln, halbnah, glanz): Sie haben das Etikett gelesen. Die meisten schneiden es heraus.
+Noah (staunen, nah): Sie waren Adam.
+Ada (nicken, nah): Von acht bis elf. Und Ada von elf bis acht. Die Leute wollten immer wissen, was davon das Kostüm war.
+Noah (ernst, gross): Und?
+Ada (lachen, gross): Das Theater.
+Ada (ernst, nah): Ich habe Ihnen nichts angezogen, was nicht schon in Ihnen hing. Aber ich nähe nie ohne Auftrag zu.
+(gross Noah, ton gong) Der erste Schlag.
+Ada (ernst, hand, halbnah): Also, Kollege. Kollegin. Wie soll ich säumen?
+? Zwölf Schläge. Eine Antwort.
+- „Ich bleibe Noa.“ -> bleiben
+- „Ich möchte zurück.“ -> zurueck
+- „Beides. Wie Sie.“ -> beides | wenn mut >= 2
+- „Und was wird aus Ihnen, Ada?“ -> ada | wenn sorgfalt >= 1
+
+# bleiben
+Noah (entschlossen, gross): Ich habe mein Leben lang für andere Maß genommen. Das hier ist meins.
+Ada (laecheln, nah): Dann ist es keine Verwandlung mehr. Dann ist es nur noch ein guter Schnitt.
+(haende Noah, glanz) Die goldenen Knöpfe lösten sich. Ganz leicht. Ich hätte die Weste ausziehen können.
+Noah (froh, gross): Ich lasse sie an.
+@ dach, morgen, klar, musik weite, look sommer, alle weg
+@ Noah zaun, Valentin mitte
+Valentin (laecheln, halbnah): Guten Morgen, Noa. Ohne h.
+Noah (lachen, nah): Du hast geübt.
+Valentin (verlegen, gross): Vor dem Spiegel. Achtzigmal.
+(vogel) Unten wurde die Stadt wach. Sie sah genauso aus wie gestern. Nur ich passte jetzt hinein.
+ENDE: Maßarbeit | Noa hat das „Nicht umnähen“ vom Karton gestrichen und „Bitte anprobieren“ daruntergeschrieben.
+
+# zurueck
+Noah (ernst, gross): Es war schön hier. Wirklich. Aber ich möchte nach Hause.
+Ada (laecheln, nah): Auch das ist eine Antwort. Die wenigsten kennen den Weg.
+Noah (staunen, haende, 70% frau, ton gong): Es wird wieder weiter.
+Noah (augenzu, aermel, halbnah, 40% frau): Die Schultern. Der alte Lärm in den Knien.
+Noah (laecheln, hals, nah, 15% frau): Und da ist sie wieder. Die Stimme, die niemanden weckt.
+@ Noah wird zurueck
+(gross Noah, ton funkeln) Der zwölfte Schlag. Ich war wieder der, der ich war. Fast.
+@ alle weg, dach, morgen, klar, musik alltag, look kino
+@ Noah zaun, Valentin mitte
+Valentin (staunen, nah): Du bist zurück. Bist du traurig?
+Noah (laecheln, gross): Nein. Ich weiß jetzt, wer noch in mir wohnt. Man grüßt sich.
+(haende Noah) Im Futter meiner Jacke ist seitdem eine kleine, grüne Naht. Sie hält alles zusammen.
+ENDE: Futterstoff | Niemand sieht das Futter. Aber man spürt es bei jeder Bewegung.
+
+# beides
+Noah (entschlossen, gross): Von acht bis elf. Von elf bis acht. Ich bin gut mit Terminen.
+Ada (lachen, klatschen, halbnah): Hundert Jahre! Hundert Jahre habe ich auf diesen Satz gewartet!
+@ Noah wird zurueck
+Noah (staunen, nah, ton funkeln): So …
+@ Noah wird kostuem
+Noah (froh, gross, ton funkeln, glanz): … oder so.
+Ada (laecheln, gross): Vergessen Sie nie, die Knöpfe zu ölen.
+@ stadt, abend, klar, musik opening, look neunziger, alle weg
+* ort, titel karte "Ein Jahr später" "Jeden Abend, 20 Uhr"
+@ Valentin links, Noah mitte
+Valentin (froh, halbnah): Ausverkauft! Alle rätseln, wer die beiden Morgensterns auf dem Plakat sind.
+Noah (frech, zwinkern, gross): Lass sie rätseln. Das ist die halbe Kasse.
+(totale, ton applaus, federn) Der Vorhang ging auf. Und ich ging hinaus. Beide.
+ENDE: Doppelrolle | Auf dem Etikett steht jetzt ein zweiter Buchstabe: N.
+
+# ada
+Noah (ernst, gross): Seit hundert Jahren fragen Sie andere. Wer hat Sie gefragt?
+Ada (staunen, gross): …
+Ada (traurig, blick unten, nah): Niemand. Man fragt den Spiegel nicht, wie es ihm geht.
+Noah (laecheln, hand, nah): Dann halten Sie still. Ich bin Schneider. Wie soll ich säumen?
+(gross Ada, bluete) Sie dachte lange nach. Der elfte Schlag blieb höflich in der Luft stehen.
+Ada (weinen, laecheln, gross): Offen. Bitte lassen Sie den Saum offen.
+(haende Noah, ton funkeln) Ich nahm die Schere. Ein Schnitt, und die gewachsene Naht atmete auf.
+@ Ada weg
+(himmel, federn, musik weite) Der zwölfte Schlag klang nicht wie ein Ende. Eher wie eine Tür.
+Noah (staunen, spiegel): Und ich? Die Knöpfe … sie gehen auf. In beide Richtungen.
+? Niemand drängte mich mehr.
+- Noa bleiben, für heute. -> offennoa
+- Noah sein, für heute. -> offennoah
+
+# offennoa
+Noah (laecheln, gross): Heute so. Und morgen frage ich mich wieder.
+-> offen
+
+# offennoah
+@ Noah wird zurueck
+Noah (laecheln, gross, ton funkeln): Heute so. Und morgen frage ich mich wieder.
+-> offen
+
+# offen
+@ dach, morgen, klar, alle weg, look sommer
+@ Noah zaun, Valentin mitte, Helena links
+Helena (laecheln, halbnah): Der Fundus ist leer, sagt man mir. Und das Theater hat einen Geist weniger.
+Valentin (froh, nah): Und einen Schneider mehr! Oder eine! Oder … hilf mir.
+Noah (lachen, gross): „Einen guten“ reicht völlig.
+(himmel, bluete) Manche Nähte halten, weil man sie offen lässt.
+ENDE: Offener Saum | Das wahre Ende. Ada Morgenstern steht jetzt auf dem Plakat, mit beiden Namen.

@@ -2,7 +2,7 @@
 import * as THREE from './three.module.min.js';
 import { weld, normals } from './shape.js';
 const Y0 = .055; // ab hier abwaerts wirkt der Laengenregler
-export function hairShape(P, L, V, out, F = 0, B = 0, map = null, wide = 0, front = null) { // F: Pony, B: Breite unten, map: Schaedelkarte, wide: Kopfbreite, front: 1 = Ponystraehne, 0 = lange Seitenstraehne
+export function hairShape(P, L, V, out, F = 0, B = 0, map = null, wide = 0, front = null, W = 0, ph = null) { // F: Pony, B: Breite unten, map: Schaedelkarte, wide: Kopfbreite, front: 1 = Ponystraehne, 0 = lange Seitenstraehne
   for (let i = 0; i < P.length; i += 3) {
     let x = P[i], y = P[i + 1], z = P[i + 2]; const r = Math.hypot(x, (y - .11), z);
     const k = 1 + V * .16 * Math.min(1, r / .1); x *= k; z = z * k; if (y > .11) y = .11 + (y - .11) * (1 + V * .22);
@@ -10,13 +10,36 @@ export function hairShape(P, L, V, out, F = 0, B = 0, map = null, wide = 0, fron
     if (B) { const w = Math.min(1, Math.max(0, (.10 - y) / .16)); x *= 1 + B * .55 * w; z *= 1 + B * .30 * w * (z < 0 ? 1 : 0); }
     if (wide) x *= 1 + wide * .09 * Math.min(1, Math.max(0, (z + .06) / .05)); if (map) { // nie tiefer als die Kopfhaut: Abstand der Grundfrisur bleibt mindestens teilweise erhalten
       const w = Math.min(1, Math.max(0, (P[i + 1] - .035) / .03)), c = map.c; if (w > 0) { const X = P[i], Y = P[i + 1] - c[1], Z = P[i + 2] - c[2], gap = Math.hypot(X, Y, Z) - map.was(X, Y, Z), x1 = x - c[0], y1 = y - c[1], z1 = z - c[2], r1 = Math.hypot(x1, y1, z1) || 1, need = map.now(x1, y1, z1) + Math.max(-.004, Math.min(gap, .0045 + .3 * Math.max(0, gap))); if (r1 < need && gap > -.012) { const k = 1 + (need / r1 - 1) * w; x = c[0] + x1 * k; y = c[1] + y1 * k; z = c[2] + z1 * k; } } }
-    if (y < Y0) y = Y0 + (y - Y0) * L; out[i] = x; out[i + 1] = y; out[i + 2] = z;
+    if (y < Y0) y = Y0 + (y - Y0) * L;
+    if (W) { /* Wellen: jede Straehne schwingt fuer sich, nach unten immer weiter; der Pony biegt sich nur leicht */ const s = ph ? ph[i / 3] : 0, vorn = front ? front[i / 3] : 0, t = Math.min(1, Math.max(0, (.125 - y) / .20)), a = W * t * t * (3 - 2 * t) * .021 * (1 - vorn * .75), w = (y - .1) * 50 / (1 + .35 * Math.max(0, .1 - y) * 4) + s, n = Math.hypot(x, z) || 1, r = Math.sin(w) * a, q = Math.cos(w) * a * .75; x += x / n * (r + a * .55) - z / n * q; z += z / n * (r * .8 + (z < 0 ? a * .35 : 0)) + x / n * q; }
+    out[i] = x; out[i + 1] = y; out[i + 2] = z;
   }
   return out;
 }
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), s1 = new THREE.Vector3();
 // Welche Materialgruppe Schmuck ist und welche ausgeblendet wird
-export const HAIRX = { bob: { acc: 1 }, flauschig: { acc: 2 }, seitlich: { acc: 2 }, zoepfe: { acc: 1 }, stufen: { file: 'wolf', hide: 2 } };
+export const HAIRX = { bob: { acc: 1 }, flauschig: { acc: 2 }, seitlich: { acc: 2 }, zoepfe: { acc: 1 }, stufen: { file: 'wolf', hide: 2 },
+  // Aus Straehnen zweier Frisuren zusammengesetzt: file = Laengen, dazu = Pony. welle und lang: Grundform
+  seide: { file: 'hime', dazu: 'wolf', acc: 9, lang: .18 }, wellen: { file: 'hime', dazu: 'zoepfe', acc: 9, welle: .8, lang: .12 }, romantik: { file: 'hime', dazu: 'kurz', acc: 9, welle: .45, lang: .3 }, scheitel: { file: 'hime', dazu: 'zoepfe', acc: 9, welle: 1, lang: .1, scheitel: .80 }, mitte: { file: 'hime', dazu: 'wolf', acc: 9, lang: .18, scheitel: .85 }, pferde: { file: 'zoepfe', dazu: 'zoepfe', schweif: 1, acc: 9, welle: .35, lang: 0 } };
+/** Zusammenhaengende Straehnen: je Vertex die Nummer, je Straehne Ausdehnung und Material */
+function teile(h) {
+  const w = weld(h.P), n = h.M.length, p = Int32Array.from({ length: w.n }, (_, i) => i), top = (i) => { while (p[i] !== i) i = p[i] = p[p[i]]; return i; }; for (let t = 0; t < h.I.length; t += 3) { const a = top(w.id[h.I[t]]); p[top(w.id[h.I[t + 1]])] = a; p[top(w.id[h.I[t + 2]])] = a; }
+  const id = Int32Array.from({ length: n }, (_, i) => top(w.id[i])), C = new Map(); for (let i = 0; i < n; i++) { let c = C.get(id[i]); if (!c) C.set(id[i], (c = { m: h.M[i], lo: [9, 9, 9], hi: [-9, -9, -9] })); for (let k = 0; k < 3; k++) { const v = h.P[i * 3 + k]; if (v < c.lo[k]) c.lo[k] = v; if (v > c.hi[k]) c.hi[k] = v; } } return { id, C };
+}
+const PONY = (c) => c.hi[2] > .068 && c.lo[1] > .025 && c.lo[2] > -.02, SEITE = (c) => c.hi[2] > .055 && c.lo[2] > .012 && c.lo[1] > -.045 && c.lo[1] <= .025, SCHWEIF = (c) => c.lo[1] < -.045 && c.hi[1] < .185;
+/** Neue Frisur aus zwei vorhandenen */
+export function mische(X, a, b) {
+  const teil = (h, wahl, dreh) => { const T = teile(h), ja = new Set([...T.C].filter(([, c]) => wahl(c)).map(([k]) => k)), V = [], neu = new Int32Array(h.M.length).fill(-1); for (let i = 0; i < neu.length; i++) if (ja.has(T.id[i])) { neu[i] = V.length; V.push(i); } const I = []; for (let t = 0; t < h.I.length; t += 3) if (neu[h.I[t]] >= 0) I.push(neu[h.I[t]], neu[h.I[t + 1]], neu[h.I[t + 2]]); return { h, V, I, dreh, C: T.C, id: T.id }; };
+  const L = X.schweif ? [teil(a, (c) => c.m === 0 && !SCHWEIF(c) && c.hi[1] < .242), teil(a, (c) => c.m === 0 && SCHWEIF(c), 1)] : [teil(a, (c) => !PONY(c) && c.m !== 1), teil(b, (c) => c.m < 2 && (PONY(c) || SEITE(c)))]; if (X.scheitel) L[1].auf = X.scheitel;
+  /* Mittelscheitel: der Pony schwingt um den Kopf herum zu den Schlaefen, unten am staerksten */ const auf = (P, s, A) => { const t = Math.min(1, Math.max(0, (.200 - P[1]) / .135)), w = s * A * t * t * (3 - 2 * t) * Math.max(0, Math.min(1, (P[2] + .01) / .05)), zc = -.012, c = Math.cos(w), d = Math.sin(w), x = P[0] + s * .004 * t, z = P[2] - zc; return [x * c + z * d, P[1], z * c - x * d + zc]; };
+  const n = L.reduce((s, q) => s + q.V.length, 0), o = { P: new Float32Array(n * 3), U: new Float32Array(n * 2), J: new Uint8Array(n * 4), W: new Uint8Array(n * 4), M: new Uint8Array(n), I: new Uint32Array(L.reduce((s, q) => s + q.I.length, 0)), par: [], pos: [], springs: [], mats: a.mats.map((m) => [m[0], ...m.slice(1)]) }; let v = 0, t = 0;
+  /* hoher Pferdeschwanz: beide Zoepfe wandern an den Hinterkopf und werden zu einem */ const um = (x, y, z, s) => { const dx = (x * s - .078), dy = y - .165, dz = z + .02; return [s * (dz * -.62) * 1.05, .205 + dy * (1.05 + .8 * Math.min(1, Math.max(0, -dy / .12))), -.098 - dx * 1.2]; };
+  for (const q of L) { const B0 = o.par.length, h = q.h, benutzt = new Set(); for (const i of q.V) for (let k = 0; k < 4; k++) if (h.W[i * 4 + k]) for (let j = h.J[i * 4 + k]; j >= 0; j = h.par[j]) benutzt.add(j); h.par.forEach((p, i) => { o.par.push(p < 0 ? -1 : p + B0); const P = h.pos[i]; o.pos.push(q.dreh && i > 0 && P[1] < .2 && Math.abs(P[0]) > .05 ? um(...P, P[0] < 0 ? -1 : 1) : q.auf && i > 0 && P[2] > 0 && Math.abs(P[0]) > 1e-4 ? auf(P, Math.sign(P[0]), q.auf) : [...P]); });
+    for (const s of h.springs) { const r = s.r.filter((i) => benutzt.has(i)); if (r.length) o.springs.push({ ...s, r: r.map((i) => i + B0) }); }
+    for (const i of q.V) { const P = [h.P[i * 3], h.P[i * 3 + 1], h.P[i * 3 + 2]]; if (q.dreh) { const c = q.C.get(q.id[i]); P.splice(0, 3, ...um(...P, c.lo[0] < 0 ? -1 : 1)); } else if (q.auf) { const c = q.C.get(q.id[i]), m = (c.lo[0] + c.hi[0]) / 2; P.splice(0, 3, ...auf(P, m < 0 ? -1 : 1, q.auf)); } o.P.set(P, v * 3); o.U[v * 2] = h.U[i * 2]; o.U[v * 2 + 1] = h.U[i * 2 + 1]; for (let k = 0; k < 4; k++) { o.J[v * 4 + k] = h.J[i * 4 + k] + B0; o.W[v * 4 + k] = h.W[i * 4 + k]; } o.M[v] = q.dreh ? 5 : h === a ? h.M[i] : 0; v++; }
+    const d = v - q.V.length; for (const i of q.I) o.I[t++] = i + d; }
+  return o;
+}
 export class Hair {
   constructor(h) {
     this.h = h; this.group = new THREE.Object3D(); this.w = weld(h.P); const n = h.par.length;
@@ -38,10 +61,10 @@ export class Hair {
     { const m = h.pos.map((p) => p[1]); for (let i = h.par.length - 1; i >= 0; i--) for (let j = i; h.par[j] >= 0; j = h.par[j]) if (h.par[h.par[j]] >= 0 || h.pos[h.par[j]][1] < .16) m[h.par[j]] = Math.min(m[h.par[j]], m[i]); this.frontB = Float32Array.from(m, q); }
     const frei = new Float32Array(w.n); for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < 4; k++) if (h.par[h.J[i * 4 + k]] >= 0) s += h.W[i * 4 + k]; const c = top(w.id[i]); frei[c] = Math.max(frei[c], s / 255); } // was am Kopf anliegt, schwingt nicht und bekommt keine Straehnenfarbe
     const F = new Float32Array(w.n); let all = 0; for (let t = 0; t < h.I.length; t += 3) { const [a, b, c] = [h.I[t] * 3, h.I[t + 1] * 3, h.I[t + 2] * 3], q = (k) => [h.P[b + k] - h.P[a + k], h.P[c + k] - h.P[a + k]], [x, X] = q(0), [y, Y] = q(1), [z, Z] = q(2), s = Math.hypot(y * Z - z * Y, z * X - x * Z, x * Y - y * X); F[top(w.id[h.I[t]])] += s; all += s; } for (let i = 0; i < w.n; i++) if (F[i] > .08 * all) frei[i] = 0; // ganze Kopfhaelften auch nicht
-    const o = new Float32Array(n); for (let i = 0; i < n; i++) { const c = top(w.id[i]), r = Math.sin(c * 12.9898) * 43758.5453; o[i] = h.M[i] + (frei[c] > .5 ? r - Math.floor(r) : .999) * .08; } return o;
+    this.phase = Float32Array.from({ length: n }, (_, i) => { const r = Math.sin(top(w.id[i]) * 78.233) * 43758.5453; return (r - Math.floor(r)) * 2.6; }); const o = new Float32Array(n); for (let i = 0; i < n; i++) { const c = top(w.id[i]), r = Math.sin(c * 12.9898) * 43758.5453; o[i] = h.M[i] + (frei[c] > .5 ? r - Math.floor(r) : .999) * .08; } return o;
   }
-  shape(L, V, F = 0, W = 0, map = null, wide = 0) {
-    const { h } = this; hairShape(h.P, L, V, this.P, F, W, map, wide, this.frontP); hairShape(this.pos0, L, V, this.pos, F, W, map, wide, this.frontB); normals(this.P, h.I, this.w, this.N); let lo = 9;
+  shape(L, V, F = 0, W = 0, map = null, wide = 0, C = 0) {
+    const { h } = this; hairShape(h.P, L, V, this.P, F, W, map, wide, this.frontP, C, this.phase); hairShape(this.pos0, L, V, this.pos, F, W, map, wide, this.frontB); normals(this.P, h.I, this.w, this.N); let lo = 9;
     for (let i = 1; i < this.P.length; i += 3) lo = Math.min(lo, this.P[i]); this.low = lo;
     this.bones.forEach((b, i) => { const p = h.par[i], o = i * 3; b.position.set(this.pos[o] - (p < 0 ? 0 : this.pos[p * 3]), this.pos[o + 1] - (p < 0 ? 0 : this.pos[p * 3 + 1]), this.pos[o + 2] - (p < 0 ? 0 : this.pos[p * 3 + 2])); this.skeleton.boneInverses[i].makeTranslation(-this.pos[o], -this.pos[o + 1], -this.pos[o + 2]); });
     for (const j of this.js) { j.axis.copy(this.bones[j.c].position); j.len = j.axis.length(); j.axis.normalize(); }

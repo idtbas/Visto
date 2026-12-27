@@ -11,6 +11,7 @@ export const GROUPS = [
     s('mass', 'Muskelmasse', ['leftUpperArm', .1, .03, .02], { min: 0, def: 15 }),
     s('defi', 'Definition', ['spine', .02, .06, .1], { min: 0, def: 20 }),
     s('head', 'Kopfgröße', ['head', .09, .12, 0], { def: -35 }),
+    s('grace', 'Anmut', ['leftUpperLeg', .07, -.3, 0], { min: 0, def: 50, ...only('f') }),
     s('posture', 'Haltung', ['upperChest', .02, .03, -.08]),
     s('torsoL', 'Oberkörper-Länge', ['chest', .1, 0, 0]),
     s('legL', 'Beinlänge', ['leftUpperLeg', .08, -.2, 0], { def: 15 }),
@@ -73,6 +74,7 @@ export const GROUPS = [
     s('lines', 'Anime-Linien', ['spine', 0, .09, .1], { min: 0, def: 45 }),
   ] },
   { id: 'gesicht', label: 'Gesicht', cam: 'face', items: [
+    s('schoen', 'Feine Züge', ['head', .05, .05, .06], { min: 0, def: 50, ...only('f') }),
     s('faceL', 'Gesichtslänge', ['head', 0, .0, .08]),
     s('jawW', 'Kieferbreite', ['head', .05, .015, .04]),
     s('chin', 'Kinnlänge', ['head', 0, -.02, .075]),
@@ -100,6 +102,7 @@ export const GROUPS = [
     s('ear', 'Elfenohren', ['head', .085, .06, 0], pos),
     s('blush', 'Wangenröte', ['head', .045, .04, .06], { min: 0, def: 25 }),
     s('lipA', 'Lippenstift', ['head', .006, .012, .09], pos),
+    s('lidA', 'Lidschatten', ['head', .04, .08, .07], pos),
   ] },
   { id: 'augen', label: 'Augen', cam: 'eyes', items: [
     s('eyeS', 'Augengröße', ['head', .035, .065, .07]),
@@ -112,13 +115,16 @@ export const GROUPS = [
     s('lid', 'Lider', ['head', .035, .075, .07]),
     s('lash', 'Wimpern', ['head', .055, .075, .06]),
     s('lineW', 'Lidstrich', ['head', .04, .08, .07]),
+    s('wing', 'Lidstrich-Schwung', ['head', .055, .07, .06], pos),
     s('iris', 'Irisgröße', ['head', .033, .064, .07]),
     s('pupil', 'Pupille', ['head', .033, .064, .07]),
+    s('glow', 'Augenglanz', ['head', .033, .064, .07], { min: 0, def: 30 }),
   ] },
   { id: 'haare', label: 'Haare', cam: 'head', items: [
     s('hairL', 'Länge', ['head', .09, 0, -.03]),
     s('hairF', 'Pony', ['head', .02, .11, .08]),
     s('hairW', 'Weite unten', ['head', .1, -.04, -.03]),
+    s('hairC', 'Wellen', ['head', .1, -.02, -.03], { def: 0 }),
     s('hairV', 'Volumen', ['head', .1, .16, 0]),
     s('hairG', 'Glanz', ['head', .04, .2, .06], { min: 0, def: 60 }),
     s('hairTip', 'Farbverlauf', ['head', .09, .02, 0], { min: 0, def: 0 }),
@@ -129,6 +135,7 @@ export const GROUPS = [
   ] },
   { id: 'kleidung', label: 'Kleidung', cam: 'full', items: [
     s('weit', 'Weite der Kleidung', ['chest', .14, -.02, .04]),
+    s('rockL', 'Rocklänge', ['leftUpperLeg', .1, -.2, .04], pos),
   ] },
   { id: 'pose', label: 'Bewegung', cam: 'full', items: [] },
   { id: 'physik', label: 'Physik', cam: 'full', items: [
@@ -145,8 +152,8 @@ export const byId = Object.fromEntries(SLIDERS.map((i) => [i.id, i]));
 
 /** Auswahlwerte (keine Regler) */
 export const CHOICES = {
-  base: 'f', face: 0, hair: 'hime', expr: 'neutral', pose: 'stand', top: 'tank', bottom: 'leggings', shoes: 1, over: 'ohne', waistw: 'ohne', irisType: 0, hetero: 0, fmark: 0, pat: 0, patT: 0, patB: 0, fx: 'aus', mark: 'aus', gh: 'ohne', gf: 'ohne', gb: 'ohne', gt: 'ohne', gw: 'ohne', gwp: 0, look: 'kamera', gx: 0, gy: 0, talk: false, autoX: true,
+  base: 'f', face: 0, hair: 'hime', expr: 'neutral', pose: 'stand', top: 'tank', bottom: 'leggings', shoes: 1, over: 'ohne', waistw: 'ohne', irisType: 0, hetero: 0, fmark: 0, pat: 0, patT: 0, patB: 0, patW: 0, fx: 'aus', mark: 'aus', gh: 'ohne', gf: 'ohne', gb: 'ohne', gt: 'ohne', gw: 'ohne', gwp: 0, look: 'kamera', gx: 0, gy: 0, talk: false, autoX: true,
   cGh: '#ff4b33', cGh2: '#f29bb5', cGf: '#23262e', cGf2: '#ff4b33', cGb: '#f7f7f5', cGb2: '#dfe7f5', cGt: '#23262e', cGt2: '#f7f7f5', cGw: '#23262e', cGw2: '#ffd23f',
-  cAcc: '#ff4b33', cEyeB: '#2f7fbf', cEyeB2: '#9fe0ff', cStreak: '#f29bb5', cMark: '#ff4b33', cLip: '#d8485a', cPat: '#3a4568', cPatT: '#ff4b33', cPatB: '#5b6170', cFx: '#ffc21f', cSkin: '#fbe3d2', cHair: '#2a2f4a', cTip: '#5a6cc4', cEye: '#d8622a', cEye2: '#ffb347', cTop: '#f4f4f2', cTop2: '#ff4b33', cBottom: '#2b2f3f', cBottom2: '#ff4b33', cShoe: '#f4f4f2', cOver: '#ff4b33', cOver2: '#ffc94d', cWaist: '#2b2f3f', cWaist2: '#ff4b33',
+  cAcc: '#ff4b33', cEyeB: '#2f7fbf', cEyeB2: '#9fe0ff', cStreak: '#f29bb5', cMark: '#ff4b33', cLip: '#d8485a', cLid: '#a8566e', cPatW: '#ffffff', cTie: '#c2263a', stil: '', cPat: '#3a4568', cPatT: '#ff4b33', cPatB: '#5b6170', cFx: '#ffc21f', cSkin: '#fbe3d2', cHair: '#2a2f4a', cTip: '#5a6cc4', cEye: '#d8622a', cEye2: '#ffb347', cTop: '#f4f4f2', cTop2: '#ff4b33', cBottom: '#2b2f3f', cBottom2: '#ff4b33', cShoe: '#f4f4f2', cOver: '#ff4b33', cOver2: '#ffc94d', cWaist: '#2b2f3f', cWaist2: '#ff4b33',
 };
 export const defaults = () => ({ ...Object.fromEntries(SLIDERS.map((i) => [i.id, i.def])), ...CHOICES });

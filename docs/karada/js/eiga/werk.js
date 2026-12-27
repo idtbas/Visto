@@ -7,7 +7,7 @@ import { Raumfx, bildwerte, glanz } from './effekte.js';
 import { ebene } from './titel.js';
 import { Ton } from './ton.js';
 import { W } from './welt.js';
-import { gegenstueck, misch } from '../wandel.js';
+import { gegenForm, misch } from '../wandel.js';
 import { formBei } from './modell.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ez = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
@@ -26,7 +26,7 @@ export class Werk {
   /** Figur ankleiden (gemerkt je Rolle im Film) */
   async figur(c) { let d = this.da.get(c.id); if (!d) { d = new Darsteller(this.B.scene); this.da.set(c.id, d); } d.nutz = ++this.mal; const g = JSON.stringify(c.p); if (d.grund !== g || !d.sicht) { await d.kleide(KLEID(c.p)); d.grund = g; d.form = ''; } const Z = this.wandelZiele(c); if (Z.length) await d.f.vorrat(['f', 'm'], [...new Set([c.p.hair, 'stufen', ...Z.map((q) => q.hair)])]); if (!d.t0) { d.t0 = 1; let h = 0; for (const x of c.id) h = (h * 31 + x.charCodeAt(0)) % 997; d.f.t = h / 9; } return d; }
   // ---------- Verwandlung: Effekt „wandel“ mit Ziel. Die Form bleibt, auch in den naechsten Szenen, bis eine andere kommt
-  formP(c, k) { if (!k) return c.p; if (k === 'gegen') { const j = JSON.stringify(c.p), m = (this.gg ??= new Map()), a = m.get(c.id); if (a?.[0] === j) return a[1]; const q = gegenstueck(c.p); m.set(c.id, [j, q]); return q; } return c.formen?.[k]?.p || c.p; }
+  formP(c, k) { if (!k) return c.p; if (k.startsWith('gegen')) { const j = JSON.stringify(c.p), m = (this.gg ??= new Map()), i = c.id + k, a = m.get(i); if (a?.[0] === j) return a[1]; const q = gegenForm(c.p, k); m.set(i, [j, q]); return q; } return c.formen?.[k]?.p || c.p; }
   wandelZiele(c) { const Z = new Set(); for (const s of this.film?.sz || []) for (const x of s.clips) if (x.k === 'fx' && x.n === 'wandel' && x.w === c.id && x.zu) Z.add(x.zu); return [...Z].map((k) => this.formP(c, k)); }
   /** In welchem Koerper steckt w zur Zeit t? { f: Form, z: Ziel, s: Anteil } */
   formBei(w, t = this.t, i = this.i) { return formBei(this.film, i, w, t); }

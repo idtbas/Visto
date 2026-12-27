@@ -19,12 +19,14 @@ export class Sheet {
   links() {
     const { nx, ny, closed, width, drop, bend } = this, c = []; const id = (i, j) => (closed ? (i + nx) % nx : i) + j * nx, wx = closed ? nx : nx - 1; const w = (j) => width(j / (ny - 1)) / wx, h = drop / (ny - 1);
     for (let j = 1; j < ny; j++) for (let i = 0; i < nx; i++) c.push([id(i, j - 1), id(i, j), h, 1, j === 1]);
-    for (let j = 0; j < ny; j++) for (let i = 0; i < wx; i++) if (j) c.push([id(i, j), id(i + 1, j), w(j), .9, 0]);
-    for (let j = 1; j < ny; j++) for (let i = 0; i < wx; i++) { const q = (w(j) + w(j - 1)) / 2, d = Math.hypot(q, h), k = (w(j) - w(j - 1)) / 2; c.push([id(i, j - 1), id(i + 1, j), Math.hypot(q + k * 0, h) || d, .35, j === 1], [id(i + 1, j - 1), id(i, j), d, .35, j === 1]); }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < wx; i++) if (j) c.push([id(i, j), id(i + 1, j), w(j), .9, 0, j]);
+    for (let j = 1; j < ny; j++) for (let i = 0; i < wx; i++) { const q = (w(j) + w(j - 1)) / 2, d = Math.hypot(q, h), k = (w(j) - w(j - 1)) / 2; c.push([id(i, j - 1), id(i + 1, j), Math.hypot(q + k * 0, h) || d, .35, j === 1, j, q], [id(i + 1, j - 1), id(i, j), d, .35, j === 1, j, q]); }
     for (let j = 2; j < ny; j++) for (let i = 0; i < nx; i++) c.push([id(i, j - 2), id(i, j), h * 2, bend, j === 2]);
-    for (let j = 1; j < ny; j++) for (let i = 0; i < (closed ? nx : nx - 2); i++) c.push([id(i, j), id(i + 2, j), w(j) * 2, bend * .6, 0]);
-    this.c = c;
+    for (let j = 1; j < ny; j++) for (let i = 0; i < (closed ? nx : nx - 2); i++) c.push([id(i, j), id(i + 2, j), w(j) * 2, bend * .6, 0, j]);
+    this.c = c; this.cL = Float32Array.from(c, (e) => e[2]); this.dD = null;
   }
+  /** Dehnbarer Stoff: D[j] = wie weit Reihe j gerade quer gedehnt ist */
+  dehne(D) { const { c, cL, ny } = this, h = this.drop / (ny - 1), v = this.dD; if (v && D.every((d, j) => Math.abs(d - v[j]) < .002)) return; this.dD = D.slice(); for (let k = 0; k < c.length; k++) { const e = c[k], j = e[5]; if (j) cL[k] = e[6] ? Math.hypot(e[6] * D[j], h) : e[2] * D[j]; } }
   retune({ width, drop }) { this.width = width; this.drop = drop; this.links(); }
   /** Impuls auf Punkte in der Naehe */
   kick(at, dir, r, s) { const { x, p, nx } = this; for (let i = nx; i < x.length / 3; i++) { const q = i * 3, d = Math.hypot(x[q] - at.x, x[q + 1] - at.y, x[q + 2] - at.z), w = Math.max(0, 1 - d / r) ** 1.5 * s + s * .12; p[q] -= dir.x * w; p[q + 1] -= dir.y * w; p[q + 2] -= dir.z * w; } }
@@ -40,23 +42,26 @@ export class Sheet {
   tilt(q, c) { const v = this.tv ??= new THREE.Vector3(); for (const a of [this.x, this.p]) for (let i = 0; i < a.length; i += 3) { v.set(a[i], a[i + 1], a[i + 2]).sub(c).applyQuaternion(q).add(c); a[i] = v.x; a[i + 1] = v.y; a[i + 2] = v.z; } }
   /** cols: [ax,ay,az,bx,by,bz,ra,rb] in Weltkoordinaten */
   step(dt, pins, cols, o) {
-    this.s = o.scale; if (this.fresh) { this.init(pins, o.dir, o.behind); this.py = null; } if (o.bob) { let y = 0; for (const q of pins) y += q.y / this.nx; const d = (y - (this.py ?? y)); this.py = y; for (let i = this.nx * 3 + 1; i < this.x.length; i += 3) { const e = d * (1 - .5 * (i / 3 / this.nx | 0) / (this.ny - 1)); this.x[i] += e; this.p[i] += e; } } /* Rock, Mantel und Schal: das Auf und Ab des Koerpers kommt nur gedaempft an */ const { x, p, nx, ny, c, nr } = this, n = nx * ny, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .034) / sub, s = o.scale; if (h <= 0) return;
+    this.s = o.scale; if (this.fresh) { this.init(pins, o.dir, o.behind); this.py = null; if (o.G) { this.x.set(o.G); this.p.set(o.G); } } if (o.bob) { let y = 0; for (const q of pins) y += q.y / this.nx; const d = (y - (this.py ?? y)); this.py = y; for (let i = this.nx * 3 + 1; i < this.x.length; i += 3) { const e = d * (1 - .5 * (i / 3 / this.nx | 0) / (this.ny - 1)); this.x[i] += e; this.p[i] += e; } } /* Rock, Mantel und Schal: das Auf und Ab des Koerpers kommt nur gedaempft an */ const { x, p, nx, ny, c, cL, nr } = this, n = nx * ny, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .034) / sub, s = o.scale; if (h <= 0) return;
     for (let st = 0; st < sub; st++) {
       this.normalsCoarse(); const g = -9.8 * o.grav * h * h, dm = Math.pow(.972, h * 90), cd = 1.7 * o.light, ct = (o.air || 0) * 1.5 * h * h;
       for (let i = nx; i < n; i++) { const q = i * 3; let vx = (x[q] - p[q]) * dm, vy = (x[q + 1] - p[q + 1]) * dm, vz = (x[q + 2] - p[q + 2]) * dm; const mx = .055 * s * (h * 60); const vl = Math.hypot(vx, vy, vz); if (vl > mx) { const k = mx / vl; vx *= k; vy *= k; vz *= k; }
         const gust = 1 + .55 * Math.sin(o.t * 5.1 + x[q + 1] * 7 + x[q] * 5) + .3 * Math.sin(o.t * 11.3 + x[q] * 13); const wx = o.wind.x * gust - vx / h, wy = (o.wind.y || 0) - vy / h, wz = o.wind.z * gust - vz / h, d = (nr[q] * wx + nr[q + 1] * wy + nr[q + 2] * wz) * cd * h * h; p[q] = x[q]; p[q + 1] = x[q + 1]; p[q + 2] = x[q + 2]; const lim = .02 * s, dd = Math.max(-lim, Math.min(lim, d)); x[q] += vx + nr[q] * dd + o.wind.x * gust * ct; x[q + 1] += vy + g + nr[q + 1] * dd + (o.wind.y || 0) * ct; x[q + 2] += vz + nr[q + 2] * dd + o.wind.z * gust * ct; }
       for (let i = 0; i < nx; i++) { const q = i * 3; p[q] = x[q]; p[q + 1] = x[q + 1]; p[q + 2] = x[q + 2]; x[q] = pins[i].x; x[q + 1] = pins[i].y; x[q + 2] = pins[i].z; }
       for (let it = 0; it < 5; it++) {
-        for (let k = 0; k < c.length; k++) { const [a, b, L, w, pin] = c[k], i = a * 3, j = b * 3; const dx = x[j] - x[i], dy = x[j + 1] - x[i + 1], dz = x[j + 2] - x[i + 2], l = Math.hypot(dx, dy, dz) || 1e-6; let f = (l - L * s) / l * w; if (w < .5 && f < 0 && w !== .35) f *= .6; if (pin) { x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } else { f *= .5; x[i] += dx * f; x[i + 1] += dy * f; x[i + 2] += dz * f; x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } }
+        for (let k = 0; k < c.length; k++) { const [a, b, , w, pin] = c[k], L = cL[k], i = a * 3, j = b * 3; const dx = x[j] - x[i], dy = x[j + 1] - x[i + 1], dz = x[j + 2] - x[i + 2], l = Math.hypot(dx, dy, dz) || 1e-6; let f = (l - L * s) / l * w; if (w < .5 && f < 0 && w !== .35) f *= .6; if (pin) { x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } else { f *= .5; x[i] += dx * f; x[i + 1] += dy * f; x[i + 2] += dz * f; x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } }
         if (it > 2) this.collide(cols, o);
       }
       if (o.hip && o.up > .35) { const k = Math.min(1, (o.up - .35) * 2.5) * .5; for (let i = nx; i < n; i++) { const q = i * 3 + 1, e = x[q] - pins[i % nx].y - .02 * s; if (e > 0) { x[q] -= e * k; p[q] += (x[q] - p[q]) * k; } } } // aufrecht weht Stoff um die Huefte hoechstens waagerecht
       if (o.behind) { let cx = 0, cz = 0; for (const q of pins) { cx += q.x / nx; cz += q.z / nx; } const D = o.dir, mg = lerp(.13, .04, o.air || 0) * s, k = lerp(.12, .5, o.air || 0) * Math.max(0, Math.min(1, (o.up - .1) * 3)), mx = -.022 * s; if (k > 0) for (let i = nx * 2; i < n; i++) { const q = i * 3, e = Math.max(mx, ((x[q] - cx) * D.x + (x[q + 2] - cz) * D.z + mg) * k); if (e < 0) { x[q] -= D.x * e; x[q + 2] -= D.z * e; } } } // ein Umhang bleibt hinter der Figur; kopfueber (Salto) gibt es kein Hinten, danach schiebt es ihn sanft zurueck
+      if (o.G) { this.halte(o.G, o.Gm, s); this.collide(cols, o); }
       if (o.behind && o.up > .35) this.unfold(o); if (o.under) this.over(o.under, o); if (o.tail) this.onTop(o.tail, o);
       for (let i = nx; i < n; i++) { const q = i * 3; if (x[q + 1] < .012 * s) { x[q + 1] = .012 * s; p[q] += (x[q] - p[q]) * .5; p[q + 2] += (x[q + 2] - p[q + 2]) * .5; } } // Boden mit Reibung
     }
     this.draw();
   }
+  /** Rock: jede Masche bleibt in der Naehe ihres Platzes um die Beine. So faellt er auch beim Hinsetzen nie zwischen den Beinen durch */
+  halte(G, m, s) { const { x, p, nx } = this; for (let i = nx; i < m.length; i++) { const q = i * 3, dx = x[q] - G[q], dy = x[q + 1] - G[q + 1], dz = x[q + 2] - G[q + 2], d = Math.hypot(dx, dy, dz), r = m[i] * s; if (d > r) { const f = (1 - r / d) * .6; x[q] -= dx * f; x[q + 1] -= dy * f; x[q + 2] -= dz * f; p[q] += (x[q] - p[q]) * .4; p[q + 1] += (x[q + 1] - p[q + 1]) * .4; p[q + 2] += (x[q + 2] - p[q + 2]) * .4; } } }
   /** Umhang: eine umgeklappte Kante rollt sich wieder aus. Quer zur Blickrichtung bleiben die Maschen in ihrer Reihenfolge */
   unfold(o) {
     const { x, p, nx, ny, width } = this, D = o.dir, rx = D.z, rz = -D.x, m = nx >> 1, q0 = (nx + 1) * 3, q1 = (nx * 2 - 2) * 3, sg = (x[q1] - x[q0]) * rx + (x[q1 + 2] - x[q0 + 2]) * rz < 0 ? -1 : 1, k = .35 * Math.min(1, (o.up - .35) * 2.5);

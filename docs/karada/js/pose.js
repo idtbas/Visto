@@ -102,7 +102,7 @@ export function fingerRot(bone, shapeL, shapeR) {
 /** Quaternionen aller Knochen fuer einen Posennamen oder ein Posenobjekt */
 export function poseQuats(bones, x) {
   const p = poseBy(x), hl = handOf(p, 0), hr = handOf(p, 1);
-  const eng = bones.frau && x === 'stand' ? { UpperLeg: [0, 0, .9], Foot: [-2, 7, -.9] } : null; // schmalerer Stand der weiblichen Grundfigur
+  const eng = bones.frau && x === 'stand' ? { UpperLeg: [0, 0, .9], Foot: [-2, 7, -.9] } : bones.frau && x === 'stuhl' ? { UpperLeg: [-80, 0, 1.5], Foot: [0, 4, -1.5] } : null; // schmalerer Stand der weiblichen Grundfigur, im Sitzen Knie beieinander
   return bones.map((b) => { if (eng) { const k = eng[b.replace(/^(left|right)/, '')]; if (k) return quat(b[0] === 'r' ? mir(k) : k); } return quat(isFinger(b) ? fingerRot(b, hl, hr) : rotOf(p, b)); });
 }
 

@@ -265,7 +265,7 @@ export function sculptHead(pre, p, faceW, e, v) {
   h.presets.forEach((s, i) => { const w = faceW[i + 1] || 0; if (w > .001) { for (let k = 0; k < v.length; k++) v[k] += s.d[k] * w; for (let k = 0; k < 3; k++) E[k] += s.eye[k] * w; } });
   for (const k in e) { const w = e[k], x = h.expr[k]; if (x && w > .002) for (let i = 0; i < v.length; i++) v[i] += x[i] * w; }
   const shut = (s) => ss(.75, 1, (e.ALL_Joy || 0) + (e.EYE_Joy || 0) + (e.EYE_Close || 0) + (s > 0 ? e.EYE_Close_L || 0 : e.EYE_Close_R || 0)), back = [shut(1) * .03, shut(-1) * .03]; // geschlossene Lider: Augapfel zurueckziehen
-  const fat = q('fat'), jaw = q('jawW') + Math.max(0, fat) * .5 + q('mass') * .18, chin = q('chin') + q('mass') * .1, cheek = q('cheek') + fat * .6, fw = q('faceW'), eS = q('eyeS') + q('chibi') * .5, eW = q('eyeW'), eH = q('eyeH'), eX = q('eyeX'), eY = q('eyeY'), eA = q('eyeA'), ns = q('nose'), nY = q('noseY'), mW = q('mouthW'), mY = q('mouthY'), ear = q('ear'), bY = q('browY'), bA = q('browA'), bT = q('browT'), iS = q('iris'), fore = q('forehead'), jA = q('jawA'), cW = q('chinW'), cZ = q('chinZ'), nW = q('noseW'), nT = q('noseT'), nB = q('noseB'), lp = q('lips'), eaS = q('earS'), eaA = q('earA'), bX = q('browX'), bL = q('browL'), eZ = q('eyeZ'), la = q('lash'), lw = q('lineW'), fL = q('faceL');
+  const fat = q('fat'), jaw = q('jawW') + Math.max(0, fat) * .5 + q('mass') * .18, chin = q('chin') + q('mass') * .1, cheek = q('cheek') + fat * .6, fw = q('faceW'), eS = q('eyeS') + q('chibi') * .5, eW = q('eyeW'), eH = q('eyeH'), eX = q('eyeX'), eY = q('eyeY'), eA = q('eyeA'), ns = q('nose'), nY = q('noseY'), mW = q('mouthW'), mY = q('mouthY'), ear = q('ear'), bY = q('browY'), bA = q('browA'), bT = q('browT'), iS = q('iris'), fore = q('forehead'), jA = q('jawA'), cW = q('chinW'), cZ = q('chinZ'), nW = q('noseW'), nT = q('noseT'), nB = q('noseB'), lp = q('lips'), eaS = q('earS'), eaA = q('earA'), bX = q('browX'), bL = q('browL'), eZ = q('eyeZ'), wi = (p.wing || 0) / 100, la = q('lash'), lw = q('lineW'), fL = q('faceL');
   rest.set(v);
   const sx = (1 + eS * .20) * (1 + eW * .16), sy = (1 + eS * .20) * (1 + eH * .24), sn = Math.sin(eA * .30), cs = Math.cos(eA * .30);
   for (let i = 0; i < hn; i++) {
@@ -274,6 +274,7 @@ export function sculptHead(pre, p, faceW, e, v) {
     if (g === 6 || g === 7) { const k = 1 + iS * .22; ax = E[0] + (ax - E[0]) * k; y = E[1] + (y - E[1]) * k; }
     if (la && g === 4) { const r = Math.hypot(ax - E[0], y - E[1]), k = 1 + la * (la > 0 ? .34 : .24) * ss(.012, .034, r); ax = E[0] + .004 + (ax - E[0] - .004) * k; y = E[1] - .004 + (y - E[1] + .004) * k; }
     if (lw && g === 3 && y > E[1]) { const k = 1 + lw * .11 * ss(.004, .016, y - E[1]); y = E[1] + (y - E[1]) * k; ax = E[0] + (ax - E[0]) * (1 + lw * .03); }
+    if (wi && (g === 3 || g === 4)) { /* Lidstrich-Schwung: der Aussenwinkel zieht nach aussen oben */ const t = ss(.010, .030, ax - E[0]) * ss(-.014, .0, y - E[1]); ax += t * wi * .0058; y += t * t * wi * .0064; }
     // Augenpartie (starr innen, weich auslaufend)
     if (z > .0) {
       const r = Math.hypot((ax - E[0]) / 1.15, (y - E[1]) / .85), w = g === 5 ? 0 : (1 - ss(.026, .052, r)) * fr;

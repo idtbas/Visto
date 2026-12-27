@@ -6,6 +6,10 @@ export const TOPS = {
   tank: { pl: 0.75, label: 'Tanktop', k: 1, A: [.40, .078, 1.12, .52], B: [3.2, 0, .126, 0], off: .0052, it: 30, loose: .22, fold: .10 },
   shirt: { pl: 1, label: 'T-Shirt', k: 2, A: [.22, .068, .56, .26], B: [3.22, .56, .12, 0], off: .0075, it: 44, loose: 1, fold: .26 },
   lang: { pl: 0.95, label: 'Langarm', k: 3, A: [.34, .068, .58, .28], B: [3.22, 1.88, .12, 0], off: .0045, it: 28, loose: .12, fold: .12 },
+  bluse: { pl: 1, label: 'Bluse', k: 6, A: [.62, .074, .86, .34], B: [3.22, 1.84, .12, 0], off: .0060, it: 36, loose: .55, fold: .22 },
+  rolli: { pl: 0.8, label: 'Rollkragen', k: 5, A: [.44, .07, .4, .3], B: [3.2, 1.88, .12, 3.46], off: .0042, it: 26, loose: .06, fold: .09 },
+  weste: { pl: 0.7, label: 'Weste mit Krawatte', k: 7, A: [.50, .064, .4, .28], B: [3.22, .98, .12, 3.27], off: .0052, it: 32, loose: .10, fold: .10 },
+  blazer: { pl: 0.8, label: 'Blazer', k: 8, A: [.36, .064, .4, .28], B: [3.22, 1.86, .12, 3.25], off: .0066, it: 34, loose: .05, fold: .12 },
   anzug: { pl: 0.5, label: 'Kampfanzug', k: 4, A: [.55, .07, .4, .3], B: [3.2, 1.90, .12, 3.46], off: .0036, it: 22, loose: 0, fold: .03 },
   ohne: { label: 'Ohne Shirt', k: 0, base: 'm' },
 };
@@ -13,14 +17,16 @@ export const BOTTOMS = {
   shorts: { pl: 1, label: 'Shorts', k: 10, A: [.80, .46], off: .0050, it: 16, loose: 1, fold: .22 },
   radler: { pl: 0.4, label: 'Radlerhose', k: 11, A: [.82, .70], off: .0030, it: 16, loose: 0, fold: .03 },
   leggings: { pl: 0.5, label: 'Leggings', k: 12, A: [.86, 1.87], off: .0030, it: 16, loose: 0, fold: .04 },
+  hose: { pl: 0.7, label: 'Schmale Hose', k: 12, A: [.94, 1.90], off: .0044, it: 18, loose: 0, fold: .13 },
   jogger: { pl: 1.1, label: 'Jogger', k: 13, A: [.80, 1.90], off: .0055, it: 20, loose: 2, fold: .30 },
   anzug: { pl: 0.5, label: 'Kampfanzug', k: 14, A: [.80, 1.95], off: .0032, it: 16, loose: 0, fold: .03 },
 };
 /** Breite des Halsbuendchens je Oberteil */
-export const NECK = { sport: .011, tank: .011, shirt: .017, lang: .017, anzug: .015 };
+export const NECK = { sport: .011, tank: .011, shirt: .017, lang: .017, bluse: .011, rolli: .015, weste: .013, blazer: .013, anzug: .015 };
 export const BELT = { k: 25, A: [.70, .92], off: .013 };
 export const OVERS = { ohne: 'Nichts', umhang: 'Umhang', schal: 'Schal' };
-export const WAISTS = { ohne: 'Nichts', rock: 'Faltenrock', mantel: 'Mantelschöße' };
+export const SHOES = [[1, 'Sneaker'], [2, 'Stiefel'], [3, 'Hohe Stiefel'], [0, 'Barfuß']];
+export const WAISTS = { ohne: 'Nichts', rock: 'Rock', stift: 'Bleistiftrock', mantel: 'Mantelschöße' };
 // gleiche Formeln wie im Shader (look.js, CUT)
 export function cutTop(t, u, arm, ax, z) {
   const [h, rx, rf, rb] = t.A, [nc, sl, ed, st] = t.B; let c = (u - h) * .18; const ru = rb + (rf - rb) * ss(-.02, .03, z), v = u - 6.5 * Math.min(.036, Math.max(0, z - .018));
@@ -37,7 +43,7 @@ export function weite(t, top, w) {
 }
 /** Abstand des Stoffs von der Haut */
 export function offset(t, top, u, arm, leg, ax, nx, sx) {
-  const l = t.loose || 0; let o = t.off;
+  const l = t.loose || 0; let o = t.off; if (t.schoss) o += .020 * ss(1.05, .40, u) * (1 - ss(0, .12, arm)); /* Jackenschoss liegt ueber dem Rock */
   if (top) { if (l) { const a = ss(0, .12, arm); o += l * ((1 - a) * (.013 * ss(2.1, .5, u) + .004) + a * (.004 + .013 * ss(.05, .55, arm) * (1 - .45 * ss(1.2, 1.9, arm)))); } return o; } if (t.weit) o += t.weit * (.009 + .026 * ss(.1, .8, leg) * (1 - ss(1.55, 1.85, leg) * .5)) * (1 - clamp(-nx * sx) * ss(.75, .1, leg) * .9);
   if (l) { const inner = clamp(-nx * sx) * ss(.75, .1, leg); if (l === 1) o += (.004 * ss(-.2, .05, leg) + .020 * ss(0, .45, leg)) * (1 - inner * .85); else o += (.013 * ss(-.05, .5, leg) * (1 - ss(1.45, 1.8, leg) * .8) + .006 * gs(leg - 1.7, .1)) * (1 - inner * .75); }
   return o;

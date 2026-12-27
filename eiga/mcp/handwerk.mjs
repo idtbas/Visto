@@ -29,6 +29,21 @@ Inszenieren
 - Musik je Szene, vor dem Höhepunkt „musik aus“, dann wirkt der erste Ton doppelt. Geräusche für Türen, Züge, Schritte, Herzklopfen.
 - Wer angesprochen wird, reagiert: Jun (ernst, Mira staunt): …
 
+Verwandlung (Gender Bender, Körpertausch, Magie)
+- Der Körper ist die Handlung. Lass ihn sich über 8 bis 15 Bilder verändern statt in einem Blitz: erst ein Zeichen (Wärme, Schwindel), dann Hände, Schultern und Hals, Gesicht, Haare, Größe und Taille, zuletzt die Stimme. Jede Stufe ein Bild und eine Reaktion: Ren (30% frau, haende, betrachten, staunen): …
+- Nach jeder Stufe kurz prüfen lassen: Hände ansehen (betrachten), Gesicht abtasten (gesicht), Haarsträhne (straehne), Hals und Stimme (hals), zu lange Ärmel (aermel), rutschende Hose (bund), Schwindel (taumeln).
+- Zeig die Größe an festen Dingen: Türrahmen, Regalbrett, Schuhe, die beste Freundin, die plötzlich größer ist. Zweier-Einstellung vorher und nachher.
+- Die Kleidung bleibt dieselbe und passt nicht mehr. Das ist Komik, Beweis und später ein Wendepunkt: das erste Kleidungsstück, das sitzt (@ Ren wird kleid).
+- Der Spiegel (Ort zimmer, Platz spiegel, Kamera spiegel) ist der stärkste Moment. Hinauszögern, dann still halten: ein Bild ohne Text, dann ein leiser Satz.
+- Danach beginnt die eigentliche Geschichte: Wer erkennt mich? Wie spreche, gehe, sitze ich? Was ist leichter, was schwerer? Wem vertraue ich es an? Was davon war schon immer ich?
+- Andere sehen die neue Person und behandeln sie anders. Eine Figur, die die Hauptfigur an einer Kleinigkeit erkennt (ein Witz, eine Geste), trägt mehr als jeder Effekt.
+- Gib der Verwandlung eine Regel (Mondstand, Tee, Wunsch, Uhrzeit) und einen Preis. Rückfälle in halben Stufen (40%) erzeugen Spannung vor anderen.
+- Innere Stimme und Name: denkt für das alte Ich, die Form darf einen eigenen Namen und eine eigene Stimme tragen. Der Moment, in dem jemand den neuen Namen selbst sagt, ist ein Höhepunkt.
+- Wird ein Mann zur Frau, gib ihr ein eigenes Auftreten statt eines verkleinerten Mannes: form Ren frau = frau, stil elegant|romantisch|geheimnisvoll|sportlich|glamour|verspielt. Frisur, Gesichtsform und Schminke kommen fertig, Augen- und Haarfarbe bleiben als Beweis, dass es dieselbe Person ist. Erst mit den alten Sachen (zu groß), später eine zweite Form mit „neue kleidung“ für den ersten Auftritt, bei dem alles sitzt.
+- Enden: zurück, bleiben, beides können. Keines ist das falsche.
+- Ton: neugierig, komisch, zärtlich, manchmal unheimlich. Nie anzüglich: Figuren sind erwachsen und bekleidet, der Blick gilt Gesicht, Händen, Haaren, Größe und Haltung.
+- In alle Richtungen denkbar: Mann zu Frau, Frau zu Mann, Körpertausch zu zweit (jede Figur bekommt eine Form, die wie die andere aussieht: form Ren tausch = wie Aki), stark zu zart, klein zu riesig, alt zu jung (erwachsen).
+
 Prüfen
 - bilder_machen, dann ansehen in Bögen zu 40. Achte auf: verdeckte Gesichter, dreimal dieselbe Einstellung, falsches Gefühl, leere Bühne, wer fehlt.
 - * ort mehrmals hintereinander zeigt von selbst verschiedene Blickwinkel, „ort bank“ einen bestimmten Platz.
