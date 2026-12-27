@@ -39,6 +39,9 @@ CUTGLSL
 attribute float mat; varying float vMat; varying float vHy;
 #endif
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
+#ifdef SKIN
+attribute float naht; varying float vNaht;
+#endif
 uniform vec2 uRes; uniform float uLineW, uPx; uniform vec3 uCam; uniform float uPush;
 #ifdef BAKE
 attribute vec2 buv; uniform vec2 uOff;
@@ -71,6 +74,9 @@ void main(){
   vW=w.xyz; vRest=position;
   #ifdef SHOE
   vRest=rest;
+  #endif
+  #ifdef SKIN
+  vNaht=naht;
   #endif
   gl_Position=projectionMatrix*viewMatrix*w;
   #ifdef BAKE
@@ -143,6 +149,7 @@ vec3 finish(vec3 anime,vec3 fig,float lit,float base){
 uniform vec3 uCol2,uCol2S,uCol3,uCol3S; uniform float uGlow;
 #endif
 #ifdef SKIN
+varying float vNaht;
 uniform sampler2D uMap,uMus,uAna,uVeinT;
 // Relief in fester Groesse auf der Haut weichzeichnen, egal wie nah die Kamera ist
 vec3 weich(sampler2D t,vec2 u,float l){ vec2 r=vec2(.45,.25)*exp2(l)/1024.; return (texture2DLodEXT(t,u+r,l).rgb+texture2DLodEXT(t,u-r,l).rgb)*.5; }
@@ -260,7 +267,7 @@ void main(){
     float ct=uTopOn>.5?cutTop(vZone,vRest.z):-1.,cb=uBotOn>.5?cutBot(vZone):-1.; if(ct>.018||cb>.018)discard; if(uShoe>.5&&vZone.z>uShoe)discard;
     vec3 d=texture2D(uMap,vUv).rgb*1.02; vec3 m=texture2D(uMus,vUv).rgb; float lo=log2(max(1.,max(length(dFdx(vUv)),length(dFdy(vUv)))*1024.)); vec3 mw=weich(uMus,vUv,max(1.2,lo)); vec2 g=(mw.rg-.50196)*1.8; // Relief weicher abtasten: ruhige, gezeichnete Schattenkanten
     vec3 an=texture2D(uAna,vUv).rgb; vec3 aw=weich(uAna,vUv,max(2.3,lo)); g=g*vDef*1.15+(aw.rg-.50196)*3.*uBone; float vn=0.; if(uVein>.01){ const float px=1./1024.; vn=texture2D(uVeinT,vUv).r; g-=vec2(texture2D(uVeinT,vUv+vec2(px,0.)).r-texture2D(uVeinT,vUv-vec2(px,0.)).r,texture2D(uVeinT,vUv+vec2(0.,px)).r-texture2D(uVeinT,vUv-vec2(0.,px)).r)*uVein*.85; }
-    N=bump(N,vW,vUv,g); float val=max(m.b*clamp(vDef*1.5,0.,1.),0.);
+    g*=smoothstep(0.,.6,vNaht); N=bump(N,vW,vUv,g); float val=max(m.b*clamp(vDef*1.5,0.,1.),0.);
     d=mix(vec3(1.),d,.80); base*=d; sh1*=mix(vec3(1.),d,.6); sh2*=mix(vec3(1.),d,.5);
     ao=max(mw.b*clamp(vDef*1.5,0.,1.),0.)*.20*vDef+aw.b*uBone*.055; line=max(smoothstep(.42,.92,val)*uLines*.50,smoothstep(.55,1.,an.b)*uLines*uBone*.34); sss=1.; base*=mix(vec3(1.),vec3(.93,.95,1.),vn*uVein*.7);
     if(uPat>.5){ float k=pattern(uPat,vZone,vRest); base=mix(base,base*uPatC*1.12,k); sh1=mix(sh1,sh1*uPatC,k); sh2=mix(sh2,sh2*uPatC,k); }
