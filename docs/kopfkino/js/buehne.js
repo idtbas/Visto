@@ -1,6 +1,8 @@
 // Bühne: heller, leerer Raum, Licht, Kamera. Setzt die Bewegung der AirPods in Bewegung des Kopfes um.
 import * as T from './three.js'; import { Kopf, studio, cl, ss, mix, FUSS } from './figur.js'; import { qv, qi } from './sinne.js'; import { Feld } from './feld.js';
-const Q = T.Quaternion, V3 = T.Vector3, EINS = new Q();
+const tF = new T.Color(), Q = T.Quaternion, V3 = T.Vector3, EINS = new Q();
+/** Licht je Welt: Hauptlicht und Kante (Farbe, Stärke), Grundhelligkeit, Tönung des Raums, Tempo. Der Kopf bleibt grau, nur das Licht auf ihm ändert sich */
+const LICHT = { null: ['#ffffff', 1, '#ffffff', 1, 1, [1, 1, 1], 1.6], salon: ['#ffe6c4', .95, '#ffc48a', .9, .9, [1.5, 1.2, .9], 1.5], nacht: ['#b9c8e6', .3, '#9db8f0', .9, .5, [.6, .85, 1.5], 1.4], haus: ['#ffdcb0', .5, '#ffcf9a', .45, .5, [1.2, .95, .75], 5], dunkel: ['#a9b6cc', .05, '#93a6c8', .42, .2, [.3, .36, .5], 14], aus: ['#ffffff', .02, '#ffffff', .05, .05, [.12, .12, .13], 9], see: ['#f2f7ff', 1.05, '#d8e8ff', 1, 1.2, [1.6, 2.1, 2.6], 2.4], boot: ['#ffd9a0', .42, '#7fc7b8', .7, .5, [.5, 1, .95], 2.4], tief: ['#6fa0d8', .13, '#4f8fe0', .62, .3, [.2, .6, 1.5], 1.8], alarm: ['#ff9a86', .3, '#ff4a35', 1.1, .4, [1.8, .5, .4], 6], morgen: ['#ffe9cc', .95, '#ffd6a0', 1.15, 1.1, [2.6, 2, 1.5], .5], saal: ['#fff0d8', .9, '#ffdba6', 1.2, .8, [1.7, 1.3, 1], .7] };
 export class Buehne {
   constructor(cv) {
     const r = (this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.02; r.setClearColor(0, 1); const s = (this.s = new T.Scene()); s.environment = studio(r); s.environmentIntensity = .72;
@@ -50,8 +52,8 @@ export class Buehne {
 
   // ---------- Raum: Stifte, Licht, Perle
   raum(dt, S, an, hoch, dreh) {
-    const e = (k) => 1 - Math.exp(-dt * k), F = this.F, u = F.u, live = this.verb && an, z = this.immerHell || !this.verb ? 0 : an ? .9 : 1; this.dunkel += (z - this.dunkel) * e(z > this.dunkel ? 1.6 : 1); const d = this.dunkel; F.bild(dt, d);
-    this.licht.intensity = mix(2.1, 1.75, d); this.fuell.intensity = mix(.9, .3, d); this.blz *= Math.exp(-dt * 7); const bz = this.blz * (.6 + .4 * Math.sin(this.t * 90)); this.kante.intensity = mix(1.5, 3.4, d) + bz * 14; this.s.environmentIntensity = mix(.72, .2, d) + bz * 1.6;
+    const e = (k) => 1 - Math.exp(-dt * k), F = this.F, u = F.u, live = this.verb && an, z = this.immerHell || !this.verb ? 0 : an ? .9 : 1; this.dunkel += (z - this.dunkel) * e(z > this.dunkel ? 1.6 : 1); const d = this.dunkel; F.bild(dt, d); const m = this.mo ??= { l: new T.Color('#fff'), k: new T.Color('#fff'), h: new T.Color(1, 1, 1), a: 1, b: 1, e: 1, x: 0 }, Z = LICHT[this.immerHell ? null : this.stimme] || LICHT.null, u7 = e(Z[6]); m.l.lerp(tF.set(Z[0]), u7); m.k.lerp(tF.set(Z[2]), u7); m.h.lerp(tF.setRGB(...Z[5]), u7); m.a += (Z[1] - m.a) * u7; m.b += (Z[3] - m.b) * u7; m.e += (Z[4] - m.e) * u7; m.x += ((this.schwarz || 0) - m.x) * e(12); const x = 1 - .55 * m.x, puls = this.stimme === 'alarm' ? .65 + .35 * Math.sin(this.t * 4.6) : 1; u.uHor.value.multiply(m.h).multiplyScalar(x); F.h.material.uniforms.uO.value.multiply(m.h).multiplyScalar(x); this.licht.color.copy(m.l); this.fuell.color.copy(m.l); this.kante.color.copy(m.k);
+    this.licht.intensity = mix(2.1, 1.75, d) * m.a * x; this.fuell.intensity = mix(.9, .3, d) * m.a * x; this.blz *= Math.exp(-dt * 7); const bz = this.blz * (.6 + .4 * Math.sin(this.t * 90)); this.kante.intensity = mix(1.5, 3.4, d) * m.b * puls * (1 - .3 * m.x) + bz * 14; this.s.environmentIntensity = mix(.72, .2, d) * m.e * x + bz * 1.6;
     const geh = live && S.schr.an ? cl(.35 + S.schr.kraft * 2.2) : 0; u.uGeh.value += (geh - u.uGeh.value) * e(geh ? 1.4 : .9); u.uWeg.value += dt * u.uGeh.value * (S.schr.an ? mix(26, 62, S.schr.lauf || 0) : 14); u.uKissen.value = ss(0, 1, this.lieg); u.uFuss.value.copy(this.fig.position);
     const b = this.bild3(qv(dreh, [0, 1, 0])), l = Math.hypot(b.x, b.z) || 1; u.uBlick.value.set(b.x / l, b.z / l, live ? (1 - this.lieg) * d * cl(l * 1.4 - .3) : 0);
     // Puls: rote Ringe laufen vom Hals nach außen
@@ -59,12 +61,15 @@ export class Buehne {
     // Perle
     const k = this.klang, pan = k?.an && live && this.lieg < .4; this.pk += ((pan ? 1 : 0) - this.pk) * e(4); this.pg *= Math.exp(-dt * 5); if (k) { const o = this.bild3([Math.sin(k.az) * Math.cos(k.el), Math.cos(k.az) * Math.cos(k.el), Math.sin(k.el)]).multiplyScalar(16.5); o.y += 15 + Math.sin(this.t * 1.3) * .5; this.po.lerp(o, e(7)); } this.perle.visible = this.pk > .01; this.perle.position.copy(this.po); this.perle.children[0].scale.setScalar(this.pk * (1 + this.pg * .45)); this.perle.children[1].material.opacity = this.pk * (.3 + .55 * this.pg + .35 * (k?.nah || 0)) * mix(.5, 1, d); this.perle.children[1].scale.setScalar(8 + 7 * this.pg); u.uPerle.value.set(this.po.x, this.po.y, this.po.z, this.pk * (.45 + .8 * this.pg)); this.voll += ((k?.an || k?.spielt ? 1 : 0) - this.voll) * e(2);
   }
-  /** Hörspiel: jede klingende Quelle wird ein Licht. L: [Nummer, az, el, r, Pegel] in Grad und Metern */
+  /** Kopfkino: jede klingende Quelle wird ein Licht. L: [Nummer, az, el, r, Pegel] in Grad und Metern */
   punkte(L, dt) {
     const e = (k) => 1 - Math.exp(-dt * k), G = this.pk2; for (const g of G) g.userData.soll = 0;
     for (const [i, az, el, r, p] of L) { let g = G.find((x) => x.userData.i === i) || G.find((x) => x.userData.i < 0); if (!g) continue; const u = g.userData, a = az * Math.PI / 180, b = Math.max(-.5, el * Math.PI / 180), d = 13.4 + 6.2 * cl((r - .12) / 2.2), o = this.bild3([Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b)]).multiplyScalar(d); o.y += 13.5; if (u.i < 0) { u.i = i; u.p.copy(o); u.k = 0; } u.p.lerp(o, e(14)); u.soll = cl(p * (r < .3 ? 7 : 9) * Math.max(.35, 1 / (1 + r * .3)) * (i === 12 ? 2.2 : 1), i === 12 && p > .001 ? .4 : .12, 1); }
     let m = 0, best = null; for (const g of G) { const u = g.userData; u.k += (u.soll - u.k) * e(u.soll > u.k ? 16 : 5); if (u.k < .012 && !u.soll) { u.i = -1; g.visible = false; continue; } g.visible = true; g.position.copy(u.p); g.children[0].scale.setScalar(.3 + .75 * u.k); g.children[1].material.opacity = .15 + .75 * u.k; g.children[1].scale.setScalar(4 + 8 * u.k); if (u.k > m) { m = u.k; best = u.p; } } if (best) this.F.u.uPerle.value.set(best.x, best.y, best.z, m * .9);
   }
+  /** Lichtstimmung einer Welt, null = normal */
+  stimmung(n) { this.stimme = n; }
+  dunkelheit(k) { this.schwarz = k; }
   blitz(k = 1) { this.blz = Math.max(this.blz, k); }
   /** Regentropfen am Boden */
   tropfen(az, r) { const o = this.bild3([Math.sin(az * Math.PI / 180), Math.cos(az * Math.PI / 180), 0]).multiplyScalar(10 + r * 7); this.F.welle(o.x, o.z, .9, { v: 22, b: 2.2, ab: 2.6 }); }

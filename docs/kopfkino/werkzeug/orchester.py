@@ -66,3 +66,5 @@ import json; json.dump({'B': B, 'floete': list(noten(A1, 0)), 'geige': list(note
 for k, x in S.items():
     x = sosfilt(butter(2, 40, 'high', fs=FS, output='sos'), np.r_[x, x])[L:]; lau = np.sqrt(np.mean(x[np.abs(x) > np.abs(x).max() * .03] ** 2)); x *= ziel[k] / lau; x = np.where(np.abs(x) > .7, np.sign(x) * (.7 + .25 * np.tanh((np.abs(x) - .7) / .25)), x); sf.write(f'{Z}/{k}.wav', np.r_[x, x[:FS // 2]], FS); print(f'{k:11s} Spitze {np.abs(x).max():.2f}')
 print('Schleife', L, 'Werte =', round(L / FS, 3), 's')
+import subprocess
+for k in S: subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{Z}/{k}.wav', '-ac', '1', '-ar', '44100', '-b:a', '64k', f'{Z}/o-{k}.mp3'], check=True)

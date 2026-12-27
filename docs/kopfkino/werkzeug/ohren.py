@@ -90,7 +90,18 @@ for k in range(len(f)):
     W[:, k] = ls
 W[:, -1] = W[:, -1].real; dec = np.roll(np.fft.irfft(W, N), 44, 1); ganz = (dec ** 2).sum(); dec = dec[:, :128]; dec[:, -32:] *= np.cos(np.linspace(0, np.pi / 2, 32)) ** 2; print('Decoder: Energie behalten', round(float((dec ** 2).sum() / ganz), 4)); q = np.abs(np.fft.rfft(Y @ dec, N)); print('Decoder gegen Messung, Betragsfehler je Band:', [round(float(np.abs(20 * np.log10(q[:, (f > a) & (f < b)] / np.abs(X[:, (f > a) & (f < b)]))).mean()), 1) for a, b in ((100, 1500), (1500, 5000), (5000, 14000))], 'dB'); print('mittlere Verzögerung Ohr: Richtungsfilter 8 + Laufzeit', round(float(tl.mean()), 1), 'Decoder 44')
 
+# --- Ambisonics erster Ordnung für echte Aufnahmen von Orten. Oben nur Betrag; Mitte und Seite so nachgeregelt, dass Klangfarbe und Weite des diffusen Schalls zur Messung passen
+sig = np.array([1, -1, 1, 1.]); Y1 = Y[:, :4]; p1 = np.linalg.solve(Y1.T @ Y1 + 1e-4 * M * np.eye(4), Y1.T); W1 = np.zeros((4, len(f)), complex); fc = 750
+rechts = cKDTree(V).query(V * [-1, 1, 1])[1]; TR = T0[rechts]; zm, zs = (np.abs(T0 + TR) ** 2).mean(0), (np.abs(T0 - TR) ** 2).mean(0)
+for k in range(len(f)):
+    t = T0[:, k]; ls = p1 @ t
+    if f[k] > fc / 1.3 and k: ph = np.angle(Y1 @ W1[:, k - 1]); ml = p1 @ (np.abs(t) * np.exp(1j * ph)); u = np.clip((f[k] - fc / 1.3) / (fc * 1.3 - fc / 1.3), 0, 1); ls = ls * (1 - u) + ml * u
+    W1[:, k] = ls
+gm, gs = (np.sqrt(z / np.maximum(4 * (np.abs(W1[i]) ** 2).sum(0), 1e-9)) for z, i in ((zm, [0, 2, 3]), (zs, [1]))); glatt = lambda g: np.array([np.exp(np.log(g[max(0, i - max(1, i // 9)):i + max(1, i // 9) + 1]).mean()) for i in range(len(g))])
+gm, gs = glatt(gm), glatt(np.clip(gs, .5, 4)); gm[f > 18000] = gm[np.searchsorted(f, 18000)]; gs[f > 18000] = gs[np.searchsorted(f, 18000)]; print('Nachregeln Mitte/Seite bei 300, 2000, 8000 Hz (dB):', [tuple(np.round(20 * np.log10([gm[k], gs[k]]), 1)) for k in np.searchsorted(f, (300, 2000, 8000))]); W1[[0, 2, 3]] *= gm; W1[1] *= gs; W1[:, -1] = W1[:, -1].real
+d1 = np.roll(np.fft.irfft(W1, N), 44, 1); ganz = (d1 ** 2).sum(); d1 = d1[:, :128]; d1[:, -32:] *= np.cos(np.linspace(0, np.pi / 2, 32)) ** 2; q = np.abs(np.fft.rfft(d1, N)) ** 2; print('Decoder 1: Energie behalten', round(float((d1 ** 2).sum() / ganz), 4), 'diffuse Klangfarbe gegen Messung je Band (dB):', [round(float(10 * np.log10(q.sum(0)[(f > a) & (f < b)].mean() / (np.abs(X) ** 2).mean(0)[(f > a) & (f < b)].mean())), 1) for a, b in ((100, 600), (600, 2000), (2000, 6000), (6000, 14000))])
+
 # --- schreiben: Int16, je Block eigener Maßstab
-teile = {'richtung': g, 'rest': gr, 'nah': NAH, 'dec': dec}; kopf = {'fs': FS, 'radius': round(float(A), 4), 'ohr': [round(float(x), 5) for x in OHR], 'taps': NT, 'nahTaps': NF, 'rho': RHO.tolist(), 'decTaps': 128, 'vor': 8, 'decVor': 44, 'd0': round(float(D0), 5), 'mittel': round(float(tl.mean()), 3), 'teile': {}}; roh = b''
+teile = {'richtung': g, 'rest': gr, 'nah': NAH, 'dec': dec, 'de1': d1}; kopf = {'fs': FS, 'radius': round(float(A), 4), 'ohr': [round(float(x), 5) for x in OHR], 'taps': NT, 'nahTaps': NF, 'rho': RHO.tolist(), 'decTaps': 128, 'vor': 8, 'decVor': 44, 'd0': round(float(D0), 5), 'mittel': round(float(tl.mean()), 3), 'teile': {}}; roh = b''
 for k, v in teile.items(): s = float(np.abs(v).max()); kopf['teile'][k] = [len(roh) // 2, v.size, s / 32767]; roh += np.round(v / s * 32767).astype('<i2').tobytes()
 os.makedirs(ziel, exist_ok=True); open(f'{ziel}/ohren.bin', 'wb').write(roh); json.dump(kopf, open(f'{ziel}/ohren.json', 'w'), separators=(',', ':')); print(len(roh) // 1024, 'KB')
