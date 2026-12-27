@@ -66,7 +66,7 @@ export class Live {
   /** Lage in Bogenmass, wie Apple sie liefert: yaw + nach links, pitch + nach oben, roll + zur rechten Schulter. a: Beschleunigung in g, r: Drehrate in rad/s */
   feed(d) {
     if (this.mute || ![d?.yaw, d?.pitch, d?.roll].every((v) => Number.isFinite(v) && Math.abs(v) < 7)) return; const now = performance.now(), raw = { y: d.yaw, p: -d.pitch, r: d.roll }, first = !this.ext;
-    if (!this.podZ || now - this.podT > 2e4) { this.podZ = null; this.podN = this.podN?.length < 12 && now - this.podT < 1e3 ? this.podN : []; this.podN.push(raw); if (this.podN.length >= 12) { const r0 = this.podN[0], z = {}; for (const c of ['y', 'p', 'r']) z[c] = r0[c] + this.podN.reduce((s, q) => s + wrap(q[c] - r0[c]), 0) / this.podN.length; this.podZ = z; this.podN = null; this.a.ready(); } }
+    if (!this.podZ || now - this.podT > 2e4) { this.podZ = null; this.podN = this.podN?.length < 12 && now - this.podT < 3e3 ? this.podN : []; this.podN.push(raw); if (this.podN.length >= 12) { const r0 = this.podN[0], z = {}; for (const c of ['y', 'p', 'r']) z[c] = r0[c] + this.podN.reduce((s, q) => s + wrap(q[c] - r0[c]), 0) / this.podN.length; this.podZ = z; this.podN = null; this.a.ready(); } }
     this.podT = now; this.ext = { raw, t: now, hz: (this.ext?.hz || 25) * .95 + .05 * Math.min(120, 1000 / Math.max(1, now - (this.ext?.t || now - 40))) }; this.jawStep(d, now); if (first) { this.a.begin('pods'); this.a.changed(); }
   }
   /** Eine Achse zaehlt ab jetzt andersherum (yaw, pitch, roll): die Mitte entsprechend spiegeln, damit nichts springt */
