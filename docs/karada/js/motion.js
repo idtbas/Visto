@@ -6,31 +6,34 @@
 import * as THREE from './three.module.min.js';
 import { POSES, BONES, rotOf, handOf, poseQuats, isFinger } from './pose.js';
 
-const S = Math.sin, C = Math.cos, P = Math.PI;
+const S = Math.sin, C = Math.cos, P = Math.PI, TAU = P * 2;
 const cl = (x) => Math.max(0, Math.min(1, x)), ez = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 const out3 = (x) => 1 - (1 - cl(x)) ** 3, zk = (x) => ez(cl(x) ** .7), mix = (a, b, t) => a + (b - a) * t;
 const rotMix = (a, b, t) => [0, 1, 2].map((i) => mix(a[i], b[i], t));
 
 // Ein Bein im Schritt. Phase 0 = Fuss vorn aufgesetzt
-const stride = (ph, a) => {
-  const k = Math.max(0, S(ph + 2.2));
-  return [[-a.th * C(ph) - a.lean, 0, a.out || 0], [a.kn0 + a.kn * k * k + a.kn * .12 * Math.max(0, C(ph)), 0, 0], [a.ft * S(ph + .6) + (a.ft0 || 0), 0, 0]];
+/** eben > 0: Laufweg im Film. Der aufgesetzte Fuss wandert gleichmaessig nach hinten, damit er auf dem Boden nicht rutscht; Wert = Anteil am Umlauf, in dem er steht */
+export const LAUF = { eben: 0 };
+const welle = (ph, st) => { let u = ph / TAU + .5 * (st - .5); u -= Math.floor(u); if (u < st) return 1 - 2 * u / st; const L = 1 - st, x = (u - st) / L, m = -2 * L / st, a = x * x * (3 - 2 * x); return -1 + 2 * a + m * (x * x * x - 2 * x * x + x) + m * (x * x * x - x * x); };
+export const stride = (ph, a) => {
+  const k = Math.max(0, S(ph + 2.2)), c = LAUF.eben ? welle(ph, a.st || .56) : C(ph);
+  return [[-a.th * c - a.lean, 0, a.out || 0], [a.kn0 + a.kn * k * k + a.kn * .12 * Math.max(0, C(ph)), 0, 0], [a.ft * S(ph + .6) + (a.ft0 || 0), 0, 0]];
 };
 const legs = (q, p, a) => {
   [q.leftUpperLeg, q.leftLowerLeg, q.leftFoot] = stride(p, a);
   const r = stride(p + P, a); r[0][2] *= -1; [q.rightUpperLeg, q.rightLowerLeg, q.rightFoot] = r;
 };
-const arms = (q, l, le, r, re) => { q.leftUpperArm = l; q.leftLowerArm = le; q.rightUpperArm = r; q.rightLowerArm = re; };
-const pose = (name, over = {}) => { const o = {}; for (const b of BONES) o[b] = rotOf(POSES[name], b); return Object.assign(o, over); };
+export const arms = (q, l, le, r, re) => { q.leftUpperArm = l; q.leftLowerArm = le; q.rightUpperArm = r; q.rightLowerArm = re; };
+export const pose = (name, over = {}) => { const o = {}; for (const b of BONES) o[b] = rotOf(POSES[name], b); return Object.assign(o, over); };
 
 /** Folge von Stellungen [[Zeit, Drehungen], …], weich verbunden. e: 'zack' = schnell hinein */
-function seq(t, keys) {
+export function seq(t, keys) {
   let i = 0; while (i < keys.length - 1 && t >= keys[i + 1][0]) i++;
   const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], u = b === a ? 0 : cl((t - a[0]) / (b[0] - a[0])), k = b[2] === 'zack' ? zk(u) : ez(u), q = {};
   for (const n of BONES) q[n] = rotMix(a[1][n] || [0, 0, 0], b[1][n] || [0, 0, 0], k);
   return q;
 }
-const fade = (t, T, a = .2, b = .25) => Math.min(ez(t / a), 1 - ez((t - T + b) / b));
+export const fade = (t, T, a = .2, b = .25) => Math.min(ez(t / a), 1 - ez((t - T + b) / b));
 
 const run = (t, o) => {
   const q = {}, p = t * o.f, c = C(p); legs(q, p, o.leg);
@@ -39,7 +42,6 @@ const run = (t, o) => {
   if (!o.fl) return { q, y: 0 }; const [a, b, A] = o.fl; let h = p / P; h -= Math.floor(h); if (h < b - 1) h += 1; /* Flugphase vom Abdruck a bis zur Landung b (Anteil eines Schritts), Bogenhoehe A in Metern */
   return { q, y: 0, fl: { u: h >= a && h <= b ? (h - a) / (b - a) : -1, A } };
 };
-const TAU = P * 2;
 
 const air = (t, cr, T, h) => { const a = (t - cr) / T; return a > 0 && a < 1 ? { a, y: h * 4 * a * (1 - a), free: Math.min(1, Math.min(a, 1 - a) * 9) } : { a: a <= 0 ? 0 : 1, y: 0, free: 0 }; };
 /** Hocke vor und nach dem Sprung. Das Tempo der Huefte geht nahtlos in den Flug ueber (und aus ihm heraus), h: Sprunghoehe */
