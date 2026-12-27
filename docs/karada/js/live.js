@@ -1,6 +1,6 @@
 // Live-Modus: die Figur macht nach, was man selbst tut. Kopf, Augen und Mund kommen aus der Frontkamera, der Mund wahlweise aus der Stimme.
 // Alles wird auf dem Geraet berechnet. Kamera und Mikrofon laufen nur, solange der Modus an ist, und es wird nichts gespeichert.
-const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v)), cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 /** Datei mit Fortschritt laden */
 async function grab(url, on) { const r = await fetch(url); if (!r.ok) throw new Error('lade'); if (!r.body) return new Uint8Array(await r.arrayBuffer()); const rd = r.body.getReader(), out = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; on(value.length); } const b = new Uint8Array(n); let o = 0; for (const c of out) { b.set(c, o); o += c.length; } return b; }
 
@@ -15,7 +15,7 @@ export function faceToMorphs(b, m, g = 1) {
 export const eulerOf = (d) => ({ y: Math.atan2(d[8], d[10]), p: Math.asin(cl(-d[9], -1, 1)), r: Math.atan2(d[1], d[5]), x: d[12], h: d[13], z: d[14] });
 
 export class Live {
-  constructor(a) { this.a = a; this.cam = this.mic = null; this.busy = ''; this.pct = 0; this.zero = null; this.n = 0; this.head = { y: 0, p: 0, r: 0, x: 0, h: 0 }; this.raw = null; this.b = {}; this.level = 0; this.vow = {}; this.seen = 0; this.pts = null; this.input = ''; this.ext = null; this.o = { mirror: true, body: true, kh: 100, km: 110, ...a.saved }; }
+  constructor(a) { this.a = a; this.cam = this.mic = null; this.busy = ''; this.pct = 0; this.zero = null; this.n = 0; this.head = { y: 0, p: 0, r: 0, x: 0, h: 0 }; this.raw = null; this.b = {}; this.level = 0; this.vow = {}; this.seen = 0; this.pts = null; this.input = ''; this.ext = null; this.o = { mirror: true, body: true, kh: 100, km: 110, flip: false, jaw: false, ...a.saved }; this.pod = null; this.podZ = null; this.podT = 0; this.mute = false; }
   get on() { return !!(this.cam || this.mic || this.ext); }
 
   // ---------- Kamera
@@ -43,15 +43,13 @@ export class Live {
     }; requestAnimationFrame(go);
   }
   /** aktuelle Haltung gilt ab jetzt als geradeaus */
-  center() { this.zero = null; this.calib = []; if (this.ext) this.ext.zero = { ...this.ext.raw }; }
+  center() { this.zero = null; this.calib = []; this.podZ = null; this.podN = []; }
 
   // ---------- Stimme
   async startMic() {
     if (this.busy || this.mic) return; this.busy = 'mic'; this.a.changed(); const opt = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }; let stream;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; this.ac ??= new AC(); this.ac.resume(); if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('keine'), { name: 'NotAllowedError' }); stream = await navigator.mediaDevices.getUserMedia({ audio: opt });
-      const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput'), pods = inputs.find((d) => /airpods/i.test(d.label)), now = stream.getAudioTracks()[0]; // tragen sie AirPods, dann deren Mikrofon nehmen
-      if (pods && !/airpods/i.test(now.label)) { try { const s2 = await navigator.mediaDevices.getUserMedia({ audio: { ...opt, deviceId: { exact: pods.deviceId } } }); stream.getTracks().forEach((t) => t.stop()); stream = s2; } catch { /* dann eben das eingebaute */ } }
       this.input = stream.getAudioTracks()[0].label || ''; await this.ac.resume(); const an = this.an = this.ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .35; (this.src = this.ac.createMediaStreamSource(stream)).connect(an); this.fd = new Uint8Array(an.frequencyBinCount); this.td = new Float32Array(an.fftSize); this.floor = .004; this.peak = .05; this.mic = stream; stream.getAudioTracks()[0].addEventListener('ended', () => this.stopMic()); this.busy = ''; this.a.begin();
     } catch (e) { stream?.getTracks().forEach((t) => t.stop()); this.busy = ''; this.a.fail(e, 'mic'); }
     this.a.changed();
@@ -64,25 +62,43 @@ export class Live {
     for (const k in t) this.vow[k] = (this.vow[k] || 0) + (t[k] - (this.vow[k] || 0)) * (1 - Math.exp(-dt * 16));
   }
 
-  // ---------- Kopfdaten von aussen (Grad), etwa aus einer iPhone-App, die die AirPods-Sensoren lesen darf
-  feed(d) { const n = (v) => (Number.isFinite(+v) ? cl(+v, -180, 180) * Math.PI / 180 : 0); const raw = { y: n(d?.yaw), p: n(d?.pitch), r: n(d?.roll) }; const first = !this.ext; this.ext = { raw, zero: this.ext?.zero || { ...raw }, t: performance.now() }; if (first) { this.a.begin(); this.a.changed(); } }
+  // ---------- Bewegungssensoren der AirPods. Safari gibt sie nicht an Webseiten, das Skript in der App „Scripting“ reicht sie herein (Ereignis karada:head).
+  /** Lage in Bogenmass, wie Apple sie liefert: yaw + nach links, pitch + nach oben, roll + zur rechten Schulter. a: Beschleunigung in g, r: Drehrate in rad/s */
+  feed(d) {
+    if (this.mute || ![d?.yaw, d?.pitch, d?.roll].every((v) => Number.isFinite(v) && Math.abs(v) < 7)) return; const now = performance.now(), raw = { y: d.yaw, p: -d.pitch, r: d.roll }, first = !this.ext;
+    if (!this.podZ || now - this.podT > 2e4) { this.podZ = null; this.podN = this.podN?.length < 12 && now - this.podT < 1e3 ? this.podN : []; this.podN.push(raw); if (this.podN.length >= 12) { const r0 = this.podN[0], z = {}; for (const c of ['y', 'p', 'r']) z[c] = r0[c] + this.podN.reduce((s, q) => s + wrap(q[c] - r0[c]), 0) / this.podN.length; this.podZ = z; this.podN = null; this.a.ready(); } }
+    this.podT = now; this.ext = { raw, t: now, hz: (this.ext?.hz || 25) * .95 + .05 * Math.min(120, 1000 / Math.max(1, now - (this.ext?.t || now - 40))) }; this.jawStep(d, now); if (first) { this.a.begin('pods'); this.a.changed(); }
+  }
+  /** Versuch: Sprechen und Kauen wackelt messbar am Ohr. Zaehlt nur, solange der Kopf sonst ruhig ist */
+  jawStep(d, now) {
+    const a = d.a, r = d.r, J = (this.jw ??= { s: [0, 0, 0], f: .004, p: .03, v: 0, w: 0, t: now }), dt = Math.min(.1, (now - J.t) / 1000); J.t = now; if (!Array.isArray(a) || !Array.isArray(r) || ![...a, ...r].every(Number.isFinite)) { J.v = 0; return; }
+    const k = 1 - Math.exp(-dt * 7); let e = 0; for (let i = 0; i < 3; i++) { J.s[i] += (a[i] - J.s[i]) * k; e += (a[i] - J.s[i]) ** 2; } e = Math.sqrt(e); J.w += (Math.hypot(...r) - J.w) * (1 - Math.exp(-dt * 6)); J.f += (Math.min(e, J.f * 3) - J.f) * Math.min(1, dt * (e < J.f ? 5 : .2)); J.p = Math.max(J.p * Math.exp(-dt * .3), e, .02); const v = ss(J.f * 2 + .002, J.p * .8, e) * (1 - ss(.35, .9, J.w)); J.v += (v - J.v) * (1 - Math.exp(-dt * (v > J.v ? 24 : 9)));
+  }
 
   /** einmal je Bild: Zielwerte glaetten und an die Figur geben */
   step(dt, fig) {
-    const now = performance.now(); if (this.ext && now - this.ext.t > 1500) { this.ext = null; this.a.changed(); }
+    const now = performance.now(); if (this.ext && now - this.ext.t > 1500) { this.ext = null; if (this.jw) this.jw.v = 0; this.a.changed(); }
     if (!this.on) { if (fig.live) { fig.live.w *= Math.exp(-dt * 6); if (fig.live.w < .01) fig.live = null; } return; }
     const L = (fig.live ??= { w: 0, y: 0, p: 0, r: 0, lx: 0, ly: 0, gx: 0, gy: 0, x: null, face: false }), o = this.o, seen = this.cam && this.raw && this.zero && now - this.seen < 700, k = o.kh / 100, s = o.mirror ? -1 : 1; let q = null; if (this.mic) this.hear(dt);
-    if (this.ext) { const a = this.ext.raw, z = this.ext.zero; q = { y: a.y - z.y, p: a.p - z.p, r: a.r - z.r, x: 0, h: 0 }; } else if (seen) { const a = this.raw, z = this.zero; q = { y: a.y - z.y, p: a.p - z.p, r: a.r - z.r, x: (a.x - z.x) / 28, h: (a.h - z.h) / 28 }; }
-    L.w += ((q || this.mic ? 1 : .0) - L.w) * (1 - Math.exp(-dt * 7)); const h = this.head, e = 1 - Math.exp(-dt * 15); for (const c of ['y', 'p', 'r', 'x', 'h']) { let d = q ? q[c] : 0; if (c !== 'x' && c !== 'h' && d > Math.PI) d -= 2 * Math.PI; if (c !== 'x' && c !== 'h' && d < -Math.PI) d += 2 * Math.PI; h[c] += (d - h[c]) * (q ? e : 1 - Math.exp(-dt * 3)); }
+    if (this.ext) { const a = this.ext.raw, z = this.podZ; if (z) { q = { y: wrap(a.y - z.y), p: wrap(a.p - z.p) * (o.flip ? -1 : 1), r: wrap(a.r - z.r), x: 0, h: 0 }; if (Math.abs(q.y) < .16) z.y += q.y * dt * .03; } } else if (seen) { const a = this.raw, z = this.zero; q = { y: a.y - z.y, p: a.p - z.p, r: a.r - z.r, x: (a.x - z.x) / 28, h: (a.h - z.h) / 28 }; }
+    L.w += ((q || this.mic ? 1 : .0) - L.w) * (1 - Math.exp(-dt * 7)); const h = this.head, e = 1 - Math.exp(-dt * (this.ext ? 20 : 15)); for (const c of ['y', 'p', 'r', 'x', 'h']) { let d = q ? q[c] : 0; if (c !== 'x' && c !== 'h' && d > Math.PI) d -= 2 * Math.PI; if (c !== 'x' && c !== 'h' && d < -Math.PI) d += 2 * Math.PI; h[c] += (d - h[c]) * (q ? e : 1 - Math.exp(-dt * 3)); }
     const soft = (v, m) => m * Math.tanh(v / m); L.track = !!q; L.y = soft(h.y * k * s, 1.15); L.p = soft(h.p * k, .75); L.r = soft(h.r * k * s, .7); L.lx = o.body ? cl(h.x, -1, 1) * s : 0; L.body = o.body;
     const b = this.b, look = (x) => b['eyeLook' + x] || 0, gx = seen ? (look('OutLeft') - look('InLeft') + look('InRight') - look('OutRight')) / 2 * s : 0, gy = seen ? (look('UpLeft') + look('UpRight') - look('DownLeft') - look('DownRight')) / 2 : 0, eg = 1 - Math.exp(-dt * 18); L.gx += (gx - L.gx) * eg; L.gy += (gy - L.gy) * eg; L.face = !!seen;
-    const x = seen ? faceToMorphs(b, o.mirror, o.km / 100) : {}; if (this.mic) { const g = this.level * o.km / 100; for (const m in this.vow) x[m] = cl(Math.max((x[m] || 0) * (seen ? .7 : 1), this.vow[m] * g)); } L.x = seen || this.mic ? x : null;
+    const x = seen ? faceToMorphs(b, o.mirror, o.km / 100) : {}; const jaw = this.ext && o.jaw && !seen ? cl(this.jw.v * o.km / 100) : 0; if (jaw) { const u = Math.sin(now * .009) * .5 + .5; x.MTH_A = jaw * (.45 + .4 * u); x.MTH_O = jaw * .4 * (1 - u); } if (this.mic) { const g = this.level * o.km / 100; for (const m in this.vow) x[m] = cl(Math.max((x[m] || 0) * (seen ? .7 : 1), this.vow[m] * g)); } L.x = seen || this.mic || (this.ext && o.jaw) ? x : null;
   }
   /** Gesichtsnetz als kleine Punktwolke, damit man sieht, dass man erkannt wird */
   draw(cv) {
-    const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.fillStyle = '#17161c'; g.fillRect(0, 0, W, H); const p = this.pts, m = this.o.mirror; if (p) { const v = this.video, A = v.videoWidth / v.videoHeight || 1; let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const q of p) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } const k = Math.min(W * .74 / ((x1 - x0) * A), H * .8 / (y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; p.forEach((q, i) => { const hot = i >= 468 || LIPS.has(i) || EYES.has(i), x = W / 2 + (q.x - cx) * A * k * (m ? -1 : 1), y = H / 2 + (q.y - cy) * k, r = hot ? 2.6 : 1.5; g.fillStyle = i >= 468 ? '#fff' : LIPS.has(i) ? '#ff4b33' : EYES.has(i) ? '#ffc933' : '#5cc3e6'; g.fillRect(x - r, y - r, r * 2, r * 2); }); }
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.fillStyle = '#17161c'; g.fillRect(0, 0, W, H); if (this.ext || (this.pod && !this.cam && !this.mic)) return this.drawPods(g, W, H); const p = this.pts, m = this.o.mirror; if (p) { const v = this.video, A = v.videoWidth / v.videoHeight || 1; let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const q of p) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } const k = Math.min(W * .74 / ((x1 - x0) * A), H * .8 / (y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; p.forEach((q, i) => { const hot = i >= 468 || LIPS.has(i) || EYES.has(i), x = W / 2 + (q.x - cx) * A * k * (m ? -1 : 1), y = H / 2 + (q.y - cy) * k, r = hot ? 2.6 : 1.5; g.fillStyle = i >= 468 ? '#fff' : LIPS.has(i) ? '#ff4b33' : EYES.has(i) ? '#ffc933' : '#5cc3e6'; g.fillRect(x - r, y - r, r * 2, r * 2); }); }
     if (this.mic) { const n = 24, bw = W / n; for (let i = 0; i < n; i++) { const v = Math.max(.04, (this.fd[2 + i * 5] || 0) / 255 * (.25 + this.level)); g.fillStyle = '#ff4b33'; g.globalAlpha = p ? .75 : 1; const h = v * H * (p ? .22 : .7); g.fillRect(i * bw + 1.5, p ? H - h : (H - h) / 2, bw - 3, h); } g.globalAlpha = 1; }
     if (!p && !this.mic) { g.fillStyle = '#9aa1af'; g.font = '700 22px "Zen Kaku Gothic New",sans-serif'; g.textAlign = 'center'; g.fillText(this.cam ? 'Kein Gesicht im Bild' : '', W / 2, H / 2 + 7); }
+  }
+  /** Kopf mit AirPods von vorn, dazu die drei Winkel */
+  drawPods(g, W, H) {
+    const on = !!(this.ext && this.podZ), h = this.head, s = this.o.mirror ? -1 : 1, D = 57.2958, cx = W / 2, cy = H / 2 - 6; g.strokeStyle = '#34323d'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 134, 0, 7); g.moveTo(cx - 134, cy); g.lineTo(cx + 134, cy); g.moveTo(cx, cy - 134); g.lineTo(cx, cy + 134); g.stroke();
+    const y = h.y * s, x = Math.sin(y), v = Math.sin(h.p), w = 58; g.save(); g.translate(cx + x * 62, cy + v * 62); g.rotate(-h.r * s); g.globalAlpha = on ? 1 : .35; g.fillStyle = '#5cc3e6'; g.beginPath(); g.ellipse(0, 0, w, 76, 0, 0, 7); g.fill(); // Gesicht wandert mit der Drehung ueber den Kopf
+    g.fillStyle = '#17161c'; for (const q of [-1, 1]) { const a = y + q * .42; g.beginPath(); g.ellipse(Math.sin(a) * w * .98, -8 + v * 26, 7 * Math.max(.25, Math.cos(a)), 12, 0, 0, 7); g.fill(); } g.lineWidth = 6; g.lineCap = 'round'; g.strokeStyle = '#17161c'; g.beginPath(); const m = Math.sin(y) * w * .8; g.moveTo(m - 13 * Math.cos(y), 32 + v * 24); g.quadraticCurveTo(m, 41 + v * 24, m + 13 * Math.cos(y), 32 + v * 24); g.stroke();
+    g.fillStyle = '#fff'; for (const q of [-1, 1]) { const e = q * w - x * 16, z = .55 + .45 * Math.max(0, 1 - q * x * 1.6); g.globalAlpha = (on ? 1 : .35) * Math.min(1, z); g.beginPath(); g.ellipse(e, 4, 12, 14, 0, 0, 7); g.fill(); g.beginPath(); g.roundRect(e - 5 + q * 3, 6, 10, 40, 5); g.fill(); } g.restore(); g.globalAlpha = 1;
+    g.textAlign = 'center'; for (const [t, a, X] of [['Drehen', -y * D * s * s, 84], ['Nicken', h.p * D, W - 84], ['Neigen', h.r * s * D, W - 84]].map((q, i) => [q[0], q[1], q[2], i])) { const Y = t === 'Neigen' ? 220 : t === 'Nicken' ? 92 : 156; g.fillStyle = '#9aa1af'; g.font = '700 21px "Zen Kaku Gothic New",sans-serif'; g.fillText(t, X, Y); g.fillStyle = '#fff'; g.font = '700 34px "Zen Kaku Gothic New",sans-serif'; g.fillText(on ? Math.round(Math.abs(a)) + '°' : '–', X, Y + 38); }
   }
   stop() { if (this.cam) this.stopCam(); if (this.mic) this.stopMic(); this.ext = null; this.a.changed(); }
 }

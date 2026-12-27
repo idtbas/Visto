@@ -102,7 +102,7 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   }
   /** Bilderfolge in fester Groesse: { c, grab(dt), end() } */
   take(w, h, o = {}) {
-    this.wv = null; U.uWave.value.y = 0;
+    this.wv = null; U.uWave.value.y = 0; this.fx.dull();
     const keep = [this.w, this.h, this.dpr, { ...this.inset }, this.ruler], c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; this.inset = { top: 0, bottom: 0 }; this.ruler = !!o.lines; const k = Math.max(1, Math.min(2, w / 300)); this.resize(w / k, h / k, k); this.settleBox();
     return { c, grab: (dt) => { this.render(dt); g.drawImage(this.sheet, 0, 0, w, h); g.drawImage(this.canvas, 0, 0, w, h); return c; }, end: () => { this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); this.render(0); } };
   }
@@ -120,7 +120,7 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   }
   /** Foto: Hintergrund + Figur in einem Bild */
   photo(w = 1080, h = 1440, o = {}) {
-    this.wv = null; U.uWave.value.y = 0;
+    this.wv = null; U.uWave.value.y = 0; this.fx.dull();
     const keep = [this.w, this.h, this.dpr, { ...this.inset }, this.ruler]; this.inset = { top: 0, bottom: 0 }; if (o.lines !== undefined) this.ruler = o.lines; this.resize(w / 2, h / 2, 2); const K = [this.dist, this.ty, this.tx, this.tz, this.ft, this.box]; this.settleBox(); this.render(0); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (!o.clear) { this.drawSheet(true); g.drawImage(this.sheet, 0, 0); } if (o.clear) this.disc.visible = false; this.r.clear(); this.r.render(this.scene, this.cam); g.drawImage(this.canvas, 0, 0); this.disc.visible = true; this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); [this.dist, this.ty, this.tx, this.tz, this.ft, this.box] = K; this.render(0); return c;
   }
 }

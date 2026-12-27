@@ -46,6 +46,8 @@ void main(){float x=vU.x*.5+.5,y=abs(vU.y);float n=ns(vec2(x*16.-uT*26.,vU.y*3.)
   hit(s = 1) { this.rk = 0; this.rs = s; for (const [i, q] of this.puffs.entries()) { const an = i / this.np * 6.283 + Math.random() * .4, v = (.75 + Math.random() * .7) * s; q.x.set(Math.cos(an) * .16, .03, Math.sin(an) * .16); q.v.set(Math.cos(an) * v, .35 + Math.random() * .5, Math.sin(an) * v); q.r = (.045 + Math.random() * .05) * s; q.k = 0; } }
 
   /** Sterne in Hoehe y rund um den Koerper; n: Anzahl (Bruchteile sammeln sich) */
+  /** Glitzer der Verwandlung sofort weg, etwa vor einem Foto */
+  dull() { for (const q of this.gl) q.k = 1; this.gm.visible = false; }
   glint(y, n) { const w = this.f.phys.capW; for (this.gn += n; this.gn >= 1; this.gn--) { const near = w.filter((c) => Math.min(c[1], c[4]) - .06 < y && Math.max(c[1], c[4]) + .06 > y), c = near[Math.random() * near.length | 0]; if (!c) continue; const h = Math.min(1, Math.max(0, (y - c[1]) / ((c[4] - c[1]) || 1))), an = Math.random() * 6.283, r = c[6] + (c[7] - c[6]) * h + .02, q = this.gl[this.gi++ % this.ng]; q.x.set(c[0] + (c[3] - c[0]) * h + Math.cos(an) * r, y, c[2] + (c[5] - c[2]) * h + Math.abs(Math.sin(an)) * r + .02); q.v.set(Math.cos(an) * (.25 + Math.random() * .5), .25 + Math.random() * .5, Math.sin(an) * .3); q.r = (.018 + Math.random() ** 2 * .04) * this.f.scale; q.k = 0; q.a = Math.random() * .5; } }
 
   step(dt, cam, style, asp) {
