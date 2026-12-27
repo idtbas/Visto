@@ -9,7 +9,7 @@ export class Glb {
     if (this.seen.has(a)) return this.seen.get(a); const n = SIZE[type], c = a instanceof Float32Array ? FLOAT : a instanceof Uint32Array ? U32 : a instanceof Uint16Array ? U16 : U8, q = { bufferView: this.view(a, o.target), componentType: c, count: a.length / n, type }; if (o.norm) q.normalized = true;
     if (o.range) { const lo = Array(n).fill(Infinity), hi = Array(n).fill(-Infinity); for (let i = 0; i < a.length; i++) { const k = i % n; if (a[i] < lo[k]) lo[k] = a[i]; if (a[i] > hi[k]) hi[k] = a[i]; } q.min = lo; q.max = hi; } const i = this.push('accessors', q); this.seen.set(a, i); return i;
   }
-  async image(c, type = 'image/png', name = '') { const b = await new Promise((r) => c.toBlob(r, type, .93)); return this.push('images', { name, mimeType: b.type, bufferView: this.view(new Uint8Array(await b.arrayBuffer())) }); }
+  async image(c, type = 'image/png', name = '') { const b = await new Promise((r) => c.toBlob(r, type, .93)); c.width = c.height = 0; /* gleich freigeben, jedes Bild wird genau einmal verpackt */ return this.push('images', { name, mimeType: b.type, bufferView: this.view(new Uint8Array(await b.arrayBuffer())) }); }
   async texture(c, o = {}) { return this.push('textures', { source: await this.image(c, o.type, o.name), sampler: o.sampler || 0 }); }
   blob() {
     const j = this.j; j.buffers[0].byteLength = this.len; for (const k of ['meshes', 'materials', 'textures', 'images', 'skins', 'animations']) if (!j[k].length) delete j[k]; let t = new TextEncoder().encode(JSON.stringify(j)); const pad = (4 - (t.length & 3)) & 3; if (pad) { const q = new Uint8Array(t.length + pad).fill(32); q.set(t); t = q; }

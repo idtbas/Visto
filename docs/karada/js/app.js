@@ -1,6 +1,6 @@
 // Karada: verbindet Buehne, Oberflaeche und Zustand.
 import * as THREE from './three.module.min.js';
-import { Stage, SCENES, LICHTER } from './stage.js';
+import { Stage, SCENES, LICHTER, leer } from './stage.js';
 import { GROUPS, byId, defaults } from './params.js';
 import { PRESETS, TYPES } from './presets.js';
 import { EXPR, EXPRESSIONS } from './figure.js';
@@ -228,7 +228,7 @@ const MODES = [
 ], GAL = ['', 'Figuren', '', [['vorlagen', 'Vorlagen', 'full'], ['meine', 'Meine Figuren', 'full']]], ALL = [GAL, ...MODES], modeOf = (t) => ALL.find((m) => m[3].some((q) => q[0] === t)), last = {};
 
 function build(dir) { // Seite aufbauen; dir: Laufrichtung beim Wechsel
-  const b = $('page'), y = b.scrollTop, fresh = dir !== undefined; reel.clear(); jobs.length = 0; const items = (PAGES[tid]() || []).flat(9).filter(Boolean); b.replaceChildren(...items); syncs = items.filter((i) => i.sync); b.scrollTop = fresh ? 0 : y; for (const i of items) i.reveal?.(); ghosts();
+  const b = $('page'), y = b.scrollTop, fresh = dir !== undefined; reel.clear(); jobs.length = 0; const alt = [...b.querySelectorAll('canvas')], items = (PAGES[tid]() || []).flat(9).filter(Boolean); b.replaceChildren(...items); leer(...alt.filter((c) => !c.isConnected && !c.closest('.track'))); /* alte Vorschaubilder gleich freigeben, die Zeitleiste lebt weiter */ syncs = items.filter((i) => i.sync); b.scrollTop = fresh ? 0 : y; for (const i of items) i.reveal?.(); ghosts();
   if (fresh && !calm && b.animate) items.slice(0, 14).forEach((e, i) => e.animate([{ opacity: 0, transform: `translateX(${dir * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: 340, delay: i * 22, easing: 'cubic-bezier(.16,.9,.25,1)', fill: 'backwards' }));
 }
 function mark() { const t = $('t-' + tid), i = $('tabs').querySelector('i'); if (t && i) i.style.transform = `translateX(${t.offsetLeft + 10}px) scaleX(${(t.offsetWidth - 20) / 100})`; const n = $('n-' + mid), nav = $('nav'), bl = $('blob'); nav.classList.toggle('none', !n); if (n) { nav.style.setProperty('--bw', n.offsetWidth - 4 + 'px'); nav.style.setProperty('--bx', n.offsetLeft + 2 + 'px'); bl.style.transform = `translateX(${n.offsetLeft + 2}px)`; } }
@@ -313,7 +313,7 @@ function photoUI() {
   $('ph-go').hidden = !film; $('ph-go').textContent = shot.kind === 'gif' ? 'GIF rechnen' : 'Video aufnehmen'; $('ph-save').hidden = true; $('ph-msg').textContent = film ? (mv ? 'Nimmt die laufende Bewegung als nahtlose Schleife auf.' : 'Starte vorher im Studio eine Bewegung, wenn sich die Figur bewegen soll.') : ''; show(null); if (!film) setTimeout(still, 30); else preview();
 }
 function show(b, type) { const i = $('ph-img'), w = $('ph-vid'); if (shot.url) URL.revokeObjectURL(shot.url); shot.b = b; shot.url = b ? URL.createObjectURL(b) : ''; i.hidden = !b || type === 'video'; w.hidden = !b || type !== 'video'; if (!b) { w.pause(); w.removeAttribute('src'); return; } if (type === 'video') { w.src = shot.url; w.play().catch(() => {}); } else { i.src = shot.url; i.classList.toggle('check', shot.kind === 'foto' && shot.clear); i.classList.toggle('grid', shot.kind === '3d'); if (!calm) { i.classList.remove('new'); void i.offsetWidth; i.classList.add('new'); } } dl.then((d) => { $('ph-save').hidden = !d && !WEB; if (!d && !WEB && shot.kind !== '3d') $('ph-msg').textContent = type === 'video' ? 'Hier lässt sich das Video nicht sichern. Ein GIF kannst du gedrückt halten und sichern.' : 'Halte das Bild gedrückt, um es zu sichern.'; }); }
-const blob = (c, t = 'image/png') => new Promise((r) => c.toBlob(r, t));
+const blob = (c, t = 'image/png') => new Promise((r) => c.toBlob((b) => { leer(c); r(b); }, t));
 async function preview() { stage.halt(); const [, w, h] = SIZES[shot.size], n = ++shots, d3 = shot.kind === '3d', b = await blob(stage.photo(w / 2, h / 2, { lines: false, clear: d3 }), d3 ? 'image/png' : 'image/jpeg'); if (n !== shots) return; show(b); shot.b = null; $('ph-save').hidden = true; dl.then(() => ($('ph-save').hidden = true)); }
 async function still() { stage.halt(); const n = ++shots, [, w, h] = SIZES[shot.size]; let c; if (shot.kind === 'blatt') { c = modelSheet(stage, p, p.name || 'Eigene Figur', [['neutral', 'Neutral'], ['froh', 'Froh'], ['wut', 'Wütend']]); run(); } else c = stage.photo(w, h, { lines: shot.lines, clear: shot.clear }); const b = await blob(c); if (n === shots) show(b); }
 async function film() {
@@ -348,7 +348,7 @@ async function geraet() {
   if (e) $('testD').showModal(); else say('Test abgebrochen');
 }
 function openMenu() { $('code').value = pack(); $('codeMsg').textContent = ''; $('slotName').value = p.name; $('menuD').showModal(); }
-async function keep() { const n = $('slotName').value.trim() || p.name || 'Figur ' + (Save.list('figur').length + 1), c = stage.photo(288, 360, { lines: false }), t = document.createElement('canvas'); t.width = 144; t.height = 180; t.getContext('2d').drawImage(c, 0, 0, 144, 180); p.name = n; title(); commit(); await Save.add('figur', { name: n, p: copy(p), img: t.toDataURL('image/jpeg', .8) }); $('menuD').close(); buzz(14); tab('meine'); say('„' + n + '“ ist gespeichert'); }
+async function keep() { const n = $('slotName').value.trim() || p.name || 'Figur ' + (Save.list('figur').length + 1), c = stage.photo(288, 360, { lines: false }), t = document.createElement('canvas'); t.width = 144; t.height = 180; t.getContext('2d').drawImage(c, 0, 0, 144, 180); p.name = n; title(); commit(); await Save.add('figur', { name: n, p: copy(p), img: t.toDataURL('image/jpeg', .8) }); leer(c, t); $('menuD').close(); buzz(14); tab('meine'); say('„' + n + '“ ist gespeichert'); }
 
 // ---------- Masse und Takt
 function measure(h) { const s = $('stage'), sd = side(); if (!sheet.h && !sd) { sheet.h = heights()[1]; $('app').style.setProperty('--h', sheet.h + 'px'); } stage.resize(s.clientWidth, s.clientHeight, Q.dpr); stage.goal = { top: 74, bottom: sd ? 0 : (h || sheet.h) + 50 }; }

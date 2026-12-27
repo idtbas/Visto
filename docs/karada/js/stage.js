@@ -4,6 +4,8 @@ import { U, depthMat, toon, outline } from './look.js';
 import { Figure } from './figure.js';
 import { Petals } from './petals.js';
 import { FX } from './fx.js';
+/** Zeichenflaechen sofort freigeben: Safari raeumt sie sonst erst spaet weg und liefert ueber einer festen Gesamtmenge leere Bilder */
+export const leer = (...l) => { for (const c of l) if (c) c.width = c.height = 0; };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ease = (t) => t * t * (3 - 2 * t);
 
 /** Lichtstimmungen. rim: Kantenlicht, shade: Schattentiefe (50 = wie gezeichnet), warm: -100 kuehl … 100 golden */
@@ -46,12 +48,12 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
     this.discMat.blending = THREE.CustomBlending; this.discMat.blendSrc = THREE.OneFactor; this.discMat.blendDst = THREE.OneMinusSrcAlphaFactor; const disc = new THREE.Mesh(g, this.discMat); disc.renderOrder = -1; disc.userData.noShadow = 1; this.disc = disc; this.scene.add(disc);
     this.focus('full', true); this.setScene('blatt');
   }
-  setScene(k) { this.sc = SCENES[k] || SCENES.blatt; this.scName = k; const n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); this.discMat.uniforms.uC.value.set(...n(this.sc.disc)); this.discMat.uniforms.uS.value.set(...this.sc.shc); this.farbe(); this.sheetKey = ''; this.bg = null; }
+  setScene(k) { this.sc = SCENES[k] || SCENES.blatt; this.scName = k; const n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); this.discMat.uniforms.uC.value.set(...n(this.sc.disc)); this.discMat.uniforms.uS.value.set(...this.sc.shc); this.farbe(); this.sheetKey = ''; if (this.bg) this.bg.k = 0; }
   farbe() { const [a, b] = tints(this.sc, this.mood); U.uTint.value.set(...a); U.uShTint.value.set(...b); U.uRim.value = this.mood.rim / 50; U.uHell.value = hell(this.mood); }
   /** Licht setzen; sanft: es wandert in einer halben Sekunde hinueber */
   licht(l, sanft) { const a = this.jetzt || { ...l }, z = { light: l.light, lightH: l.lightH, rim: l.rim, shade: l.shade, warm: l.warm }; cancelAnimationFrame(this.lr); const setze = (q) => { this.jetzt = q; this.mood = q; [this.light, this.lightH] = winkel(q); this.farbe(); }; if (!sanft) return setze(z); const t0 = performance.now(), dl = ((z.light - a.light + 540) % 360) - 180, go = () => { const u = Math.min(1, (performance.now() - t0) / 560), e = u * u * (3 - 2 * u), q = {}; for (const k in z) q[k] = k === 'light' ? a.light + dl * e : a[k] + (z[k] - a[k]) * e; setze(u < 1 ? q : z); if (u < 1) this.lr = requestAnimationFrame(go); }; go(); }
   setStyle(i) { this.style = i; U.uStyle.value = i; this.sheetKey = ''; }
-  resize(w, h, dpr) { if (w === this.w && h === this.h && dpr === this.dpr) return; this.w = w; this.h = h; this.dpr = dpr; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.sheet.width = Math.round(w * dpr); this.sheet.height = Math.round(h * dpr); U.uPx.value = dpr; U.uRes.value.set(w * dpr, h * dpr); this.sheetKey = ''; this.bg = null; }
+  resize(w, h, dpr) { if (w === this.w && h === this.h && dpr === this.dpr) return; this.w = w; this.h = h; this.dpr = dpr; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.sheet.width = Math.round(w * dpr); this.sheet.height = Math.round(h * dpr); U.uPx.value = dpr; U.uRes.value.set(w * dpr, h * dpr); this.sheetKey = ''; if (this.bg) this.bg.k = 0; }
   /** Kamera weich zu einem Bereich fahren */
   focus(k, now) { this.camName = k; const c = CAMS[k] || CAMS.full; this.to = { k, c }; this.from = { dist: this.dist, ty: this.ty, th: this.th, ph: this.ph, tx: this.tx, tz: this.tz || 0 }; this.ft = now ? 1 : 0; this.zoom = 1; this.px = 0; this.py = 0; if (now) this.solve(1); }
   /** Verwandlung: ein Bereich (Anteil der Koerperhoehe) leuchtet auf und wird von unten nach oben freigegeben; k: 0 alles, 1 nur Kleidung, 2 nur Haare */
@@ -114,7 +116,7 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   /** Koepfe-Linien und Zentimeter, passend zur Kamera */
   drawSheet(force) {
     const f = this.fig, W = this.sheet.width, H = this.sheet.height, m = f.measure, key = [this.th.toFixed(3), this.ph.toFixed(3), this.span.toFixed(3), this.ty.toFixed(3), this.tx.toFixed(3), this.py, this.px, f.height, m.heads?.toFixed(2), this.ruler, this.scName, this.style, W, H, this.inset.bottom, this.style].join(); if (key === this.sheetKey && !force) return; this.sheetKey = key; const g = this.sx;
-    if (!this.bg || this.bg.width !== W || this.bg.k !== this.scName + this.style) { this.bg = document.createElement('canvas'); this.bg.width = W; this.bg.height = H; this.bg.k = this.scName + this.style; const b = this.bg.getContext('2d'); if (this.style > 1.5) { const sv = this.sc; this.sc = SCENES.papier; this.paint(b, W, H); this.sc = sv; } else this.paint(b, W, H); }
+    if (!this.bg || this.bg.width !== W || this.bg.height !== H || this.bg.k !== this.scName + this.style) { this.bg ??= document.createElement('canvas'); this.bg.width = W; this.bg.height = H; this.bg.k = this.scName + this.style; const b = this.bg.getContext('2d'); if (this.style > 1.5) { const sv = this.sc; this.sc = SCENES.papier; this.paint(b, W, H); this.sc = sv; } else this.paint(b, W, H); }
     g.drawImage(this.bg, 0, 0); const s = this.style > 1.5 ? SCENES.papier : this.sc, d = this.dpr; const y0 = this.project(V(0, 0, 0)).y; if (this.style <= 1.5) { g.fillStyle = s.floor; g.globalAlpha = .55; const hy = this.project(V(0, 0, -2.2)).y * d; const fg = g.createLinearGradient(0, hy, 0, Math.min(H, hy + H * .25)); fg.addColorStop(0, s.floor + '00'); fg.addColorStop(.10, s.floor); fg.addColorStop(1, s.floor); g.fillStyle = fg; g.fillRect(0, hy, W, H - hy); g.globalAlpha = 1; }
     if (!this.ruler || !m.heads) return; const cos = Math.cos(this.ph); g.strokeStyle = s.line; g.fillStyle = s.ink; g.lineWidth = 1.1 * d; g.textBaseline = 'bottom'; const Hh = f.height, hh = Hh / m.heads, px = (y) => this.project(V(this.tx, y, this.tz || 0)).y * d; const small = this.span < .62;
     g.font = `500 ${11.5 * d}px "Zen Kaku Gothic New",sans-serif`; let last = 1e9; for (let i = 0; i <= Math.ceil(m.heads - .02); i++) { const y = Math.max(0, Hh - i * hh), Y = px(y); if (Y < -20 || Y > H) { if (y <= 0) break; continue; } g.globalAlpha = i === 0 || y <= 0 ? 1 : .8; g.beginPath(); g.setLineDash(i === 0 || y <= 0 ? [] : [5 * d, 5 * d]); g.moveTo(0, Y); g.lineTo(W, Y); g.stroke(); if (!small && Math.abs(Y - last) > 15 * d) { g.textAlign = 'left'; g.fillText(i === 0 ? '' : y <= 0 ? '' : String(i), 12 * d, Y - 3 * d); last = Y; } if (y <= 0) break; }
@@ -124,7 +126,7 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
   take(w, h, o = {}) {
     this.wv = null; U.uWave.value.y = 0; this.fx.dull();
     const keep = [this.w, this.h, this.dpr, { ...this.inset }, this.ruler], c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; this.inset = { top: 0, bottom: 0 }; this.ruler = !!o.lines; const k = Math.max(1, Math.min(2, w / 300)); this.resize(w / k, h / k, k); this.settleBox();
-    return { c, grab: (dt) => { this.render(dt); g.drawImage(this.sheet, 0, 0, w, h); g.drawImage(this.canvas, 0, 0, w, h); return c; }, end: () => { this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); this.render(0); } };
+    return { c, grab: (dt) => { this.render(dt); g.drawImage(this.sheet, 0, 0, w, h); g.drawImage(this.canvas, 0, 0, w, h); return c; }, end: () => { this.inset = keep[3]; this.ruler = keep[4]; this.resize(keep[0], keep[1], keep[2]); this.render(0); leer(c); } };
   }
   /** Kopfbild der Figur in einen kleinen Canvas zeichnen, ohne das Hauptbild anzufassen. o: { style, scene, span, turn } */
   portrait(cv, o = {}) {
@@ -136,7 +138,7 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
     const k = w + 'x' + h, rt = ((this.prt ??= {})[k] ??= new THREE.WebGLRenderTarget(w, h, { samples: 4, stencilBuffer: true })), px = new Uint8Array(w * h * 4); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, w, h, px); r.setRenderTarget(null);
     U.uWave.value.y = wy; U.uLight.value.copy(keep[0]); U.uRimDir.value.copy(keep[1]); U.uCam.value.copy(keep[2]); [U.uShOn.value, U.uLineW.value, U.uStyle.value] = keep.slice(3, 6); U.uTint.value.copy(keep[6]); U.uShTint.value.copy(keep[7]); U.uRes.value.copy(keep[8]); U.uPx.value = keep[9]; U.uRim.value = keep[10]; U.uHell.value = keep[11]; for (const [m, v] of [...hid, ...ghosts]) m.visible = v;
     const t = document.createElement('canvas'); t.width = w; t.height = h; const im = new ImageData(w, h), d = im.data; for (let y = 0; y < h; y++) { const s = (h - 1 - y) * w * 4, e = y * w * 4; for (let x = 0; x < w * 4; x += 4) { const A = px[s + x + 3]; if (!A) continue; const m = 255 / A; d[e + x] = px[s + x] * m; d[e + x + 1] = px[s + x + 1] * m; d[e + x + 2] = px[s + x + 2] * m; d[e + x + 3] = A; } } t.getContext('2d').putImageData(im, 0, 0);
-    const g = cv.getContext('2d'), s0 = this.sc, n0 = this.scName, y0 = this.style; if (o.scene || st > 1) { this.sc = st > 1 ? SCENES.papier : sc; this.scName = st > 1 ? 'papier' : o.scene; this.style = st; this.paint(g, w, h); this.sc = s0; this.scName = n0; this.style = y0; } else { g.fillStyle = '#bfe6f3'; g.fillRect(0, 0, w, h); } g.drawImage(t, 0, 0); return cv;
+    const g = cv.getContext('2d'), s0 = this.sc, n0 = this.scName, y0 = this.style; if (o.scene || st > 1) { this.sc = st > 1 ? SCENES.papier : sc; this.scName = st > 1 ? 'papier' : o.scene; this.style = st; this.paint(g, w, h); this.sc = s0; this.scName = n0; this.style = y0; } else { g.fillStyle = '#bfe6f3'; g.fillRect(0, 0, w, h); } g.drawImage(t, 0, 0); leer(t); return cv;
   }
   /** Wirklicher Umriss der Figur in Metern (links, rechts, unten, oben): kleines Probebild, gelesen Pixel fuer Pixel. Knochen kennen weder Haarspitzen noch Fluegel */
   umriss(dist = this.dist) { // aus derselben Entfernung wie das spaetere Bild, nur weitwinkliger: was zur Kamera zeigt, wirkt groesser

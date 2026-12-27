@@ -38,7 +38,7 @@ export class Figure {
     const need = texReady(['skin', 'face', 'mus', 'ana', 'vein'].map((k) => id + '_' + k)), d = await loadBase(id); await need; if (this.base === id && this.ready) return; const pre = (this.pres ??= {})[id] ??= S.prepare(d);
     for (const m of this.meshes) if (!m.userData.hair) { m.removeFromParent(); m.geometry.dispose(); } this.meshes = this.meshes.filter((m) => m.userData.hair); const oldHead = this.bones?.[this.pre.B.head]; this.bones?.[0].removeFromParent();
     this.base = id; this.d = d; this.pre = pre; const nb = d.bones.length; this.bones = d.bones.map((n) => { const b = new THREE.Bone(); b.name = n; return b; }); d.parent.forEach((p, i) => p >= 0 && this.bones[p].add(this.bones[i])); this.root.add(this.bones[0]);
-    this.skel = new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4())); 
+    this.skel?.dispose(); this.skel = new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4())); 
     if (this.hair) this.bones[pre.B.head].add(this.hair.group);
     const b = d.body, n = pre.n; this.v = new Float32Array(n * 3); this.bp = new Float32Array(n * 3); this.bn = new Float32Array(n * 3); this.def = new Float32Array(n);
     const zone = new Float32Array(n * 4), j = (k) => d.joint[pre.B[k]], sh = j('leftUpperArm'), el = j('leftLowerArm'), ha = j('leftHand'), ul = j('leftUpperLeg'), kn = j('leftLowerLeg'), an = j('leftFoot');
