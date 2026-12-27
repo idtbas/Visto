@@ -2,6 +2,8 @@
 import * as THREE from './three.module.min.js';
 import { loadBase, loadHair, loadTex, texReady } from './data.js';
 import * as S from './shape.js';
+import { natural } from './harmonie.js';
+import { SLIDERS } from './params.js';
 import { U, toon, outline, eyeMat, hex, shades } from './look.js';
 import { TOPS, BOTTOMS, BELT, cutTop, cutBot, offset, sway } from './wear.js';
 import { Rig } from './rig.js';
@@ -16,6 +18,7 @@ const EXPR = { neutral: {}, laecheln: { MTH_Fun: .8, BRW_Joy: .4 }, froh: { ALL_
 export { EXPR };
 export const EXPRESSIONS = { neutral: 'Neutral', laecheln: 'Lächeln', froh: 'Froh', zwinkern: 'Zwinkern', ernst: 'Ernst', wut: 'Wütend', ruf: 'Kampfruf', traurig: 'Traurig', staunen: 'Staunen', fang: 'Frech' };
 
+const BODY = SLIDERS.filter((k) => !['gesicht', 'augen', 'haare'].includes(k.group)).map((k) => k.id);
 export class Figure {
   constructor(scene) {
     this.root = new THREE.Group(); scene.add(this.root); this.eyeTex = new EyeTex(); this.expr = {}; this.blink = 0; this.nextBlink = 2; this.t = 0; this.faceW = null; this.measure = {}; this.meshes = []; this.height = 1.72; this.ready = false; this.phys = new Physics(this, scene); this.rig = new Rig(this); this.gear = new Gear(this, scene);
@@ -81,29 +84,28 @@ export class Figure {
   setMove(x, o) { this.rig.setMove(x, o); }
   get mv() { return this.rig.play; }
 
-  /** Regler anwenden */
-  apply(p, instant) {
+  /** Regler anwenden. live: beim Ziehen an Gesicht und Haar bleibt der Koerper stehen, die Kleidung wird kurz darauf nachgezogen */
+  apply(p, instant, live) {
     this.p = p; if (!this.ready) return; const { pre, d } = this; this.setFace(p.face, instant); if (!this.rig.base || (p.pose === 'eigen' ? p.cp : p.pose) !== this.poseKey) this.setPose(p, instant || !this.rig.base);
-    S.sculptBody(pre, p, this.v, this.def); const sc = S.boneScales(pre, p); this.sc = sc; this.eyeShift = S.sculptHead(pre, p, this.faceW, {}, this.hv); const J = (this.J = S.joints(pre, sc, this.eyeShift, { leftShoulder: [0, p.shoulderH * .00022, 0], rightShoulder: [0, p.shoulderH * .00022, 0], leftUpperArm: [0, p.shoulderH * .00012, 0], rightUpperArm: [0, p.shoulderH * .00012, 0] }));
-    S.applyBones(this.v, d.body.J, d.body.W, sc, d.joint, J, this.bp); this.head(true); this.snap(); S.normals(this.bp, d.body.I, pre.w, this.bn);
+    const q = (this.nat = natural(p)), key = BODY.map((k) => q[k]).join() + [p.base, p.top, p.bottom, p.waistw, p.over, p.shoes].join(), quick = !!live && !instant && key === this.bodyKey; this.bodyKey = key; this.late = quick ? performance.now() + 160 : 0; if (!quick) S.sculptBody(pre, q, this.v, this.def); const sc = S.boneScales(pre, q); this.sc = sc; this.eyeShift = S.sculptHead(pre, q, this.faceW, {}, this.hv); const J = (this.J = S.settle(pre, q, this.v, sc, this.eyeShift, this.bp)); this.head(true); S.neckFollow(pre, this.bp, this.hp); this.snap(); S.normals(this.bp, d.body.I, pre.w, this.bn);
     // Hals- und Gesichtsnormalen an der Naht angleichen
     const { RB, RF } = d.head; for (let i = 0; i < RB.length; i++) { const a = RB[i] * 3, b = RF[i] * 3; let x = this.bn[a] + this.hN[b], y = this.bn[a + 1] + this.hN[b + 1], z = this.bn[a + 2] + this.hN[b + 2]; const l = Math.hypot(x, y, z) || 1; this.bn[a] = this.hN[b] = x / l; this.bn[a + 1] = this.hN[b + 1] = y / l; this.bn[a + 2] = this.hN[b + 2] = z / l; }
     for (const k of ['position', 'normal', 'def']) this.bg.attributes[k].needsUpdate = true; this.hg.attributes.normal.needsUpdate = true;
-    this.shoes(p); this.cloth(p); this.extras(p); this.shapeHair(p); if (this.hair) this.gear.build(p);
+    if (!quick) { this.shoes(p); this.cloth(p); this.extras(p); } this.shapeHair(p); if (this.hair) this.gear.build(p);
     this.bones.forEach((b, i) => { const q = d.parent[i], o = i * 3; b.position.set(J[o] - (q < 0 ? 0 : J[q * 3]), J[o + 1] - (q < 0 ? 0 : J[q * 3 + 1]), J[o + 2] - (q < 0 ? 0 : J[q * 3 + 2])); this.skel.boneInverses[i].makeTranslation(-J[o], -J[o + 1], -J[o + 2]); });
     // Groesse in echten Zentimetern: Scheitel bis Sohle
     let top = -9, lo = 9; for (let i = 0; i < pre.n; i++) { const y = this.bp[i * 3 + 1]; if (y > top) top = y; if (y < lo) lo = y; } if (p.shoes) lo = this.sole; this.top0 = top; this.lo0 = lo; this.scale = p.height / 100 / (top - lo); this.root.scale.setScalar(this.scale); this.height = p.height / 100;
-    this.measureAll(); this.colors(p); const pk = p.over + p.waistw; this.phys.build(p); if (instant || pk !== this.pk) { this.pk = pk; } if (instant) this.phys.reset();
+    if (!quick) this.measureAll(); this.colors(p); const pk = p.over + p.waistw; if (!quick) this.phys.build(p); if (instant || pk !== this.pk) { this.pk = pk; } if (instant) this.phys.reset();
   }
   head(norm) {
-    const { pre, d } = this, h = d.head, J = this.J; const off = [d.joint[pre.B.head][0], d.joint[pre.B.head][1], d.joint[pre.B.head][2]]; S.applyBones(this.hv, h.J, h.W, this.sc, d.joint, J, this.hp, off);
+    const { pre, d } = this, h = d.head, J = this.J; const off = [d.joint[pre.B.head][0], d.joint[pre.B.head][1], d.joint[pre.B.head][2]]; const j0 = (this.j0 = d.joint.map((q, i) => (/Eye/.test(d.bones[i]) ? [q[0] + this.eyeShift[0] * (/right/.test(d.bones[i]) ? -1 : 1), q[1] + this.eyeShift[1], q[2] + this.eyeShift[2]] : q))); S.applyBones(this.hv, h.J, h.W, this.sc, j0, J, this.hp, off); // Augen drehen um ihre verschobene Mitte
     if (norm) { S.normals(this.hp, h.I, pre.hw, this.hN); const k = pre.B.head * 3, s = this.sc[k]; for (let i = 0; i < pre.hn; i++) { const o = i * 3; let x = this.hp[o] - J[k], y = (this.hp[o + 1] - J[k + 1] - .075 * s) * .55, z = this.hp[o + 2] - J[k + 2] + .02 * s; const l = Math.hypot(x, y, z) || 1; this.sph[o] = x / l; this.sph[o + 1] = y / l; this.sph[o + 2] = z / l; } this.hg.attributes.sph.needsUpdate = true; }
     this.hg.attributes.position.needsUpdate = true;
   }
   /** Gesicht fuer ein Vorschaubild kurz anders formen; ohne Angabe zurueck */
-  mimic(x, type) { S.sculptHead(this.pre, this.p, type === undefined ? this.faceW : this.faceW.map((_, k) => (k === Math.min(type, this.faceW.length - 1) ? 1 : 0)), x || this.expr, this.hv); this.head(true); }
+  mimic(x, type) { S.sculptHead(this.pre, this.nat || this.p, type === undefined ? this.faceW : this.faceW.map((_, k) => (k === Math.min(type, this.faceW.length - 1) ? 1 : 0)), x || this.expr, this.hv); this.head(true); }
   snap() { const { RB, RF } = this.d.head; for (let i = 0; i < RB.length; i++) { const a = RB[i] * 3, b = RF[i] * 3; this.bp[a] = this.hp[b]; this.bp[a + 1] = this.hp[b + 1]; this.bp[a + 2] = this.hp[b + 2]; } }
-  shapeHair(p) { if (!this.hair || !this.sc) return; const k = [p.hairL, p.hairV, p.hairF, p.hairW].join(); if (k !== this.hairKey) { this.hairKey = k; const L = p.hairL / 100; this.hair.shape(L > 0 ? 1 + L * 1.1 : 1 + L * .65, p.hairV / 100, p.hairF / 100, p.hairW / 100); this.m.hair.uniforms.uHR.value.set(this.hair.low, Math.max(.10, this.hair.low * .35 + .10)); } this.hair.group.scale.setScalar(this.sc[this.pre.B.head * 3] * (this.d.id === 'm' ? 1.02 : 1)); this.hair.fresh = true; }
+  shapeHair(p) { if (!this.hair || !this.sc) return; const n = this.nat || p, k = [p.hairL, p.hairV, p.hairF, p.hairW, n.faceW, n.forehead, n.eyeS, n.eyeH, n.cheek, n.noseB, n.fat, p.face, p.base].map((v) => Math.round(v * 10) || v).join(); if (k !== this.hairKey) { this.hairKey = k; const L = p.hairL / 100, map = S.skullMap(this.pre, this.hv); this.hair.shape(L > 0 ? 1 + L * 1.1 : 1 + L * .65, p.hairV / 100, p.hairF / 100, p.hairW / 100, map, Math.max(0, n.faceW / 100)); this.m.hair.uniforms.uHR.value.set(this.hair.low, Math.max(.10, this.hair.low * .35 + .10)); } this.hair.group.scale.setScalar(this.sc[this.pre.B.head * 3] * (this.d.id === 'm' ? 1.02 : 1)); this.hair.fresh = true; }
   shoes(p) { const on = !!p.shoes; for (const k of ['shoeL', 'shoeR']) for (const m of this.loftM[k]) m.visible = on; U.uShoe.value = on ? 1.88 : 0; this.foot = footSize(this); if (!on) return; shoe(this.loft.shoeL, this, 1); shoe(this.loft.shoeR, this, -1); this.sole = 9; const P = this.loft.shoeL.P; for (let i = 1; i < P.length; i += 3) this.sole = Math.min(this.sole, P[i]); }
   /** Stoffhuellen neu berechnen */
   cloth(p) {
@@ -135,22 +137,22 @@ export class Figure {
     const B = this.pre.B, w = L.w, turn = (n, k) => this.bones[B[n]].quaternion.multiply(q.setFromEuler(e.set(L.p * k * w, L.y * k * w, L.r * k * w, 'YXZ'))); if (L.body) { for (const [n, k] of [['spine', .05], ['chest', .06], ['upperChest', .09]]) turn(n, k); this.bones[B.spine].quaternion.multiply(q.setFromEuler(e.set(0, 0, -L.lx * .16 * w, 'YXZ'))); } turn('neck', .34); turn('head', L.body ? .50 : .66); e.order = 'XYZ'; this.root.updateMatrixWorld(true);
   }
   update(dt, cam, idle = true) {
-    if (!this.ready || !this.rig.base) return; this.t += dt; const t = this.t, B = this.pre.B, e = (this.eu ??= new THREE.Euler()), dq = (this.dq ??= new THREE.Quaternion());
+    if (!this.ready || !this.rig.base) return; if (this.late && performance.now() > this.late) this.apply(this.p); this.t += dt; const t = this.t, B = this.pre.B, e = (this.eu ??= new THREE.Euler()), dq = (this.dq ??= new THREE.Quaternion());
     const rot = (n, x, y, z) => this.bones[B[n]].quaternion.multiply(dq.setFromEuler(e.set(x, y, z)));
     this.rig.step(dt, idle, rot); const R = this.rig.r; this.air = this.rig.play ? Math.max(0, this.rig.y) : 0;
     // Blick zur Kamera (Augen und ein wenig Kopf)
-    if (cam) { const hb = this.bones[B.head], v = (this.lv ??= new THREE.Vector3()), qh = (this.lq ??= new THREE.Quaternion()); hb.getWorldQuaternion(qh).invert(); v.copy(cam).sub(hb.getWorldPosition(this.lw ??= new THREE.Vector3())).applyQuaternion(qh).normalize(); const front = S.ss(.1, .55, v.z), free = this.p.look === 'frei', yaw = free ? this.p.gx * .85 : S.clamp(Math.atan2(v.x, v.z), -.6, .6) * front, pit = free ? this.p.gy * .62 : S.clamp(Math.asin(S.clamp(v.y, -1, 1)), -.4, .4) * front; const s = 1 - Math.exp(-dt * 7); this.gy = (this.gy || 0) + (yaw - (this.gy || 0)) * s; this.gp = (this.gp || 0) + (pit - (this.gp || 0)) * s; const L = this.look !== false && this.live, a = L && L.track ? 1 - L.w : 1, c = L && L.face ? 1 - L.w : 1; if (this.look !== false) { rot('head', -this.gp * .22 * a, this.gy * .30 * a, 0); if (L && L.w > .01) this.follow(L, e, dq); for (const k of ['leftEye', 'rightEye']) rot(k, -this.gp * .16 * c - (1 - c) * L_(L, 'gy') * .22, this.gy * .24 * c + (1 - c) * L_(L, 'gx') * .34, 0); hb.updateMatrixWorld(true); } }
+    if (cam) { const hb = this.bones[B.head], v = (this.lv ??= new THREE.Vector3()), qh = (this.lq ??= new THREE.Quaternion()); hb.getWorldQuaternion(qh).invert(); v.copy(cam).sub(hb.getWorldPosition(this.lw ??= new THREE.Vector3())).applyQuaternion(qh).normalize(); const front = S.ss(.1, .55, v.z), free = this.p.look === 'frei', yaw = free ? this.p.gx * .85 : S.clamp(Math.atan2(v.x, v.z), -.6, .6) * front, pit = free ? this.p.gy * .62 : S.clamp(Math.asin(S.clamp(v.y, -1, 1)), -.4, .4) * front; const s = 1 - Math.exp(-dt * 7); this.gy = (this.gy || 0) + (yaw - (this.gy || 0)) * s; this.gp = (this.gp || 0) + (pit - (this.gp || 0)) * s; const L = this.look !== false && this.live, a = L && L.track ? 1 - L.w : 1, c = L && L.face ? 1 - L.w : 1; if (this.look !== false) { rot('head', -this.gp * .22 * a, this.gy * .30 * a, 0); if (L && L.w > .01) this.follow(L, e, dq); const n = this.nat || this.p, room = 1 - .5 * Math.max(0, n.iris / 100) - .3 * Math.max(0, -n.eyeW / 100); /* grosse Iris: weniger Spielraum im Lid */ for (const k of ['leftEye', 'rightEye']) rot(k, (-this.gp * .16 * c - (1 - c) * L_(L, 'gy') * .22) * room, (this.gy * .24 * c + (1 - c) * L_(L, 'gx') * .34) * room, 0); hb.updateMatrixWorld(true); } }
     // Mimik, Blinzeln, Gesichtstyp
     const auto = this.p.autoX !== false && R.x && EXPR[R.x], want = { ...(auto || (this.p.expr === 'eigen' ? this.p.mx : EXPR[this.p.expr]) || {}) }; if (R.talk || this.p.talk) { const k = (f, o) => Math.max(0, Math.sin(t * f + o)) * (.55 + .45 * Math.sin(t * 3.1 + o)); want.MTH_A = k(13, 0) * .75; want.MTH_O = k(9.4, 2) * .55; want.MTH_I = k(11.2, 4) * .5; } const lv = this.look !== false && this.live?.x && this.live.w > .3 ? this.live : null; if (lv) { if (lv.face) for (const k in want) delete want[k]; else for (const k in want) if (/^MTH_[AIUEO]$/.test(k)) delete want[k]; Object.assign(want, lv.x); } if (this.gear.items.gf?.mask) for (const k in want) if (/^MTH_[AIUEO]$/.test(k)) want[k] *= .3; { const l = this.p.lid / 100; if (l > 0) want.EYE_Close = Math.max(want.EYE_Close || 0, l * .55 * (1 - Math.min(1, (want.ALL_Joy || 0) + (want.EYE_Joy || 0)))); else if (l < 0) want.EYE_Surprised = Math.max(want.EYE_Surprised || 0, -l * .8); } let ch = false; for (const k of new Set([...Object.keys(want), ...Object.keys(this.expr)])) { const a = this.expr[k] || 0, b = want[k] || 0; if (Math.abs(a - b) > .002) { this.expr[k] = a + (b - a) * (1 - Math.exp(-dt * (lv ? 30 : 11))); ch = true; } else if (b) this.expr[k] = b; else if (a) { delete this.expr[k]; ch = true; } }
     if (this.faceT) for (let i = 0; i < this.faceT.length; i++) { const a = this.faceW[i], b = this.faceT[i]; if (Math.abs(a - b) > .002) { this.faceW[i] = a + (b - a) * (1 - Math.exp(-dt * 9)); ch = true; this.faceMoved = true; } else if (a !== b) { this.faceW[i] = b; ch = true; } }
     this.nextBlink -= dt; if (this.nextBlink < 0 && idle && this.noBlink !== true && !lv?.face) { this.blinkT = 0; this.nextBlink = 1.8 + Math.random() * 3.6; } let bl = 0; if (this.blinkT !== undefined) { this.blinkT += dt; const x = this.blinkT / .17; bl = x < 1 ? Math.sin(Math.min(1, x) * Math.PI) ** .7 : 0; if (x >= 1) this.blinkT = undefined; }
     const eyesShut = (this.expr.ALL_Joy || 0) + (this.expr.EYE_Joy || 0) + (this.expr.EYE_Close_L || 0); bl *= 1 - Math.min(1, eyesShut); if (bl !== this.blink) { this.blink = bl; ch = true; }
-    if (ch) { const x = { ...this.expr }; if (bl) x.EYE_Close = Math.max(bl, x.EYE_Close || 0); const c = this.pre; S.sculptHead(c, this.p, this.faceW, x, this.hv); this.head(this.faceMoved || Object.keys(this.expr).length > 0); this.faceMoved = false; if (this.d.head.RB) { this.snap(); this.bg.attributes.position.needsUpdate = true; } }
+    if (ch) { const x = { ...this.expr }; if (bl) x.EYE_Close = Math.max(bl, x.EYE_Close || 0); const c = this.pre; S.sculptHead(c, this.nat || this.p, this.faceW, x, this.hv); this.head(this.faceMoved || Object.keys(this.expr).length > 0); this.faceMoved = false; if (this.d.head.RB) { this.snap(); this.bg.attributes.position.needsUpdate = true; } }
     this.flex(dt);
     // Haare mit Kollisionskugeln am Koerper
     if (this.hair) { const s = this.root.scale.x, sp = (this.spheres ??= Array.from({ length: 9 }, () => ({ c: new THREE.Vector3(), r: 0 }))), sc = this.sc; const S_ = (i, b, x, y, z, r) => { const o = B[b] * 3; sp[i].c.set(x * sc[o], y * sc[o + 1], z * sc[o + 2]).applyMatrix4(this.bones[B[b]].matrixWorld); sp[i].r = r * s; };
       const hs = sc[B.head * 3], cd = (sc[B.upperChest * 3 + 2] + sc[B.upperChest * 3]) / 2; S_(0, 'head', 0, .085, .0, .088 * hs); S_(1, 'neck', 0, .03, 0, .040); S_(2, 'upperChest', 0, .045, .0, .070 * cd); S_(3, 'upperChest', .05, -.02, .02, .078 * cd); S_(4, 'upperChest', -.05, -.02, .02, .078 * cd); S_(5, 'chest', 0, .02, .03, .085 * cd); S_(6, 'leftUpperArm', .01, 0, 0, .048 * cd); S_(7, 'rightUpperArm', -.01, 0, 0, .048 * cd); S_(8, 'spine', 0, .02, .02, .09);
-      { const W = this.phys.wind(dt), sw = this.p.hairS / 100; this.hair.step(dt, sp, { y: W.y * (.85 + .35 * Math.sin(t * 23)), x: W.x * 1.15 + .03 * Math.sin(t * .8) + W.y * .22 * Math.sin(t * 17), z: W.z * 1.15 + .02 * Math.sin(t * .63) }, { sw, g: this.p.grav / 100 }); } }
+      { const W = this.phys.wind(dt), sw = this.p.hairS / 100, a1 = 1.15 - .5 * Math.min(1, this.rig.air * this.rig.amp); this.hair.step(dt, sp, { y: W.y * (.85 + .35 * Math.sin(t * 23)), x: W.x * a1 + .03 * Math.sin(t * .8) + W.y * .22 * Math.sin(t * 17), z: W.z * a1 + .02 * Math.sin(t * .63) }, { sw, g: this.p.grav / 100 }); } }
     this.phys.step(dt); this.gear.step(dt, this.phys.windV, this.spheres);
   }
   /** Muskelspiel: Gelenkwinkel -> Anspannung je Muskel */

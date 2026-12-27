@@ -109,7 +109,9 @@ const wearCard = (g) => (k) => img(`img/w_${g}_${k}.webp`);
 function setPose(x) { if (p.move) { p.move = ''; stage.fig.setMove(null); } put('pose', x, true); halt(); syncAll(); }
 function go(n) { // Bewegung starten; einmalige laufen durch und enden von selbst
   const f = stage.fig; if (!n) { p.move = ''; f.setMove(null); } else if (MOVES[n].once && !p.endlos) { p.move = ''; f.setMove(n); } else { p.move = n; f.setMove(n, { loop: true }); } studio.run = false; halt(); commit(); syncAll(); }
-const syncAll = () => syncs.forEach((s) => s.sync());
+const syncAll = () => { syncs.forEach((s) => s.sync()); ghosts(); };
+/** Wo der Anatomie-Kern einen Wert abfedert, zeigt ein Kreis am Regler die wirkliche Stellung. Beim ersten Mal mit Erklaerung */
+function ghosts() { const n = stage?.fig.nat; if (!n) return; let any = false; for (const s of syncs) if (s.eff) any = s.eff(n[s.dataset.id]) || any; if (any && !mo && !store.get('kreis')) { store.set('kreis', 1); say('Der Kreis zeigt, wie weit die Figur mitgeht. So bleibt die Anatomie stimmig.'); } }
 
 // ---------- Posen-Editor
 const poseEd = {
@@ -213,7 +215,7 @@ const MODES = [
 ], GAL = ['', 'Figuren', '', [['vorlagen', 'Vorlagen', 'full'], ['meine', 'Meine Figuren', 'full']]], ALL = [GAL, ...MODES], modeOf = (t) => ALL.find((m) => m[3].some((q) => q[0] === t)), last = {};
 
 function build(dir) { // Seite aufbauen; dir: Laufrichtung beim Wechsel
-  const b = $('page'), y = b.scrollTop, fresh = dir !== undefined; reel.clear(); jobs.length = 0; const items = (PAGES[tid]() || []).flat(9).filter(Boolean); b.replaceChildren(...items); syncs = items.filter((i) => i.sync); b.scrollTop = fresh ? 0 : y; for (const i of items) i.reveal?.();
+  const b = $('page'), y = b.scrollTop, fresh = dir !== undefined; reel.clear(); jobs.length = 0; const items = (PAGES[tid]() || []).flat(9).filter(Boolean); b.replaceChildren(...items); syncs = items.filter((i) => i.sync); b.scrollTop = fresh ? 0 : y; for (const i of items) i.reveal?.(); ghosts();
   if (fresh && !calm && b.animate) items.slice(0, 14).forEach((e, i) => e.animate([{ opacity: 0, transform: `translateX(${dir * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: 340, delay: i * 22, easing: 'cubic-bezier(.16,.9,.25,1)', fill: 'backwards' }));
 }
 function mark() { const t = $('t-' + tid), i = $('tabs').querySelector('i'); if (t && i) i.style.transform = `translateX(${t.offsetLeft + 10}px) scaleX(${(t.offsetWidth - 20) / 100})`; const n = $('n-' + mid), nav = $('nav'), bl = $('blob'); nav.classList.toggle('none', !n); if (n) { nav.style.setProperty('--bw', n.offsetWidth - 4 + 'px'); nav.style.setProperty('--bx', n.offsetLeft + 2 + 'px'); bl.style.transform = `translateX(${n.offsetLeft + 2}px)`; } }
@@ -328,12 +330,12 @@ function openMenu() { $('code').value = pack(); $('codeMsg').textContent = ''; $
 async function keep() { const n = $('slotName').value.trim() || p.name || 'Figur ' + (Save.list('figur').length + 1), c = stage.photo(288, 360, { lines: false }), t = document.createElement('canvas'); t.width = 144; t.height = 180; t.getContext('2d').drawImage(c, 0, 0, 144, 180); p.name = n; title(); commit(); await Save.add('figur', { name: n, p: copy(p), img: t.toDataURL('image/jpeg', .8) }); $('menuD').close(); buzz(14); tab('meine'); say('„' + n + '“ ist gespeichert'); }
 
 // ---------- Masse und Takt
-function measure(h) { const s = $('stage'), sd = side(); if (!sheet.h && !sd) { sheet.h = heights()[1]; $('app').style.setProperty('--h', sheet.h + 'px'); } stage.resize(s.clientWidth, s.clientHeight, Q.dpr); stage.goal = { top: 74, bottom: sd ? 0 : (h || sheet.h) + 34 }; }
+function measure(h) { const s = $('stage'), sd = side(); if (!sheet.h && !sd) { sheet.h = heights()[1]; $('app').style.setProperty('--h', sheet.h + 'px'); } stage.resize(s.clientWidth, s.clientHeight, Q.dpr); stage.goal = { top: 74, bottom: sd ? 0 : (h || sheet.h) + 50 }; }
 const Q = { dpr: Math.min(2, window.devicePixelRatio || 1), t: 0, n: 0, hold: 60 };
 function quality(ms) { if (Q.hold-- > 0) return; Q.t += ms; if (++Q.n < 45) return; const m = Q.t / Q.n; Q.t = Q.n = 0; if (m > 25 && Q.dpr > .9) { Q.dpr = Math.max(.9, Q.dpr * .82); Q.hold = 40; stage.resize(stage.w, stage.h, Q.dpr); } else if (m > 30) stage.skip = true; }
 let lt = 0;
 function frame(t) {
-  requestAnimationFrame(frame); if (!ready || Q.pause || document.querySelector('dialog[open]')) { lt = t; return; } const raw = t - lt, dt = Math.min(.05, raw / 1000 || .016); lt = t; if (raw < 200) quality(raw); if (dirty === 2) { stage.fig.apply(p, false); info(); } else if (dirty === 1) stage.fig.colors(p); dirty = 0; const k = 1 - Math.exp(-dt * 10), g = stage.goal; for (const q of ['top', 'bottom']) stage.inset[q] += (g[q] - stage.inset[q]) * k;
+  requestAnimationFrame(frame); if (!ready || Q.pause || document.querySelector('dialog[open]')) { lt = t; return; } const raw = t - lt, dt = Math.min(.05, raw / 1000 || .016); lt = t; if (raw < 200) quality(raw); if (dirty === 2) { stage.fig.apply(p, false, true); info(); ghosts(); } else if (dirty === 1) stage.fig.colors(p); dirty = 0; const k = 1 - Math.exp(-dt * 10), g = stage.goal; for (const q of ['top', 'bottom']) stage.inset[q] += (g[q] - stage.inset[q]) * k;
   live.step(dt, stage.fig); if (tid === 'live' && (live.on || HOST) && live.cv?.isConnected && (live.fr = (live.fr || 0) + 1) % 2) { live.draw(live.cv); liveNote(); }
   const had = !!stage.fig.mv; stage.render(dt); if (stage.thud) { stage.thud *= Math.exp(-dt * 9); if (stage.thud < .02) stage.thud = 0; $('gl').style.transform = stage.thud && !calm ? `translateY(${(Math.sin(t * .09) * stage.thud * 6).toFixed(1)}px)` : ''; } if (had && !stage.fig.mv) { halt(); syncAll(); } const edit = tid === 'griffe' || (tid === 'zeit' && p.clip && !studio.run); if (poser.on !== edit) poser.show(edit); poser.draw(); studio.tick(); studio.ghosts(poser.svg); note(dt);
 }

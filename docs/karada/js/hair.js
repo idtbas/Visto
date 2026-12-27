@@ -2,12 +2,14 @@
 import * as THREE from './three.module.min.js';
 import { weld, normals } from './shape.js';
 const Y0 = .055; // ab hier abwaerts wirkt der Laengenregler
-export function hairShape(P, L, V, out, F = 0, B = 0) { // F: Pony, B: Breite unten
+export function hairShape(P, L, V, out, F = 0, B = 0, map = null, wide = 0, front = null) { // F: Pony, B: Breite unten, map: Schaedelkarte, wide: Kopfbreite, front: 1 = Ponystraehne, 0 = lange Seitenstraehne
   for (let i = 0; i < P.length; i += 3) {
     let x = P[i], y = P[i + 1], z = P[i + 2]; const r = Math.hypot(x, (y - .11), z);
     const k = 1 + V * .16 * Math.min(1, r / .1); x *= k; z = z * k; if (y > .11) y = .11 + (y - .11) * (1 + V * .22);
-    if (F) { const w = Math.min(1, Math.max(0, (z - .028) / .034)) * Math.min(1, Math.max(0, (.074 - Math.abs(x)) / .022)); if (w > 0 && y < .150) y = .150 + (y - .150) * (1 + F * (F > 0 ? .42 : .55) * w); }
+    if (F) { const w = Math.min(1, Math.max(0, (z - .028) / .034)) * Math.min(1, Math.max(0, (.074 - Math.abs(x)) / .022)) * (front ? front[i / 3] : 1); if (w > 0 && y < .150) y = .150 + (y - .150) * (1 + F * (F > 0 ? .42 : .55) * w); }
     if (B) { const w = Math.min(1, Math.max(0, (.10 - y) / .16)); x *= 1 + B * .55 * w; z *= 1 + B * .30 * w * (z < 0 ? 1 : 0); }
+    if (wide) x *= 1 + wide * .09 * Math.min(1, Math.max(0, (z + .06) / .05)); if (map) { // nie tiefer als die Kopfhaut: Abstand der Grundfrisur bleibt mindestens teilweise erhalten
+      const w = Math.min(1, Math.max(0, (P[i + 1] - .035) / .03)), c = map.c; if (w > 0) { const X = P[i], Y = P[i + 1] - c[1], Z = P[i + 2] - c[2], gap = Math.hypot(X, Y, Z) - map.was(X, Y, Z), x1 = x - c[0], y1 = y - c[1], z1 = z - c[2], r1 = Math.hypot(x1, y1, z1) || 1, need = map.now(x1, y1, z1) + Math.max(-.004, Math.min(gap, .0045 + .3 * Math.max(0, gap))); if (r1 < need && gap > -.012) { const k = 1 + (need / r1 - 1) * w; x = c[0] + x1 * k; y = c[1] + y1 * k; z = c[2] + z1 * k; } } }
     if (y < Y0) y = Y0 + (y - Y0) * L; out[i] = x; out[i + 1] = y; out[i + 2] = z;
   }
   return out;
@@ -26,16 +28,18 @@ export class Hair {
     g.setAttribute('uv', new THREE.BufferAttribute(h.U, 2)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(h.J, 4)); g.setAttribute('skinWeight', new THREE.Uint8BufferAttribute(h.W, 4, true));
     g.setAttribute('mat', new THREE.BufferAttribute(this.strands(h), 1)); g.setIndex(new THREE.BufferAttribute(h.I, 1));
     const kids = h.par.map(() => []); h.par.forEach((p, i) => p >= 0 && kids[p].push(i)); this.js = [];
-    const add = (i, s) => { if (!kids[i].length) return; this.js.push({ i, c: kids[i][0], s: s.s, g: s.g, d: s.d, r: s.h, cur: new THREE.Vector3(), prev: new THREE.Vector3(), axis: new THREE.Vector3(), len: 0 }); kids[i].forEach((k) => add(k, s)); };
+    const add = (i, s, n = 0) => { if (!kids[i].length) return; this.js.push({ i, lim: Math.cos([.95, .7, .5, .42][Math.min(3, n)]), c: kids[i][0], s: s.s, g: s.g, d: s.d, r: s.h, cur: new THREE.Vector3(), prev: new THREE.Vector3(), axis: new THREE.Vector3(), len: 0 }); kids[i].forEach((k) => add(k, s, n + 1)); };
     h.springs.forEach((s) => s.r.forEach((r) => add(r, s))); this.fresh = true;
   }
   /** Material je Vertex, dazu im Nachkomma eine Zufallszahl je Strähne (fuer gefaerbte Straehnen) */
   strands(h) {
     const n = h.M.length, w = this.w, p = Int32Array.from({ length: w.n }, (_, i) => i), top = (i) => { while (p[i] !== i) i = p[i] = p[p[i]]; return i; }; for (let t = 0; t < h.I.length; t += 3) { const a = top(w.id[h.I[t]]); p[top(w.id[h.I[t + 1]])] = a; p[top(w.id[h.I[t + 2]])] = a; }
+    const low = new Float32Array(w.n).fill(9), q = (y) => { const t = Math.min(1, Math.max(0, (y + .005) / .04)); return t * t * (3 - 2 * t); }; for (let i = 0; i < n; i++) { const c = top(w.id[i]); low[c] = Math.min(low[c], h.P[i * 3 + 1]); } this.frontP = Float32Array.from({ length: n }, (_, i) => q(low[top(w.id[i])]));
+    { const m = h.pos.map((p) => p[1]); for (let i = h.par.length - 1; i >= 0; i--) for (let j = i; h.par[j] >= 0; j = h.par[j]) if (h.par[h.par[j]] >= 0 || h.pos[h.par[j]][1] < .16) m[h.par[j]] = Math.min(m[h.par[j]], m[i]); this.frontB = Float32Array.from(m, q); }
     const o = new Float32Array(n); for (let i = 0; i < n; i++) { const r = Math.sin(top(w.id[i]) * 12.9898) * 43758.5453; o[i] = h.M[i] + (r - Math.floor(r)) * .08; } return o;
   }
-  shape(L, V, F = 0, W = 0) {
-    const { h } = this; hairShape(h.P, L, V, this.P, F, W); hairShape(this.pos0, L, V, this.pos, F, W); normals(this.P, h.I, this.w, this.N); let lo = 9;
+  shape(L, V, F = 0, W = 0, map = null, wide = 0) {
+    const { h } = this; hairShape(h.P, L, V, this.P, F, W, map, wide, this.frontP); hairShape(this.pos0, L, V, this.pos, F, W, map, wide, this.frontB); normals(this.P, h.I, this.w, this.N); let lo = 9;
     for (let i = 1; i < this.P.length; i += 3) lo = Math.min(lo, this.P[i]); this.low = lo;
     this.bones.forEach((b, i) => { const p = h.par[i], o = i * 3; b.position.set(this.pos[o] - (p < 0 ? 0 : this.pos[p * 3]), this.pos[o + 1] - (p < 0 ? 0 : this.pos[p * 3 + 1]), this.pos[o + 2] - (p < 0 ? 0 : this.pos[p * 3 + 2])); this.skeleton.boneInverses[i].makeTranslation(-this.pos[o], -this.pos[o + 1], -this.pos[o + 2]); });
     for (const j of this.js) { j.axis.copy(this.bones[j.c].position); j.len = j.axis.length(); j.axis.normalize(); }
@@ -46,17 +50,18 @@ export class Hair {
   step(dt, spheres, wind, o = { sw: .5, g: 1 }) {
     dt = Math.min(dt, 1 / 30); this.group.updateWorldMatrix(true, false);
     this.bones[0].updateMatrixWorld(true);
-    const kS = o.sw < .5 ? 2.6 - o.sw * 3.2 : 1.45 - o.sw * .9, kD = 1.25 - o.sw * .7, kG = o.g;
+    const kS = o.sw < .5 ? 2.6 - o.sw * 3.2 : 1.45 - o.sw * .9, kD = 1.25 - o.sw * .7, kG = o.g, hz = dt * 60, was = (this.at ??= new THREE.Vector3()), go = (this.go ??= new THREE.Vector3()), root = v1.setFromMatrixPosition(this.bones[0].matrixWorld); // Traegheit: Rumms und Huepfer des Kopfes kommen nur gedaempft im Haar an
+    go.copy(root).sub(was).multiplyScalar(.74); was.copy(root);
     for (const j of this.js) {
       const b = this.bones[j.i]; b.quaternion.identity(); b.updateMatrixWorld(); b.matrixWorld.decompose(v1, q1, s1); const len = j.len * s1.x;
       v2.copy(j.axis).applyQuaternion(q1); // Ruherichtung in der Welt
       if (this.fresh) { j.cur.copy(v2).multiplyScalar(len).add(v1); j.prev.copy(j.cur); continue; }
-      v3.copy(j.cur).sub(j.prev).multiplyScalar(1 - Math.min(.8, j.d * .55 * kD)).add(j.cur); const k = dt * s1.x;
+      j.cur.add(go); j.prev.add(go); v3.copy(j.cur).sub(j.prev).multiplyScalar(Math.pow(1 - Math.min(.8, j.d * .55 * kD), hz)).add(j.cur); const k = dt * s1.x;
       v3.addScaledVector(v2, (j.s * 1.15 + .10) * kS * k); v3.y -= ((j.g + .16) * kG + (kG - 1) * .25) * k; v3.x += wind.x * k; v3.y += (wind.y || 0) * k; v3.z += wind.z * k;
       v3.sub(v1).setLength(len).add(v1);
       for (const s of spheres) { const r = s.r + j.r * s1.x * .4; v4.copy(v3).sub(s.c); const l = v4.length(); if (l < r) { v3.copy(s.c).addScaledVector(v4, r / (l || 1)).sub(v1).setLength(len).add(v1); } }
-      j.prev.copy(j.cur); j.cur.copy(v3);
-      v4.copy(v3).sub(v1).normalize(); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
+      v4.copy(v3).sub(v1).normalize(); const c = v4.dot(v2), lim = j.lim; if (c < lim) { v4.addScaledVector(v2, -c); if (v4.lengthSq() < 1e-6) v4.set(0, 0, 1); v4.normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(v2, lim); v3.copy(v1).addScaledVector(v4, len); } // Haar knickt nicht um
+      j.prev.copy(j.cur); j.cur.copy(v3); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
       q3.copy(q1).invert().multiply(q2).multiply(q1); b.quaternion.copy(q3); b.updateMatrixWorld();
     }
     this.fresh = false;

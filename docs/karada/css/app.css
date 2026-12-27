@@ -47,6 +47,7 @@ h1{font:400 23px/1.15 var(--disp);white-space:nowrap;overflow:hidden;text-overfl
 .rule:has(b){background:none;display:flex;justify-content:space-between}.rule b{width:1px;height:8px;margin-top:10px;background:var(--ink);opacity:.2;transition:transform .16s,opacity .16s}.rule b.mid{height:10px;margin-top:9px}.rule b.big{height:14px;margin-top:7px}
 .tape i{position:absolute;display:block}.fill{top:11px;height:6px;background:var(--ac)}.knob{top:3px;width:10px;height:22px;margin-left:-5px;background:var(--ink);border-radius:2px;transition:transform .25s var(--spring)}.def{top:21px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#9aa1af}
 .sl.on .knob{transform:scale(1.35,1.3)}
+.ghost{top:8px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 3px var(--ink);transform:scale(0);opacity:0;transition:transform .3s var(--spring),opacity .15s}.sl.soft .ghost{transform:none;opacity:1}.sl.soft .fill{opacity:.45}
 
 .field{padding:8px 0}.field h3,dialog h3,#page>h3{font-size:15px;line-height:20px;font-weight:700;margin-bottom:7px}#page>h3{font:400 16px/20px var(--disp);margin:16px 0 2px}#page>h3:first-child{margin-top:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}

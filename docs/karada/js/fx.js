@@ -5,7 +5,7 @@ import { hex } from './look.js';
 export const EFFECTS = { aus: 'Keine', aura: 'Aura', blitz: 'Blitze', fokus: 'Fokuslinien' };
 export const MARKS = { aus: 'Keins', wut: 'Wutader', schweiss: 'Tropfen', herz: 'Herzen', ausruf: 'Schreck', frage: 'Frage', note: 'Noten', stern: 'Funkeln', schlaf: 'Müde', truebe: 'Trübsal' };
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), c = V(), rt = V(), up = V(), fw = V(), NC = 16;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), c = V(), rt = V(), up = V(), fw = V(), NC = 18;
 const NOISE = `float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}`;
 const mat = (vs, fs, u, o = {}) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, ...o });

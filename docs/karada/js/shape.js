@@ -176,14 +176,73 @@ export function sculptBody(pre, p, v, def) {
   }
 }
 
+/** Gesichtshaut: Verformung zwischen Augen, Nase, Mund und Kinn weich verlaufen lassen. Lidraender und Lippen bleiben exakt stehen */
+function faceNet(pre) {
+  const { d, hw: w } = pre, h = d.head, [s, c] = h.groups[0], E = new Map(), nb = Array.from({ length: w.n }, () => new Set()), pin = new Float32Array(w.n), on = new Uint8Array(w.n);
+  for (let t = s; t < s + c; t += 3) for (let k = 0; k < 3; k++) { const a = w.id[h.I[t + k]], b = w.id[h.I[t + (k + 1) % 3]], q = a < b ? a * 65536 + b : b * 65536 + a; E.set(q, (E.get(q) || 0) + 1); nb[a].add(b); nb[b].add(a); on[a] = on[b] = 1; }
+  for (const [q, n] of E) if (n === 1) for (const i of [Math.floor(q / 65536), q % 65536]) { const z = h.P[w.rep[i] * 3 + 2], x = Math.abs(h.P[w.rep[i] * 3]); if (z > .05 && x < .07) pin[i] = 1; } // offene Raender im Gesicht: Lider und Lippen
+  const li = [], off = [0], lst = [], k = []; for (let i = 0; i < w.n; i++) if (on[i] && !pin[i]) { let q = 1; for (const j of nb[i]) if (pin[j]) q = .55; const o = w.rep[i] * 3, x = Math.abs(h.P[o]); if (x > .070 && h.P[o + 2] < .03) q *= .15; li.push(i); k.push(q * .6); for (const j of nb[i]) lst.push(j); off.push(lst.length); }
+  const vs = []; const own = new Uint8Array(w.n); for (const i of li) own[i] = 1; for (let i = 0; i < w.id.length; i++) if (own[w.id[i]] && h.G[i] === 0) vs.push(i);
+  const T = [], at = new Int32Array(w.n).fill(-1); li.forEach((i, q) => (at[i] = q)); for (let t = s; t < s + c; t += 3) { const q = [0, 1, 2].map((k) => w.id[h.I[t + k]]), P = q.map((i) => w.rep[i] * 3); if (q.every((i) => at[i] < 0) || Math.min(...P.map((o) => h.P[o + 2])) < -.02) continue; T.push(...q); }
+  return { T: Uint16Array.from(T), at, hot: new Uint8Array(w.n), li: Uint16Array.from(li), off: Uint32Array.from(off), lst: Uint16Array.from(lst), k: Float32Array.from(k), vs: Uint16Array.from(vs), A: new Float32Array(w.n * 3), C: new Float32Array(w.n * 3) };
+}
+function faceRelax(pre, v, rest, iter = 9) {
+  const { hw: w } = pre, z = (pre.fz ??= faceNet(pre)), { A, C, li, off, lst } = z; let any = 0; for (let i = 0; i < w.n; i++) { const r = w.rep[i] * 3, o = i * 3; for (let c = 0; c < 3; c++) { const e = v[r + c] - rest[r + c]; A[o + c] = e; any += Math.abs(e); } } if (any < 1e-3) return;
+  for (let it = 0; it < iter; it++) { for (let n = 0; n < li.length; n++) { const i = li[n] * 3, s = off[n], e = off[n + 1], m = e - s, q = z.k[n]; let x = 0, y = 0, c = 0; for (let k = s; k < e; k++) { const j = lst[k] * 3; x += A[j]; y += A[j + 1]; c += A[j + 2]; } C[i] = A[i] + (x / m - A[i]) * q; C[i + 1] = A[i + 1] + (y / m - A[i + 1]) * q; C[i + 2] = A[i + 2] + (c / m - A[i + 2]) * q; } for (let n = 0; n < li.length; n++) { const i = li[n] * 3; A[i] = C[i]; A[i + 1] = C[i + 1]; A[i + 2] = C[i + 2]; } }
+  // Umgeklappte Dreiecke suchen und nur dort noch einmal glaetten, bis die Haut ueberall nach aussen zeigt
+  const { T, at, hot } = z; for (let r = 0; r < 7; r++) { let bad = 0; hot.fill(0); for (let t = 0; t < T.length; t += 3) { const a = T[t], b = T[t + 1], c = T[t + 2], pa = w.rep[a] * 3, pb = w.rep[b] * 3, pc = w.rep[c] * 3, a3 = a * 3, b3 = b * 3, c3 = c * 3; const ux = rest[pb] - rest[pa], uy = rest[pb + 1] - rest[pa + 1], uz = rest[pb + 2] - rest[pa + 2], vx = rest[pc] - rest[pa], vy = rest[pc + 1] - rest[pa + 1], vz = rest[pc + 2] - rest[pa + 2], Ux = ux + A[b3] - A[a3], Uy = uy + A[b3 + 1] - A[a3 + 1], Uz = uz + A[b3 + 2] - A[a3 + 2], Vx = vx + A[c3] - A[a3], Vy = vy + A[c3 + 1] - A[a3 + 1], Vz = vz + A[c3 + 2] - A[a3 + 2];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, q = ux * vy - uy * vx, X = Uy * Vz - Uz * Vy, Y = Uz * Vx - Ux * Vz, Q = Ux * Vy - Uy * Vx, dt = x * X + y * Y + q * Q; if (dt > 0 && dt * dt > .06 * (x * x + y * y + q * q) * (X * X + Y * Y + Q * Q)) continue; bad++; hot[a] = hot[b] = hot[c] = 1; }
+    if (!bad) break; for (let k = 0; k < 2; k++) for (let n = 0; n < li.length; n++) if (hot[li[n]]) for (let e = off[n]; e < off[n + 1]; e++) if (hot[lst[e]] < 1) hot[lst[e]] = 2;
+    for (let k = 0; k < 4; k++) for (let n = 0; n < li.length; n++) { if (!hot[li[n]]) continue; const i = li[n] * 3, s = off[n], e = off[n + 1], m = 1 / (e - s); let x = 0, y = 0, c = 0; for (let k = s; k < e; k++) { const j = lst[k] * 3; x += A[j]; y += A[j + 1]; c += A[j + 2]; } A[i] = x * m; A[i + 1] = y * m; A[i + 2] = c * m; } }
+  for (const i of z.vs) { const q = w.id[i] * 3, o = i * 3; v[o] = rest[o] + A[q]; v[o + 1] = rest[o + 1] + A[q + 1]; v[o + 2] = rest[o + 2] + A[q + 2]; }
+}
+/** Was auf der Haut liegt (Lidstrich, Wimpern, Brauen) oder dahinter (Augapfel, Zaehne), macht deren Glaettung mit. bf: Stand vor der Glaettung */
+function follow(pre, v, bf) {
+  const { d, hn } = pre, h = d.head, P = h.P, G = h.G, { K, F } = (pre.bh ??= (() => {
+    const [s, c] = h.groups[0], T = [], K = [], F = []; for (let t = s; t < s + c; t += 3) { const q = [h.I[t], h.I[t + 1], h.I[t + 2]]; if (q.every((i) => P[i * 3 + 2] > .02)) T.push(q); }
+    for (let i = 0; i < hn; i++) { const g = G[i], in_ = g === 1 || g === 2 || g === 6 || g === 7; if (!g) continue; const x = P[i * 3], y = P[i * 3 + 1], w = P[i * 3 + 2]; if (w < .0) continue; let b = null, m = 9; for (const [e, f, g] of T) { const X = P[e * 3], Y = P[e * 3 + 1], a1 = P[f * 3] - X, b1 = P[f * 3 + 1] - Y, a2 = P[g * 3] - X, b2 = P[g * 3 + 1] - Y, D = a1 * b2 - a2 * b1; if (Math.abs(D) < 1e-12) continue; const u = ((x - X) * b2 - a2 * (y - Y)) / D, r = (a1 * (y - Y) - (x - X) * b1) / D; if (u < -.02 || r < -.02 || u + r > 1.02) continue; const Z = P[e * 3 + 2] * (1 - u - r) + P[f * 3 + 2] * u + P[g * 3 + 2] * r, q = in_ ? -Z : Math.abs(Z - w); if (in_ && Z < w - .0005 || q >= m) continue; m = q; b = [e, f, g, u, r, Z]; } if (b && (in_ || m < .012)) { K.push(i, b[0], b[1], b[2]); F.push(b[3], b[4], in_ ? Math.min(.0012, Math.max(.0002, b[5] - w)) : 9); } }
+    return { K: Uint16Array.from(K), F: Float32Array.from(F) }; })());
+  for (let k = 0, f = 0; k < K.length; k += 4, f += 3) {
+    const g = G[K[k]], i = K[k] * 3, u = F[f], r = F[f + 1], q = 1 - u - r, a = K[k + 1] * 3, b = K[k + 2] * 3, c = K[k + 3] * 3, gap = F[f + 2];
+    if (g > 1 && g < 6) for (let j = 0; j < 3; j++) v[i + j] += (v[a + j] - bf[a + j]) * q + (v[b + j] - bf[b + j]) * u + (v[c + j] - bf[c + j]) * r;
+    if (gap < 1) { const m = v[a + 2] * q + v[b + 2] * u + v[c + 2] * r - gap; if (v[i + 2] > m) v[i + 2] = m; }
+  }
+}
+/** Grosse Iris: der Rand schiebt sich unter das Lid, nie darueber */
+function under(pre, v) {
+  const { d, hn, eye } = pre, h = d.head, P = h.P, z = (pre.ir ??= [1, -1].map((s) => { const near = (i, r) => Math.hypot(P[i * 3] - eye[0] * s, P[i * 3 + 1] - eye[1]) < r && P[i * 3 + 2] > .02, I = [], T = []; for (let i = 0; i < hn; i++) if ((h.G[i] === 6 || h.G[i] === 7) && P[i * 3] * s > 0) I.push(i); const [a, c] = h.groups[0]; for (let t = a; t < a + c; t += 3) if (near(h.I[t], .034) && near(h.I[t + 1], .034) && near(h.I[t + 2], .034)) T.push(h.I[t] * 3, h.I[t + 1] * 3, h.I[t + 2] * 3); return { I, T }; }));
+  for (const { I, T } of z) for (const i of I) { const o = i * 3, x = v[o], y = v[o + 1]; for (let t = 0; t < T.length; t += 3) { const a = T[t], b = T[t + 1], c = T[t + 2], X = v[a] - x, Y = v[a + 1] - y, X1 = v[b] - x, Y1 = v[b + 1] - y, X2 = v[c] - x, Y2 = v[c + 1] - y; if (X < 0 && X1 < 0 && X2 < 0 || X > 0 && X1 > 0 && X2 > 0 || Y < 0 && Y1 < 0 && Y2 < 0 || Y > 0 && Y1 > 0 && Y2 > 0) continue; const e = X1 * Y2 - X2 * Y1, f = X2 * Y - X * Y2, g = X * Y1 - X1 * Y; if (!(e >= 0 && f >= 0 && g >= 0 || e <= 0 && f <= 0 && g <= 0)) continue; const q = e + f + g; if (!q) continue; const m = (v[a + 2] * e + v[b + 2] * f + v[c + 2] * g) / q - .0006; if (v[o + 2] > m) v[o + 2] = m; } }
+}
+/** Halsansatz: folgt dem Unterkiefer weich, damit an der Naht nichts reisst. seam: Naht des Gesichts in Koerperkoordinaten */
+export function neckFollow(pre, bp, hp) {
+  const { d, w, off, lst, R } = pre, { RB, RF } = d.head, z = (pre.nk ??= (() => { const lvl = new Int16Array(w.n).fill(99); let cur = []; for (const a of RB) { const i = w.id[a]; if (lvl[i]) { lvl[i] = 0; cur.push(i); } } for (let l = 1; l < 9; l++) { const nx = []; for (const i of cur) for (let k = off[i]; k < off[i + 1]; k++) { const j = lst[k]; if (lvl[j] === 99) { lvl[j] = l; nx.push(j); } } cur = nx; } const li = [], k = []; for (let i = 0; i < w.n; i++) if (lvl[i] > 0 && lvl[i] < 9 && d.body.P[w.rep[i] * 3 + 2] > -.02 + d.joint[pre.B.head][2]) { li.push(i); k.push(1 - ss(4, 9, lvl[i])); } const at = new Int32Array(w.n).fill(-1); li.forEach((i, q) => (at[i] = q)); const vs = []; for (let i = 0; i < w.id.length; i++) if (at[w.id[i]] >= 0) vs.push(i); return { li, k, vs, D: new Float32Array(w.n * 3) }; })()), D = z.D; D.fill(0); let m = 0;
+  for (let i = 0; i < RB.length; i++) { const a = RB[i] * 3, b = RF[i] * 3, q = w.id[RB[i]] * 3; for (let c = 0; c < 3; c++) { const e = hp[b + c] - bp[a + c]; D[q + c] = e; m = Math.max(m, Math.abs(e)); } } if (m < .0012) return false; // Grundform: nichts zu tun
+  for (let it = 0; it < 26; it++) for (let n = 0; n < z.li.length; n++) { const i = z.li[n], s = off[i], e = off[i + 1], o = i * 3, f = z.k[n] / (e - s); let x = 0, y = 0, c = 0; for (let k = s; k < e; k++) { const j = lst[k] * 3; x += D[j]; y += D[j + 1]; c += D[j + 2]; } D[o] = x * f; D[o + 1] = y * f; D[o + 2] = c * f; }
+  for (const i of z.vs) { const q = w.id[i] * 3, o = i * 3; bp[o] += D[q]; bp[o + 1] += D[q + 1]; bp[o + 2] += D[q + 2]; } return true;
+}
+
+/** Schaedelkarte: Abstand der Kopfhaut von der Kopfmitte je Richtung. Damit liegt jede Frisur immer auf dem Kopf, nie darin */
+const SK = { c: [0, .105, .0], n: 64, m: 40 };
+function skull(pre, hv) {
+  const { d } = pre, h = d.head, { n, m, c } = SK, M = new Float32Array(n * m), hj = d.joint[pre.B.head];
+  const put = (P, I, s, e, ox, oy, oz, ok) => { for (let t = s; t < e; t += 3) { if (ok && !ok(I[t])) continue; const q = [], r = []; let lo = 9, hi = -9, wrap = false; for (let k = 0; k < 3; k++) { const o = I[t + k] * 3, x = P[o] - ox - c[0], y = P[o + 1] - oy - c[1], z = P[o + 2] - oz - c[2], l = Math.hypot(x, y, z) || 1; q.push([(Math.atan2(x, z) / Math.PI / 2 + .5) * n, Math.acos(y / l) / Math.PI * m]); r.push(l); } for (const e of q) { lo = Math.min(lo, e[0]); hi = Math.max(hi, e[0]); } if (hi - lo > n / 2) { wrap = true; for (const e of q) if (e[0] < n / 2) e[0] += n; } const [A, B, C] = q, u1 = B[0] - A[0], v1 = B[1] - A[1], u2 = C[0] - A[0], v2 = C[1] - A[1], D = u1 * v2 - u2 * v1; const i0 = Math.floor(Math.min(A[0], B[0], C[0])), i1 = Math.ceil(Math.max(A[0], B[0], C[0])), j0 = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))), j1 = Math.min(m - 1, Math.ceil(Math.max(A[1], B[1], C[1]))); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { let u = 0, w = 0; if (Math.abs(D) > 1e-6) { u = ((i - A[0]) * v2 - u2 * (j - A[1])) / D; w = (u1 * (j - A[1]) - (i - A[0]) * v1) / D; } if (u < -.6 || w < -.6 || u + w > 1.6) continue; u = clamp(u); w = clamp(w, 0, 1 - u); const l = r[0] + (r[1] - r[0]) * u + (r[2] - r[0]) * w, k = j * n + ((i % n) + n) % n; if (l > M[k]) M[k] = l; } } };
+  put(hv, h.I, h.groups[0][0], h.groups[0][0] + h.groups[0][1], 0, 0, 0); put(d.body.P, d.body.I, 0, d.body.I.length, ...hj, (i) => pre.R.head[i] > .9 && d.body.P[i * 3 + 1] - hj[1] > .03); return M;
+}
+/** liefert (x, y, z der Grundfrisur) -> [Kopfhaut vorher, Kopfhaut jetzt] in dieser Richtung */
+export function skullMap(pre, hv) {
+  const { n, m, c } = SK, A = (pre.sk0 ??= skull(pre, pre.d.head.P)), B = skull(pre, hv), get = (M, x, y, z) => { const l = Math.hypot(x, y, z) || 1, a = (Math.atan2(x, z) / Math.PI / 2 + .5) * n, b = clamp(Math.acos(clamp(y / l, -1, 1)) / Math.PI * m, 0, m - 1.001), i = Math.floor(a), j = b | 0, u = a - i, w = b - j, i0 = i % n, i1 = (i + 1) % n, k = j * n; return (M[k + i0] * (1 - u) + M[k + i1] * u) * (1 - w) + (M[k + n + i0] * (1 - u) + M[k + n + i1] * u) * w; };
+  return { c, was: (x, y, z) => get(A, x, y, z), now: (x, y, z) => get(B, x, y, z) };
+}
+
 /** Gesicht formen: head-relativ. e: Mimikgewichte */
 export function sculptHead(pre, p, faceW, e, v) {
   const { d, hn, eye, nose, mouth } = pre, h = d.head, G = h.G, q = (k) => p[k] / 100;
-  v.set(h.P); const E = [...eye];
+  v.set(h.P); const E = [...eye], rest = (pre.fr ??= new Float32Array(hn * 3));
   h.presets.forEach((s, i) => { const w = faceW[i + 1] || 0; if (w > .001) { for (let k = 0; k < v.length; k++) v[k] += s.d[k] * w; for (let k = 0; k < 3; k++) E[k] += s.eye[k] * w; } });
   for (const k in e) { const w = e[k], x = h.expr[k]; if (x && w > .002) for (let i = 0; i < v.length; i++) v[i] += x[i] * w; }
   const shut = (s) => ss(.75, 1, (e.ALL_Joy || 0) + (e.EYE_Joy || 0) + (e.EYE_Close || 0) + (s > 0 ? e.EYE_Close_L || 0 : e.EYE_Close_R || 0)), back = [shut(1) * .03, shut(-1) * .03]; // geschlossene Lider: Augapfel zurueckziehen
   const fat = q('fat'), jaw = q('jawW') + Math.max(0, fat) * .5 + q('mass') * .18, chin = q('chin') + q('mass') * .1, cheek = q('cheek') + fat * .6, fw = q('faceW'), eS = q('eyeS') + q('chibi') * .5, eW = q('eyeW'), eH = q('eyeH'), eX = q('eyeX'), eY = q('eyeY'), eA = q('eyeA'), ns = q('nose'), nY = q('noseY'), mW = q('mouthW'), mY = q('mouthY'), ear = q('ear'), bY = q('browY'), bA = q('browA'), bT = q('browT'), iS = q('iris'), fore = q('forehead'), jA = q('jawA'), cW = q('chinW'), cZ = q('chinZ'), nW = q('noseW'), nT = q('noseT'), nB = q('noseB'), lp = q('lips'), eaS = q('earS'), eaA = q('earA'), bX = q('browX'), bL = q('browL'), eZ = q('eyeZ'), la = q('lash'), lw = q('lineW'), fL = q('faceL');
+  rest.set(v);
   const sx = (1 + eS * .20) * (1 + eW * .16), sy = (1 + eS * .20) * (1 + eH * .24), sn = Math.sin(eA * .30), cs = Math.cos(eA * .30);
   for (let i = 0; i < hn; i++) {
     const o = i * 3, g = G[i]; let x = v[o], y = v[o + 1], z = v[o + 2]; const s = x < 0 ? -1 : 1; let ax = x * s;
@@ -194,28 +253,32 @@ export function sculptHead(pre, p, faceW, e, v) {
     // Augenpartie (starr innen, weich auslaufend)
     if (z > .0) {
       const r = Math.hypot((ax - E[0]) / 1.15, (y - E[1]) / .85), w = g === 5 ? 0 : (1 - ss(.026, .052, r)) * fr;
-      if (w > 0) { const dx = (ax - E[0]) * sx, dy = (y - E[1]) * sy; ax = lerp(ax, E[0] + dx * cs - dy * sn + eX * .0065, w); y = lerp(y, E[1] + dx * sn + dy * cs + eY * .010, w); z += w * eZ * -.0042; }
+      if (w > 0) { const dx = (ax - E[0]) * sx, dy = (y - E[1]) * sy; const mi = g === 0 ? ss(0, .016, ax) : 1; ax = lerp(ax, E[0] + dx * cs - dy * sn + eX * .0065, w * mi); y = lerp(y, E[1] + dx * sn + dy * cs + eY * .010, w); z += w * eZ * -.0042; }
+      else if (g === 5) z += (1 - ss(.026, .052, r)) * fr * eZ * -.0042; // die Braue bleibt auf der Haut
     }
     if (g === 5) { const cx = E[0] + .002, cy = E[1] + .032, a = -bA * .38, dx = (ax - cx) * (1 + bL * .26) + bX * .0055, dy = (y - cy) * (1 + bT * .75); ax = cx + dx * Math.cos(a) + dy * Math.sin(a) + eX * .004; y = cy - dx * Math.sin(a) + dy * Math.cos(a) + bY * .011 + eY * .006 + Math.max(0, eS + eH) * .003; }
     // Nase, Mund
     { const w = gs(ax, .013) * gs(y - nose[1], .015) * ss(.05, .075, z); z += w * (ns > 0 ? ns * .010 : ns * .005); y += w * nY * .008; ax *= 1 + w * ns * .3; }
+    if (fore && g !== 2 && g < 6) z += gs(y - .125, .040) * ss(.02, .07, z) * gs(ax, .07) * fore * .0062;
+    if (nB && g > 2 && g < 6 && z > .05) z += gs(ax, .0065) * ss(nose[1] - .002, nose[1] + .010, y) * ss(E[1] + .030, E[1] + .002, y) * nB * .0085;
     if (g === 0 && z > .05) { if (nW) ax += gs(ax - .0075, .0075) * gs(y - nose[1] + .004, .009) * nW * .0052; if (nT) y += gs(ax, .009) * gs(y - nose[1], .009) * ss(.088, .100, z) * nT * .0078; if (nB) z += gs(ax, .0065) * ss(nose[1] - .002, nose[1] + .010, y) * ss(E[1] + .030, E[1] + .002, y) * nB * .0085; }
     if (lp && (g === 0 || g === 1) && z > .05) { const dy = y - mouth[1], w = gs(ax, .0135) * (gs(dy - .0045, .0036) * .75 + gs(dy + .0052, .0042)) * (lp > 0 ? 1 : .5); z += w * lp * .0058; }
     { const r = Math.hypot(ax / 1.5, y - mouth[1]), w = (1 - ss(.012, .026, r)) * ss(.03, .05, z); ax *= 1 + w * mW * .38; y += w * mY * .0075; }
     if (g === 0 || g === 1) {
       const lo = ss(.052, .004, y), nk = ss(-.034, -.012, y);
       ax *= 1 + jaw * .15 * lo * nk * ss(-.02, .03, z);
-      const cw = ss(.035, -.012, y) * ss(.02, .055, z); y -= chin * .012 * cw; z += chin * .003 * cw;
-      if (cW) ax += s * 0 + gs(ax - .020, .016) * ss(.010, -.012, y) * ss(.03, .07, z) * cW * .0060; if (cZ) z += gs(ax, .026) * ss(.012, -.012, y) * ss(.03, .07, z) * cZ * .0062; if (jA) { const w = gs(ax - .062, .026) * gs(y - .010, .022) * ss(-.03, .0, z) * ss(.07, .03, z); ax += w * jA * .0068; y -= w * Math.max(0, jA) * .0040; } if (fore) z += gs(y - .125, .040) * ss(.02, .07, z) * gs(ax, .07) * fore * .0062;
-      const cc = gs(ax - .050, .026) * gs(y - .034, .026) * fr; ax += cc * cheek * .0085; z += cc * cheek * .0045;
+      const cw = ss(.035, -.012, y) * ss(.02, .055, z), cu = ss(.030, -.014, y) * ss(.004, .046, z); y -= chin * .012 * Math.max(cw, cu * .8); z += chin * .003 * cw;
+      if (cW) ax += s * 0 + gs(ax - .020, .016) * ss(.010, -.012, y) * ss(.03, .07, z) * cW * .0060; if (cZ) z += gs(ax, .026) * ss(.012, -.012, y) * ss(.03, .07, z) * cZ * .0062; if (jA) { const w = gs(ax - .062, .026) * gs(y - .010, .022) * ss(-.03, .0, z) * ss(.07, .03, z); ax += w * jA * .0068; y -= w * Math.max(0, jA) * .0040; }
+      const cc = gs(ax - .050, .026) * gs(y - .034, .026) * fr * ss(.98, 1.75, Math.hypot((h.P[o] * s - eye[0]) / .019, (h.P[o + 1] - eye[1]) / .0145)); ax += cc * cheek * .0085; z += cc * cheek * .0045;
 if (ear && ax > .064 && z < .025) { const r = Math.hypot(ax - .101, y - .070, (z + .022) * .9), w = Math.exp(-Math.pow(r / .021, 1.7)) * ss(.064, .074, ax) * ear; ax += w * .046; y += w * .034; z -= w * .030; } // Spitze wie ein Kegel herausziehen
     }
     if ((eaS || eaA) && (g === 0) && ax > .066 && z < .03 && z > -.045) { const w = ss(.066, .082, ax) * gs(y - .060, .045); if (eaS) { ax += (ax - .070) * w * eaS * .42; y += (y - .058) * w * eaS * .42; z += (z + .004) * w * eaS * .30; } if (eaA) ax += w * eaA * .010 * ss(.02, -.03, z); }
-    if (fL) { const k = E[1] + .012; if (y < k) { const w = Math.max(ss(.035, .062, z), ss(-.034, -.010, y)); y = k + (y - k) * (1 + fL * .15 * w); } }
+    if (fL) { const k = E[1] + .012; if (y < k) { const w = Math.max(ss(.030, .062, z), ss(-.045, -.010, y), .75 * ss(.004, .040, z)); y = k + (y - k) * (1 + fL * .15 * w); } }
     ax *= 1 + fw * .09;
     if (g === 2 || g === 6 || g === 7) z -= back[s > 0 ? 0 : 1];
     v[o] = ax * s; v[o + 1] = y; v[o + 2] = z;
   }
+  const bf = (pre.bf ??= new Float32Array(hn * 3)); bf.set(v); faceRelax(pre, v, rest); follow(pre, v, bf); if (iS > 0 || eH < 0) under(pre, v);
   return [(E[0] - eye[0]) + eX * .0065, (E[1] - eye[1]) + eY * .010, E[2] - eye[2]];
 }
 
@@ -230,6 +293,26 @@ export function applyBones(v, J, W, S, J0, J1, out, off = null) {
     }
     out[o] = x; out[o + 1] = y; out[o + 2] = z;
   }
+}
+
+/** Uebergaenge entspannen: geglaettet wird nur die Verformung, nicht die Haut. Schluesselbein und Muskeln bleiben scharf, Knicke verschwinden */
+function relax(pre, out, iter = 16) {
+  const { w, off, lst, R, L, d } = pre, P = d.body.P, z = (pre.rz ??= (() => { const li = [], k = []; for (let i = 0; i < w.n; i++) { const r = w.rep[i], u = R.u[r], x = Math.abs(P[r * 3]) / L.sx, a = ss(2.45, 2.8, u) * (1 - ss(3.42, 3.75, u)) * (1 - R.head[r]) * (1 - ss(.165, .20, x)), h = ss(-.75, -.35, u) * (1 - ss(.75, 1.15, u)) * (1 - R.arm[r]) * .8, q = Math.max(a, h); if (q > .01) { li.push(i); k.push(q * .72); } } const vs = [], on = new Uint8Array(w.n); li.forEach((i) => (on[i] = 1)); for (let i = 0; i < w.id.length; i++) if (on[w.id[i]]) vs.push(i); return { li: Uint32Array.from(li), k: Float32Array.from(k), vs: Uint32Array.from(vs) }; })());
+  const A = (pre.rA ??= new Float32Array(w.n * 3)), C = (pre.rC ??= new Float32Array(w.n * 3)); for (let i = 0; i < w.n; i++) { const r = w.rep[i] * 3, o = i * 3; for (let c = 0; c < 3; c++) A[o + c] = out[r + c] - P[r + c]; } const D = pre.rD ??= new Float32Array(w.n * 3); D.set(A);
+  for (let it = 0; it < iter; it++) { for (let n = 0; n < z.li.length; n++) { const i = z.li[n], s = off[i], e = off[i + 1], o = i * 3, m = e - s, q = z.k[n]; let x = 0, y = 0, v = 0; for (let k = s; k < e; k++) { const j = lst[k] * 3; x += A[j]; y += A[j + 1]; v += A[j + 2]; } C[o] = A[o] + (x / m - A[o]) * q; C[o + 1] = A[o + 1] + (y / m - A[o + 1]) * q; C[o + 2] = A[o + 2] + (v / m - A[o + 2]) * q; } for (let n = 0; n < z.li.length; n++) { const o = z.li[n] * 3; A[o] = C[o]; A[o + 1] = C[o + 1]; A[o + 2] = C[o + 2]; } }
+  for (const i of z.vs) { const q = w.id[i] * 3, o = i * 3; out[o] += A[q] - D[q]; out[o + 1] += A[q + 1] - D[q + 1]; out[o + 2] += A[q + 2] - D[q + 2]; }
+}
+
+/** Knochen setzen und Haut mitnehmen. Kraeftige Beine ruecken auseinander und liegen aneinander, statt sich zu durchdringen */
+export function settle(pre, p, v, sc, eyeShift, out) {
+  const { d, L, R, n } = pre, b = d.body, h = p.shoulderH, sh = { leftShoulder: [0, h * .00022, 0], rightShoulder: [0, h * .00022, 0], leftUpperArm: [0, h * .00012, 0], rightUpperArm: [0, h * .00012, 0] };
+  const go = () => { const J = joints(pre, sc, eyeShift, sh); applyBones(v, b.J, b.W, sc, d.joint, J, out); return J; }; let J = go(), m = 9;
+  const li = (pre.inner ??= (() => { const o = []; for (let i = 0; i < n; i++) if (R.leg[i] > .55 && b.P[i * 3 + 1] < L.cr - .02 && Math.abs(b.P[i * 3]) < d.joint[pre.B.leftUpperLeg][0]) o.push(i); return Uint32Array.from(o); })());
+  for (const i of li) { const x = Math.abs(out[i * 3]) * (out[i * 3] * b.P[i * 3] < 0 ? -1 : 1) - (R.foot[i] > .5 && p.shoes ? .0125 * sc[pre.B.leftFoot * 3] : 0); if (x < m) m = x; }
+  const need = .003 - m; if (need > 0) { const e = need - .004 * ss(0, .012, need); sh.leftUpperLeg = [e, 0, 0]; sh.rightUpperLeg = [-e, 0, 0]; J = go(); }
+  relax(pre, out);
+  for (const i of li) { const s = b.P[i * 3] < 0 ? -1 : 1, x = out[i * 3] * s; if (x > .02) continue; const w = .0022, y = .0008 + w * Math.log(1 + Math.exp((x - .0008) / w)); out[i * 3] = s * lerp(x, y, ss(L.cr - .03, L.cr - .06, b.P[i * 3 + 1])); }
+  return J;
 }
 
 /** Stoff ueberspannt Vertiefungen: geglaettete Huelle ueber der Haut.

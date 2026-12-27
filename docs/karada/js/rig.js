@@ -50,7 +50,7 @@ export class Rig {
     if (r.pitch || r.roll) { const h = bones[0].quaternion; b1.setFromAxisAngle(AX, (r.pitch || 0) * D); b2.setFromAxisAngle(AZ, (r.roll || 0) * D); h.premultiply(b2).premultiply(b1); }
     if (idle && !this.play) { const t = f.t, br = Math.sin(t * 1.55); rot('upperChest', -.012 * br, 0, 0); rot('chest', -.008 * br, 0, .004 * Math.sin(t * .6)); rot('leftShoulder', 0, 0, .014 * br); rot('rightShoulder', 0, 0, -.014 * br); rot('spine', 0, .008 * Math.sin(t * .47), .006 * Math.sin(t * .53)); rot('head', .010 * Math.sin(t * .9 + 1), .022 * Math.sin(t * .37), .012 * Math.sin(t * .43)); rot('leftLowerArm', 0, .015 * Math.sin(t * 1.1), 0); rot('rightLowerArm', 0, .015 * Math.sin(t * 1.1 + 1), 0); }
     const po = (f.p?.posture || 0) / 100; if (po && rot) { const k = po > 0 ? -.10 * po : -.30 * po; rot('spine', k * .25, 0, 0); rot('chest', k * .45, 0, 0); rot('upperChest', k * .45, 0, 0); rot('neck', po < 0 ? k * .55 : -k * .35, 0, 0); rot('head', po < 0 ? -k * 1.25 : -k * .5, 0, 0); for (const [n, s] of [['leftShoulder', 1], ['rightShoulder', -1]]) rot(n, 0, (po > 0 ? .13 : .26) * po * s, 0); }
-    this.place(); this.reach(r, w, idle); if (rot && idle !== null) f.phys.sway(dt, rot);
+    this.place(); this.reach(r, w, idle); if (!r.own && !poseBy(this.pose).b) this.apart(); if (rot && idle !== null) f.phys.sway(dt, rot);
     f.root.rotation.y = -(f.th || 0) + this.yaw; this.settle();
   }
   place() { const f = this.f, h = f.bones[0], s = f.scale || 1; h.position.set(f.J[0] + this.m[0] / s, f.J[1] + this.lift, f.J[2] + this.m[1] / s); f.root.updateMatrixWorld(true); }
@@ -84,6 +84,20 @@ export class Rig {
     const from = (R, hip, k) => { if (k < .002) return; for (const [i, s] of ['left', 'right'].entries()) { const key = i ? 'r' : 'l', d = R?.[key] || (hip?.[i] ? ['huefte', i ? -1 : 1] : null); if (!d) continue; const pl = R?.[i ? 'pr' : 'pl'] || (R?.pl ? [-R.pl[0], R.pl[1], R.pl[2]] : null) || [i ? -1 : 1, .05, -.42]; list.push([s, d, i && !R?.pr && R?.pl ? [-R.pl[0], R.pl[1], R.pl[2]] : pl, k]); } };
     if (!r.own) { from(P.reach, P.hip, w * (1 - (r.w || 0))); if (this.play) from(r.reach, r.hip, w * (r.reach?.w ?? r.w ?? 1)); }
     for (const [s, d, pl, k] of list) { const t = this.spot(d, V()), p = V(...pl).applyQuaternion(f.root.getWorldQuaternion(b3)); this.limb('arm', s, t, p, k); }
+  }
+  /** Beine weichen einander aus: Schenkel, Waden und Fuesse beruehren sich, durchdringen sich aber nicht */
+  apart() {
+    const f = this.f, C = f.phys.caps, s = f.scale, bs = f.d.bones; if (!C?.length) return; const lc = (this.legC?.c === C ? this.legC : (this.legC = { c: C, l: C.filter((c) => /Leg/.test(c.limb || '')) })).l, fr = (f.p.shoes ? .046 : .036) * f.sc[f.pre.B.leftFoot * 3] * s;
+    const HL = this.bone('leftUpperLeg'), HR = this.bone('rightUpperLeg'), side = { left: [], right: [] }, lat = V();
+    const read = () => { side.left.length = side.right.length = 0; for (const c of lc) { const M = f.bones[c.a].matrixWorld; side[bs[c.a].startsWith('left') ? 'left' : 'right'].push({ k: c.limb === 'UpperLeg' ? 0 : 1, a: V().copy(c.A).applyMatrix4(M), b: V().copy(c.E).applyMatrix4(M), ra: c.ra * s, rb: c.rb * s }); } for (const n of ['left', 'right']) side[n].push({ k: 2, a: f.boneWorld(n + 'Foot', 0, -.055, -.03, V()), b: f.boneWorld(n + 'Toes', 0, -.012, .045, V()), ra: fr * .86, rb: fr }); };
+    for (let it = 0; it < 3; it++) {
+      read(); HL.getWorldPosition(a1); HR.getWorldPosition(a2); lat.copy(a1).sub(a2).normalize(); const hl = a1.clone(), hr = a2.clone(); let best = 0, P = null;
+      for (const A of side.left) for (const B of side.right) { if (Math.abs(A.k - B.k) > 1) continue; // naechste Punkte beider Kapseln
+        for (let i = A.k + B.k === 0 ? 4 : 0; i <= 8; i++) { const u = i / 8, p = a3.copy(A.a).lerp(A.b, u), e = a4.copy(B.b).sub(B.a), t = clamp(a5.copy(p).sub(B.a).dot(e) / (e.lengthSq() || 1), 0, 1), q = a5.copy(B.a).addScaledVector(e, t), R = A.ra + (A.rb - A.ra) * u + B.ra + (B.rb - B.ra) * t - (A.k + B.k === 0 ? .016 : A.k + B.k < 3 ? .006 : .002) * s, d = a6.copy(p).sub(q), l = d.length(); if (l >= R) continue;
+          const h = d.dot(lat), x = (-h + Math.sqrt(Math.max(0, h * h + R * R - l * l))) * ss(-1, -.35, h / R); const L = Math.max(.22 * s, Math.min(p.distanceTo(hl), q.distanceTo(hr))); if (x / L > best) { best = x / L; P = [p.clone(), q.clone()]; } } }
+      if (best < .002) return; best = Math.min(best, .34); const fl = this.bone('leftFoot').getWorldPosition(V()).y, fr_ = this.bone('rightFoot').getWorldPosition(V()).y, w = clamp(.5 + (fl - fr_) / (.28 * s), 0, 1); // das angehobene Bein weicht aus, das Standbein bleibt
+      for (const [n, h, p, sg, k] of [['left', hl, P[0], 1, w], ['right', hr, P[1], -1, 1 - w]]) { if (k < .01) continue; const up = this.bone(n + 'UpperLeg'), ft = this.bone(n + 'Foot'), ax = V().copy(p).sub(h).cross(lat).normalize(); if (!(ax.lengthSq() > .5)) continue; const keep = ft.getWorldQuaternion(Q()); b1.setFromAxisAngle(ax, sg * best * k * 1.0); up.getWorldQuaternion(b2).premultiply(b1); b2.premultiply(up.parent.getWorldQuaternion(b3).invert()); up.quaternion.copy(b2); up.updateMatrixWorld(true); ft.quaternion.copy(ft.parent.getWorldQuaternion(b2).invert().multiply(keep)); ft.updateMatrixWorld(true); }
+    }
   }
   /** haengende Arme weichen Huefte, Bauch und Rock aus */
   clear(now) {

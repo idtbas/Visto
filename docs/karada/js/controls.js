@@ -18,7 +18,7 @@ const T = 41;
 /** Regler wie ein Massband. Waagerecht wischen aendert, senkrecht wischen scrollt die Liste. */
 export function slider(d, get, on) {
   const span = d.max - d.min, step = d.step || 1, dec = step < 1 ? (step < .1 ? 2 : 1) : 0, zero = d.min < 0 ? 0 : d.min, pc = (v) => ((v - d.min) / span) * 100, near = span * (d.snap ?? .012);
-  const fill = el('i', { class: 'fill' }), knob = el('i', { class: 'knob' }), out = el('output', { class: 'val' }), def = d.def === undefined ? null : el('i', { class: 'def', style: { left: pc(d.def) + '%' } }), rule = el('div', { class: 'rule' }), tape = el('div', { class: 'tape' + (d.min < 0 ? ' mid' : '') }, rule, def, fill, knob);
+  const fill = el('i', { class: 'fill' }), knob = el('i', { class: 'knob' }), out = el('output', { class: 'val' }), def = d.def === undefined ? null : el('i', { class: 'def', style: { left: pc(d.def) + '%' } }), rule = el('div', { class: 'rule' }), tape = el('div', { class: 'tape' + (d.min < 0 ? ' mid' : '') }, rule, def, fill, el('i', { class: 'ghost' }), knob);
   const root = el('div', { class: 'sl', role: 'slider', tabindex: 0, 'aria-label': d.label, 'aria-valuemin': d.min, 'aria-valuemax': d.max, 'data-id': d.id }, el('div', { class: 'top' }, el('span', { text: d.label }), out), tape);
   const num = (v) => v.toFixed(dec).replace('.', ',').replace('-', '−'), txt = (v) => (d.unit ? num(v) + d.unit : d.min < 0 && v > 0 ? '+' + num(v) : num(v)); let ticks = null, lit = false;
   const wave = () => { if (!ticks) { ticks = Array.from({ length: T }, (_, i) => el('b', { class: i % 10 === 0 ? 'big' : i % 5 === 0 ? 'mid' : '' })); rule.append(...ticks); } const c = pc(get()) / 100 * (T - 1); ticks.forEach((t, i) => { const g = lit ? Math.exp(-((i - c) ** 2) / 9) : 0; t.style.transform = g > .01 ? `scaleY(${(1 + g * 1.15).toFixed(3)})` : ''; t.style.opacity = g > .01 ? .35 + g * .65 : ''; }); };
@@ -30,6 +30,8 @@ export function slider(d, get, on) {
   const up = (e) => { if (!st || e.pointerId !== st.id) return; const s = st; st = null; if (lit) light(false); if (s.go) { set(get(), true); return; } if (e.type === 'pointercancel') return; const t = performance.now(); if (d.def !== undefined && t - last < 340) { set(d.def, true); last = 0; buzz(12); return; } last = t; const r = tape.getBoundingClientRect(); if (e.clientY > r.top - 8) set(d.min + ((e.clientX - r.left) / r.width) * span, true); else on(get(), false, 'start'); };
   root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
   root.addEventListener('keydown', (e) => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (k) { set(get() + k * (span > 150 ? 2 : 1) * step, true); e.preventDefault(); } else if (e.key === 'Home') { set(d.min, true); e.preventDefault(); } else if (e.key === 'End') { set(d.max, true); e.preventDefault(); } else if ((e.key === 'Delete' || e.key === 'Backspace') && d.def !== undefined) { set(d.def, true); e.preventDefault(); } });
+  // Kreis neben dem Griff: so weit geht der Koerper mit, damit alles zueinander passt
+  const gh = tape.querySelector('.ghost'); let seen = false; root.eff = (e) => { const on = e !== undefined && Math.abs(e - get()) > span * .045; if (on) gh.style.left = Math.min(100, Math.max(0, pc(e))) + '%'; if (on !== seen) { seen = on; root.classList.toggle('soft', on); } return on; };
   root.sync = show; show(); return root;
 }
 
