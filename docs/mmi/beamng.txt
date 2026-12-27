@@ -1,11 +1,11 @@
-# MMI Simulator: schickt die Fahrdaten von BeamNG.drive an iPad oder Handy.
+# MMI Simulator: schickt die Fahrdaten von BeamNG.drive an Handy oder iPad.
 #
 # In PowerShell auf dem PC einfuegen, auf dem BeamNG laeuft:
 #   irm https://idtbas.github.io/Visto/mmi/beamng.txt | iex
 #
 # Das Skript installiert nichts und braucht keine Administratorrechte. Es liest die Fahrdaten, die BeamNG
 # auf diesem Rechner verschickt, und reicht sie an eine Seite im Browser weiter (nur http://localhost).
-# Diese Seite baut die verschluesselte Verbindung zum iPad auf. Beenden: Fenster schliessen oder Strg+C.
+# Diese Seite baut die verschluesselte Verbindung zum Handy oder iPad auf. Beenden: Fenster schliessen oder Strg+C.
 & {
   $ErrorActionPreference = 'Stop'
   $web = 'https://idtbas.github.io/Visto/mmi'; if ($env:MMI_WEB) { $web = $env:MMI_WEB }
@@ -29,7 +29,7 @@
   }
   Write-Host ''
   Write-Host '  MMI und BeamNG sind startklar.' -ForegroundColor Green
-  Write-Host "  Der Code fuer das iPad steht im Browser: $url"
+  Write-Host "  Der QR-Code fuers Handy steht im Browser: $url"
   Write-Host '  Dieses Fenster und die Seite im Browser offen lassen.'
   Write-Host ''
   if (-not $env:MMI_STILL) { Start-Process $url }

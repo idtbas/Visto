@@ -36,6 +36,7 @@ import { mountPassenger } from './passenger.js';
 import { standby } from './standby.js';
 import { buildPad, mountWorld } from './pad.js';
 import { buildHand, isHand } from './hand.js';
+import { mountTacho } from './tacho.js';
 import { initSound } from './sound.js';
 import { mountHud } from './hud.js';
 import { mountLauncher, fullscreen } from './launcher.js';
@@ -94,7 +95,7 @@ on('acc.big', () => { document.documentElement.style.setProperty('--fs', get('ac
 connect({ ws: q.get('ws') || (document.documentElement.hasAttribute('data-bridge') ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : null) });
 setFeedback(click);
 const kind = q.get('display') || (q.get('app') ? 'mmi' : 'start'), main = kind === 'mmi' || kind === 'stage';
-const hand = isHand(); document.documentElement.classList.toggle('hand', hand); initMedia(main); if (main) initSound(); window.MMI = { get, set, patch, fire };
+const hand = isHand() && kind !== 'tacho'; document.documentElement.classList.toggle('hand', hand); initMedia(main); if (main) initSound(); window.MMI = { get, set, patch, fire };
 const lead = () => { initNav(); initPhone(); initDashcam(); addEventListener('pointerup', () => setTimeout(startWake, 800), { once: true }); };
 if (main) { lead(); onEvent('main-who', () => fire('main-here')); setTimeout(() => fire('main-here'), 900); }
 else if (kind === 'passenger') { // ohne MMI-Fenster uebernimmt das Beifahrerdisplay Medien, Telefon und Navigation
@@ -106,6 +107,7 @@ initLink(q.get('pc'));
 const opt1 = { fill: hand || matchMedia('(pointer:coarse)').matches };
 if (kind === 'mmi') window.MMI.shell = mountMMI(root, opt1);
 else if (kind === 'cockpit') mountVC(root, opt1);
+else if (kind === 'tacho') mountTacho(root, themed);
 else if (kind === 'passenger') window.MMI.shell = mountPax(root, { ...opt1, app: q.get('app'), tab: q.get('tab') });
 else if (kind === 'stage' && hand) buildHand(root, { mmi: el => { window.MMI.shell = mountMMI(el, { fill: true }); }, cockpit: el => mountVC(el, { fill: true }), passenger: el => mountPax(el, { fill: true }), world: el => mountWorld(el, { keys: true }) })(q.get('zeige') || 'mmi');
 else if (kind === 'stage') buildPad(root, { mmi: el => { window.MMI.shell = mountMMI(el, { fill: true }); }, cockpit: el => mountVC(el, { fill: true }), passenger: el => mountPax(el, { fill: true }) });
@@ -114,7 +116,7 @@ else if (kind === 'hud') mountHud(root, q.has('mirror'));
 else mountLauncher(root);
 
 // Bildschirm wach halten; Tippen mit drei Fingern schaltet Vollbild um
-if (kind !== 'start') {
+if (kind !== 'start' && kind !== 'tacho') {
   const wake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); }; addEventListener('pointerdown', wake, { once: true }); document.addEventListener('visibilitychange', wake);
   addEventListener('touchstart', e => { if (e.touches.length === 3 && !hand) fullscreen(); }, { passive: true });
 }

@@ -104,6 +104,7 @@ export const DEFAULTS = {
   'vc.view': 0,                   // 0 klassisch, 1 Navigation, 2 Fahrerassistenz, 3 dynamisch
   'vc.left': 0,
   'vc.right': 0,
+  'vc.tacho': false,              // Vorgaben der Tacho-Seite schon gesetzt
   'vc.sideL': true,
   'vc.sideR': true,
 
@@ -252,7 +253,7 @@ export const DEFAULTS = {
   'sim.gmax': [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1],
   'sim.accActive': false, 'sim.accSet': 0, 'sim.lead': 999, 'sim.leadX': 0, 'sim.leadB': false, 'sim.off': 0, 'sim.curv': 0,
   'sim.road': null, 'sim.tl': null, 'sim.lights': [], 'drv.keep': true, 'drv.sound': true, 'drv.lights': true, 'drv.traffic': true, 'drv.zeit': 'echt', 'drv.wetter': 'echt',
-  'sim.trailer': false, 'sim.tires': [2.5, 2.5, 2.7, 2.7], 'sim.brakeT': 25, 'sim.battT': 21, 'sim.warp': 1, 'sim.ready': true, 'sim.boost': 0, 'sim.kw': 0, 'sim.sign': null, 'sim.consNow': 0,
+  'sim.trailer': false, 'sim.tires': [2.5, 2.5, 2.7, 2.7], 'sim.brakeT': 25, 'sim.battT': 21, 'sim.warp': 1, 'sim.ready': true, 'sim.boost': 0, 'sim.kw': 0, 'sim.sign': null, 'sim.consNow': 0, 'sim.water': 90, 'sim.warn': '', 'tele.shift': false, 'tele.red': 0, 'tele.top': 8, 'tele.xy': null,
   'link.code': '', 'link.st': 'aus', // Kopplung mit BeamNG: aus | sucht | pc | spiel
 };
 

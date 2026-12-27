@@ -14,6 +14,10 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <script>
+/* Tacho auf dem iPhone: ohne Manifest merkt sich das Symbol auf dem Home-Bildschirm diese Adresse samt Code */
+if (/display=tacho/.test(location.search)) { document.title = 'Audi Tacho'; if (/iPhone|iPod|iPad/.test(navigator.userAgent)) document.querySelector('link[rel=manifest]').remove(); }
+</script>
+<script>
 /* Kommt eine Datei nicht an (Server kurz ueberlastet), laedt die Seite bis zu viermal neu, statt schwarz zu bleiben */
 (function () {
   var K = 'mmi-neu', geplant = false, n = 0; try { n = +sessionStorage.getItem(K) || 0; } catch (e) { n = 4; }

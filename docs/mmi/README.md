@@ -21,6 +21,7 @@ Die Startseite bietet die Displays an. Direkt geht es über die Adresse:
 | `?display=cockpit` | Audi virtual cockpit |
 | `?display=passenger` | Beifahrerdisplay |
 | `?display=stage` | alles zusammen: Blick durch die Scheibe, Displays, Lenkrad und Pedale. Auf dem Handy eigene Aufteilung (siehe unten) |
+| `?display=tacho` | Audi-Tacho fürs Handy neben einem Spiel, randlos (siehe unten) |
 | `?display=world` | nur der Blick durch die Scheibe, für Fernseher oder Beamer |
 | `?display=hud` (`&mirror=1`) | Head-up, optional für eine Spiegelscheibe |
 
@@ -28,17 +29,19 @@ Fenster im selben Browser gleichen sich automatisch ab. Tippen mit drei Fingern 
 
 ## BeamNG.drive, auch auf einem Cloud-PC
 
-Spiel und iPad müssen dafür nicht im selben Netz sein:
+Spiel und Anzeige müssen dafür nicht im selben Netz sein:
 
-1. Auf dem PC, auf dem BeamNG läuft, PowerShell öffnen und einfügen: `irm https://idtbas.github.io/Visto/mmi/beamng.txt | iex`. Im Browser erscheint ein Code.
+1. Auf dem PC, auf dem BeamNG läuft, PowerShell öffnen und einfügen: `irm https://idtbas.github.io/Visto/mmi/beamng.txt | iex`. Im Browser erscheinen ein QR-Code und ein Code aus acht Buchstaben.
 2. In BeamNG in den Optionen unter „Protokolle“ (je nach Version bei „Andere“ oder „Erweitert“) *OutGauge* und *MotionSim* einschalten, beide mit IP `127.0.0.1` und Port `4444`.
-3. Auf dem iPad auf der Startseite *Mit BeamNG verbinden* antippen und den Code eingeben. Er bleibt gleich und wird gespeichert.
+3. Den QR-Code mit dem Handy scannen. Es öffnet sich der Tacho. Auf dem iPhone danach in Safari „Teilen“ und „Zum Home-Bildschirm“: Von dort gestartet ist er randlos, und der Code ist schon drin.
 
-Sobald das Spiel sendet, zeigt die Bühne nur noch Cockpit und MMI groß. *Lenkrad*, *Straße* und *MMI* holen die anderen Ansichten zurück. Mehrere Geräte können denselben Code benutzen.
+So spielt das iPad (Bildstrom vom Cloud-PC), und das Handy ist der Tacho. Ohne Kamera geht es auf der Startseite über *Mit BeamNG verbinden*. Mehrere Geräte können denselben Code benutzen; auf einem Tablet mit der kompletten Bühne stehen dann Cockpit und MMI groß im Bild.
 
-- **Aus dem Spiel:** Tempo, Drehzahl, Gang, Gas, Bremse, Tank, Öltemperatur, Ladedruck, Blinker, Fernlicht, Parkbremse. Mit MotionSim auch Querkraft und Lenkung, berechnet aus der gefahrenen Spur.
-- **Nicht aus dem Spiel:** die Karte. Das Navi kennt die BeamNG-Welt nicht und fährt mit dem Tempo des Spiels über echte Straßen. Das Tempolimit bleibt deshalb ausgeblendet.
-- **Technik:** Das Skript ([beamng.txt](beamng.txt)) installiert nichts und öffnet keinen Port nach außen. Es reicht die UDP-Pakete an eine Seite unter `http://localhost:47815` weiter, die per WebRTC direkt und verschlüsselt mit dem iPad spricht. Den Kontakt vermittelt der öffentliche Dienst PeerJS. Lässt ein Netz keine Direktverbindung zu, läuft der verschlüsselte Strom über dessen Relais.
+**Tacho bedienen:** Mitte antippen wechselt zwischen Rundinstrument, Strecke, Assistenz und Sport-Tacho. Links und rechts wechseln die Kacheln (g-Meter, Fahrdaten, Durchschnitt, Rundenzeit, Motor, Launch Control). Das Zahnrad oben links öffnet Design, Fahrprofil und Helligkeit. Die Strecke zeichnet sich aus der gefahrenen Spur, weil BeamNG keine Karte verrät. Skala und roter Bereich passen sich an den Motor an, sobald das Spiel eine Schaltanzeige oder höhere Drehzahlen meldet. Hochkant mit Drehsperre steht das Bild trotzdem quer.
+
+- **Aus dem Spiel:** Tempo, Drehzahl, Gang, Gas, Bremse, Tank, Öl- und Wassertemperatur, Ladedruck, Blinker, Fernlicht, Parkbremse, Schaltanzeige und die Leuchten für ESC, ABS, Öldruck und Batterie, soweit das Fahrzeug sie hat. Mit MotionSim auch Querkraft und Lenkung, berechnet aus der gefahrenen Spur.
+- **Nicht aus dem Spiel:** Reichweite und Verbrauch (geschätzt), Uhrzeit, Außentemperatur und die Karte. Das Navi kennt die BeamNG-Welt nicht und fährt mit dem Tempo des Spiels über echte Straßen. Das Tempolimit bleibt deshalb ausgeblendet.
+- **Technik:** Das Skript ([beamng.txt](beamng.txt)) installiert nichts und öffnet keinen Port nach außen. Es reicht die UDP-Pakete an eine Seite unter `http://localhost:47815` weiter, die per WebRTC direkt und verschlüsselt mit Handy oder iPad spricht. Den Kontakt vermittelt der öffentliche Dienst PeerJS. Lässt ein Netz keine Direktverbindung zu, läuft der verschlüsselte Strom über dessen Relais.
 - **Grenze:** Es braucht einen Cloud-PC mit eigenem Windows. Reine Spiele-Streams wie GeForce NOW lassen kein Skript neben dem Spiel zu.
 
 ## Telemetrie im Heimnetz
