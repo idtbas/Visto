@@ -11,11 +11,18 @@ export const canVideo = () => typeof VideoEncoder !== 'undefined' || !!recType()
 /** Laenge einer nahtlosen Schleife in Sekunden */
 export function loopTime(stage, span) { const q = stage.fig.rig.play; if (!q) return 0; return (q.clip ? q.clip.c.d : span(q.name)) / stage.fig.rig.speed; }
 
+/** Fester Ausschnitt fuer den ganzen Film: die Bewegung laeuft einmal durch, dabei wird der Umriss vermessen. Nichts wird angeschnitten, die Kamera atmet nicht */
+export function rahmen(stage, asp, dur, spin) {
+  if (stage.to.k !== 'full' || stage.frei) return false; const f = stage.fig, th0 = stage.th, n = Math.max(2, Math.round(dur * 30)), e = { x0: 9, x1: -9, y0: 9, y1: -9 }; let y0 = 9;
+  for (let i = 0; i < n; i++) { stage.th = f.th = spin ? th0 + i / n * Math.PI * 2 : th0; f.update(dur / n, stage.cam.position, true); if (n > 75 && i % 2) continue; const u = stage.umriss(); if (!u) continue; e.x0 = Math.min(e.x0, u.x0); e.x1 = Math.max(e.x1, u.x1); e.y1 = Math.max(e.y1, u.y1); y0 = Math.min(y0, u.y0); }
+  stage.th = f.th = th0; if (e.x1 < e.x0) return false; e.y0 = y0; stage.passend(asp, e); const z = { dist: stage.dist, ty: stage.ty, tx: stage.tx, tz: 0 }; stage.target = () => z; return true;
+}
+
 export async function shoot(stage, o, tell, stopped) {
   stage.halt(); const { w, h, dur, spin, lines, video } = o, rig = stage.fig.rig, th0 = stage.th, t0 = rig.play?.t, run0 = rig.play?.run; if (rig.play) rig.play.run = true;
   // Physik erst einschwingen lassen, damit die Schleife rund laeuft
   if (rig.play) rig.play.t = 0; const warm = rig.play ? Math.max(1, Math.ceil(1.2 / dur)) * dur : 0; for (let t = 0; t < warm; t += 1 / 30) { stage.fig.th = stage.th; stage.fig.update(1 / 30, stage.cam.position, true); if (stage.to.k === 'full') stage.frameFull(stage.fig.height); }
-  const take = stage.take(w, h, { lines }); let blob = null;
+  const fest = rahmen(stage, w / h, dur, spin); const take = stage.take(w, h, { lines }); let blob = null;
   try {
     const cfg = video ? await h264(w, h, 30) : null; if (cfg) { try { const n = Math.max(2, Math.round(dur * 30)), dt = dur / n; blob = await encode(cfg, n, dur, (i) => { if (spin) stage.th = th0 + i / n * Math.PI * 2; return take.grab(i ? dt : 0); }, tell, stopped); } catch (e) { console.warn('Kodieren:', e); } }
     if (video && !blob && !stopped()) {
@@ -26,7 +33,7 @@ export async function shoot(stage, o, tell, stopped) {
       const fps = 20, n = Math.max(2, Math.round(dur * fps)), dt = dur / n, g = new Gif(w, h, Math.round(dt * 100)), data = []; for (let i = 0; i < n; i++) { if (stopped()) break; if (spin) stage.th = th0 + i / n * Math.PI * 2; const c = take.grab(i ? dt : 0), d = c.getContext('2d').getImageData(0, 0, w, h).data; data.push(d); if (i % 3 === 0) g.learn(d); tell(i / n * .55); await wait(); }
       if (!stopped()) { g.palette(); for (let i = 0; i < data.length; i++) { g.frame(data[i]); data[i] = null; tell(.55 + i / n * .45); await wait(); if (stopped()) break; } if (!stopped()) blob = g.blob(); }
     }
-  } finally { take.end(); stage.th = th0; if (rig.play) { rig.play.t = t0; rig.play.run = run0; } }
+  } finally { if (fest) delete stage.target; take.end(); stage.th = th0; if (rig.play) { rig.play.t = t0; rig.play.run = run0; } }
   return stopped() ? null : blob;
 }
 
