@@ -20,7 +20,7 @@ Die Startseite bietet die Displays an. Direkt geht es über die Adresse:
 | `?display=mmi` | MMI-Touchdisplay mit Klimaleiste |
 | `?display=cockpit` | Audi virtual cockpit |
 | `?display=passenger` | Beifahrerdisplay |
-| `?display=stage` | alles zusammen, dazu Lenkrad und Pedale |
+| `?display=stage` | alles zusammen, dazu Lenkrad und Pedale. Auf dem Handy eigene Aufteilung (siehe unten) |
 | `?display=hud` (`&mirror=1`) | Head-up, optional für eine Spiegelscheibe |
 
 Fenster im selben Browser gleichen sich automatisch ab. Tippen mit drei Fingern schaltet Vollbild um. Antrieb, Ausstattung, Farbe und Fahrsignale stehen unter *Einstellungen → Simulator*.
@@ -46,9 +46,23 @@ Felder: `speed` (km/h), `rpm`, `gear` (Zahl oder P/R/N/D), `throttle`, `brake` (
 
 Die Brücke hat keine Anmeldung. Sie gehört ins Heimnetz, nicht ins offene Internet.
 
+## Auf dem Handy (quer)
+
+Die komplette Bühne zeigt auf kleinen Bildschirmen ein Display groß in der Mitte und die Bedienung in den Rändern neben der Dynamic Island:
+
+- **Bremse links, Gas rechts:** je höher der Daumen, desto mehr Pedal. Den Daumen seitlich ziehen lenkt.
+- **Leiste unten:** Start/Stop, Gang, Automatik oder Selbstfahren, Wechsel zwischen Cockpit, MMI und Beifahrer. Dahinter liegen die Lenkradtasten und weitere Funktionen (Warnblinker, Lichthupe, Neigen zum Lenken, nur Display).
+- Alles lässt sich mit einem zweiten Finger bedienen, während der Daumen auf dem Gas bleibt.
+
+Vollbild auf dem iPhone: in Safari *Teilen → Zum Home-Bildschirm*, dann von dort starten.
+
+## Fahrsimulation
+
+Das Auto fährt auf dem echten Straßennetz aus den Kartendaten. Die Automatik hält Tempolimits, Abstand und Kurventempo ein, stoppt an Ampeln und beachtet Vorfahrt und Kreisverkehre. Ohne Ziel fährt sie frei umher. Beim Selbstfahren wählen Blinker oder Lenkrad an Kreuzungen die Richtung, wer die Route verlässt, bekommt eine neue. Ampelphasen, Vorfahrt und Verkehr sind simuliert, nicht die echten vor Ort. Straßenbindung, Ampeln, Verkehr und Geräusche sind unter *Einstellungen → Simulator* abschaltbar.
+
 ## Was echt ist und was simuliert
 
-- **Echt (Internet nötig):** Karte und Satellitenbild, Routen, Zielsuche, Wetter, Online-Radio. Ohne Netz bleiben eine Grundkarte und eine Beispielroute Ingolstadt–München.
+- **Echt (Internet nötig):** Karte und Satellitenbild, Straßennetz, Routen mit Tempolimits, Geländehöhen, Zielsuche, Wetter, Online-Radio. Ohne Netz bleiben eine Grundkarte und eine Beispielroute Ingolstadt–München.
 - **Echt im Gerät:** eigene Musikdateien, Sprachbedienung und Ansagen, soweit der Browser sie anbietet. Die Spracherkennung mancher Browser läuft über deren Anbieter.
 - **Simuliert:** Telefon und Nachrichten, CarPlay und Android Auto, Verkehrslage, Assistenz- und Parkfunktionen, UKW, Apps im Store (außer Wetter, Video, Vier in Reihe, Notizen).
 
@@ -75,6 +89,6 @@ npm i --no-save esbuild && node tools/bundle.mjs mmi-simulator.html
 
 ## Daten und Lizenzen
 
-Karten © OpenStreetMap-Mitwirkende (ODbL) über OpenFreeMap/OpenMapTiles, Satellitenbild Esri World Imagery, Routen OSRM, Zielsuche Photon (Komoot), Wetter Open-Meteo (CC BY 4.0), Sender radio-browser.info, Grundkarte Natural Earth (gemeinfrei). MapLibre GL JS (BSD-3-Clause), three.js (MIT), Schrift Encode Sans (OFL), Lizenztexte in `vendor/` und `fonts/`.
+Karten © OpenStreetMap-Mitwirkende (ODbL) über OpenFreeMap/OpenMapTiles, Satellitenbild Esri World Imagery, Routen OSRM, Zielsuche Photon (Komoot), Wetter Open-Meteo (CC BY 4.0), Sender radio-browser.info, Geländehöhen Terrain Tiles (AWS Open Data, Mapzen/Tilezen), Grundkarte Natural Earth (gemeinfrei). MapLibre GL JS (BSD-3-Clause), three.js (MIT), Schrift Encode Sans (OFL), Lizenztexte in `vendor/` und `fonts/`.
 
 Beim Benutzen gehen Kartenausschnitt, Suchtext und simulierte Position an diese Dienste. Unter *Einstellungen → Verbindungen* lässt sich die Datenverbindung abschalten.

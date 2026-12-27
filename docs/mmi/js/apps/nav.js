@@ -32,10 +32,9 @@ const MENU = {
 function render(ctx, params) {
   const pax = ctx.display !== 'mmi'; const box = h('div.map'), over = h('div.nov'); const root = h('div.navapp' + (pax ? '.pax' : ''), box, over);
   const center = pill([ico('nav'), 'Zentrieren'], () => map.follow(true), 'navy.cen'), scaleN = h('b'), scaleB = h('div.rnd.dark.scl', scaleN, h('i'));
-  const map = createMap(box, { pad: { l: 60, t: 230 }, onfollow: v => { center.style.display = v ? 'none' : ''; }, onzoom: m => { const la = m.getCenter().lat, mpp = 78271.5 * Math.cos(la * Math.PI / 180) / 2 ** m.getZoom(); const t = mpp * 60, p = 10 ** Math.floor(Math.log10(t)), v = [1, 2, 5, 10].map(x => x * p).reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)); scaleN.textContent = v >= 1000 ? v / 1000 + ' km' : v + ' m'; scaleB.lastChild.style.width = Math.max(18, Math.min(56, v / mpp)) + 'px'; }, ontap: (pos, f) => { if (panel) return; if (get('nav.preview')) return; if (f) detail({ name: f.properties['name:de'] || f.properties.name || 'Sonderziel', sub: '', pos: f.geometry.coordinates, kind: 'pin' }); } });
+  const map = createMap(box, { pad: { l: 60, t: 300 }, onfollow: v => { center.style.display = v ? 'none' : ''; }, onzoom: m => { const la = m.getCenter().lat, mpp = 78271.5 * Math.cos(la * Math.PI / 180) / 2 ** m.getZoom(); const t = mpp * 60, p = 10 ** Math.floor(Math.log10(t)), v = [1, 2, 5, 10].map(x => x * p).reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)); scaleN.textContent = v >= 1000 ? v / 1000 + ' km' : v + ' m'; scaleB.lastChild.style.width = Math.max(18, Math.min(56, v / mpp)) + 'px'; }, ontap: (pos, f) => { if (panel) return; if (get('nav.preview')) return; if (f) detail({ name: f.properties['name:de'] || f.properties.name || 'Sonderziel', sub: '', pos: f.geometry.coordinates, kind: 'pin' }); } });
   center.style.display = 'none';
   hold(box, e => { const m = map.map; if (!m) return; const r = box.getBoundingClientRect(), k = r.width / box.offsetWidth; const q = m.unproject([(e.clientX - r.left) / k, (e.clientY - r.top) / k]); placeAt([q.lng, q.lat]).then(detail); }, 700);
-  bind('nav.pos', () => 0);
   // Kopfzeile
   const head = h('div.nhd'), side = h('div.nsd'); over.append(head, side);
   const drawHead = () => {
@@ -64,7 +63,7 @@ function render(ctx, params) {
   const mute = roundBtn('navSound', () => { set('nav.mute', !get('nav.mute')); ctx.toast({ i: get('nav.mute') ? 'navMute' : 'navSound', t: get('nav.mute') ? 'Ansagen stumm' : 'Ansagen ein', ms: 1600 }); }, 'dark'); bind('nav.mute', () => mute.replaceChildren(ico(get('nav.mute') ? 'navMute' : 'navSound')));
   const cat = roundBtn(get('car.drive') === 'verbrenner' ? 'fuel' : 'charge', () => openSearch({ q: get('car.drive') === 'verbrenner' ? 'Tankstellen' : 'Ladestationen' }), 'dark');
   over.append(h('div.nbt', comp, roundBtn('gear', () => ctxPanel('main'), 'dark')), h('div.nbv', cat, mute, roundBtn('plus', () => map.zoom(.7), 'dark'), roundBtn('minus', () => map.zoom(-.7), 'dark')), scaleB, center, attribution());
-  const lim = h('div.nlim'); over.append(lim); bind(['sim.limit', 'sim.speed', 'as.signs'], () => { const l = get('sim.limit'); lim.style.display = get('as.signs') && l && get('sim.speed') > 0 ? '' : 'none'; lim.textContent = l; lim.classList.toggle('ov', get('sim.speed') > l + 5); });
+  const lim = h('div.nlim'); over.append(lim); bind(['sim.limit', 'sim.speed', 'as.signs', 'sim.src'], () => { const l = get('sim.limit'), on = get('sim.src') !== 'aus'; lim.style.display = get('as.signs') && on ? '' : 'none'; lim.textContent = l || ''; lim.classList.toggle('frei', !l); lim.classList.toggle('ov', l && get('sim.speed') > l + 5); });
   bind('nav.off', () => { let e = over.querySelector('.noff'); if (get('nav.off') && !e) over.append(h('div.noff', ico('globe'), 'Keine Datenverbindung')); else if (!get('nav.off')) e?.remove(); });
 
   // ---- Fenster rechts ----

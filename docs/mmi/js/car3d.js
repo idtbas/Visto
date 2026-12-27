@@ -222,7 +222,7 @@ export function carCore() {
 export const carGeometry = () => (geoP ||= loadGeo());
 const VIEWS = { // Position, Ziel, Brennweite
   hero: { p: [-5.0, 1.32, 4.05], t: [-.10, .66, 0], f: 30 }, side: { p: [0, 1.0, 14], t: [0, .72, 0], f: 20 }, top: { ortho: 1 }, rear: { p: [13, 1.35, 0], t: [0, .74, 0], f: 9.5 }, front: { p: [-13, 1.2, 0], t: [0, .72, 0], f: 9.5 },
-  rearHigh: { p: [8.4, 4.0, 0], t: [0, .55, 0], f: 15 }, rear34: { p: [6.4, 2.2, 4.2], t: [.1, .62, 0], f: 22 }, iso: { p: [-5.0, 4.6, 4.6], t: [0, .45, 0], f: 26 }, frontHigh: { p: [-6.6, 2.7, 4.4], t: [0, .55, 0], f: 22 },
+  rearHigh: { p: [8.4, 4.0, 0], t: [0, .55, 0], f: 15 }, noseHigh: { p: [-8.4, 4.0, 0], t: [0, .55, 0], f: 15 }, rear34: { p: [6.4, 2.2, 4.2], t: [.1, .62, 0], f: 22 }, iso: { p: [-5.0, 4.6, 4.6], t: [0, .45, 0], f: 26 }, frontHigh: { p: [-6.6, 2.7, 4.4], t: [0, .55, 0], f: 22 },
 };
 export async function renderCar(target, { view = 'hero', color, yaw = 0, pitch = 0, ghost = 0, shadow = true, extra, zoom = 1, exposure = .92, lights = 1 } = {}) {
   const C = await carCore(), w = target.width, h = target.height; if (!w || !h) return;

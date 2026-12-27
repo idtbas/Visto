@@ -34,6 +34,8 @@ import { mountCockpit, offScreen } from './cockpit.js';
 import { mountPassenger } from './passenger.js';
 import { standby } from './standby.js';
 import { buildStage } from './stage.js';
+import { buildHand, isHand } from './hand.js';
+import { initSound } from './sound.js';
 import { mountHud } from './hud.js';
 import { mountLauncher, fullscreen } from './launcher.js';
 
@@ -44,11 +46,11 @@ const THEMES = { Vektor: 'theme-blau', Graphit: 'theme-graphit', Warmton: 'theme
 // ---- Logische Groessen der drei Displays ----
 export const SIZE = { mmi: [1920, 846], cockpit: [1920, 660], passenger: [1920, 760] };
 
-export function frame(kind, el, { host = root, fit = true } = {}) {
+export function frame(kind, el, { host = root, fit = true, fill = false } = {}) {
   const box = h('div.disp.d-' + kind, el, h('div.dim')); host.append(box);
   const layout = () => {
-    const [W, H0] = SIZE[kind], w = host.clientWidth, hh = host.clientHeight; let H = H0;
-    if (get('disp.fill')) H = Math.max(H0 * .92, Math.min(kind === 'cockpit' ? 900 : 1240, W * hh / w));
+    const [W, H0] = SIZE[kind], w = host.clientWidth, hh = host.clientHeight; let H = H0; if (!w || !hh) return;
+    if (fill || get('disp.fill')) H = Math.max(kind === 'mmi' && fill ? H0 : H0 * .92, Math.min(kind === 'cockpit' ? 900 : fill ? 1060 : 1240, W * hh / w));
     const s = Math.min(w / W, hh / H); box.style.width = W + 'px'; box.style.height = H + 'px';
     box.style.transform = `scale(${s}) translate(-50%,-50%)`; box.style.setProperty('--H', H); box.dispatchEvent(new CustomEvent('fit', { detail: { H, s } }));
   };
@@ -82,7 +84,7 @@ export function mountVC(host, opt) {
 }
 
 // ---- Beifahrerdisplay ----
-export function mountPax(host, opt = {}) { const panel = h('div.panel'); themed(panel); const { layout } = frame('passenger', panel, { host }); layout(); return mountPassenger(panel, opt); }
+export function mountPax(host, opt = {}) { const panel = h('div.panel'); themed(panel); const { layout } = frame('passenger', panel, { host, fill: opt.fill }); layout(); return mountPassenger(panel, opt); }
 
 on(['acc.contrast', 'acc.motion'], () => { document.body.classList.toggle('contrast', get('acc.contrast')); document.body.classList.toggle('nomo', get('acc.motion')); });
 on('acc.big', () => { document.documentElement.style.setProperty('--fs', get('acc.big') ? 1.1 : 1); });
@@ -91,7 +93,7 @@ on('acc.big', () => { document.documentElement.style.setProperty('--fs', get('ac
 connect({ ws: q.get('ws') || (document.documentElement.hasAttribute('data-bridge') ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : null) });
 setFeedback(click);
 const kind = q.get('display') || (q.get('app') ? 'mmi' : 'start'), main = kind === 'mmi' || kind === 'stage';
-initMedia(main); window.MMI = { get, set, patch, fire };
+const hand = isHand(); document.documentElement.classList.toggle('hand', hand); initMedia(main); if (main) initSound(); window.MMI = { get, set, patch, fire };
 const lead = () => { initNav(); initPhone(); initDashcam(); addEventListener('pointerup', () => setTimeout(startWake, 800), { once: true }); };
 if (main) { lead(); onEvent('main-who', () => fire('main-here')); setTimeout(() => fire('main-here'), 900); }
 else if (kind === 'passenger') { // ohne MMI-Fenster uebernimmt das Beifahrerdisplay Medien, Telefon und Navigation
@@ -99,9 +101,11 @@ else if (kind === 'passenger') { // ohne MMI-Fenster uebernimmt das Beifahrerdis
   setTimeout(() => fire('main-who'), 700); setTimeout(() => { if (!here) { own = true; initMedia(true); lead(); } }, 2200);
 }
 if (kind !== 'start') initSim();
-if (kind === 'mmi') window.MMI.shell = mountMMI(root);
-else if (kind === 'cockpit') mountVC(root);
-else if (kind === 'passenger') window.MMI.shell = mountPax(root, { app: q.get('app'), tab: q.get('tab') });
+const opt1 = { fill: hand };
+if (kind === 'mmi') window.MMI.shell = mountMMI(root, opt1);
+else if (kind === 'cockpit') mountVC(root, opt1);
+else if (kind === 'passenger') window.MMI.shell = mountPax(root, { ...opt1, app: q.get('app'), tab: q.get('tab') });
+else if (kind === 'stage' && hand) buildHand(root, { mmi: el => { window.MMI.shell = mountMMI(el, { fill: true }); }, cockpit: el => mountVC(el, { fill: true }), passenger: el => mountPax(el, { fill: true }) })(q.get('zeige') || 'mmi');
 else if (kind === 'stage') { const s = buildStage(root); mountVC(s.vc); window.MMI.shell = mountMMI(s.mm); mountPax(s.px); }
 else if (kind === 'hud') mountHud(root, q.has('mirror'));
 else mountLauncher(root);
@@ -109,5 +113,5 @@ else mountLauncher(root);
 // Bildschirm wach halten; Tippen mit drei Fingern schaltet Vollbild um
 if (kind !== 'start') {
   const wake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); }; addEventListener('pointerdown', wake, { once: true }); document.addEventListener('visibilitychange', wake);
-  addEventListener('touchstart', e => { if (e.touches.length === 3) fullscreen(); }, { passive: true });
+  addEventListener('touchstart', e => { if (e.touches.length === 3 && !hand) fullscreen(); }, { passive: true });
 }
