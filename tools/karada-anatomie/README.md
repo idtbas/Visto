@@ -10,6 +10,9 @@ Regler werden nicht einzeln begrenzt. Stattdessen gelten Regeln fuer Verhaeltnis
 - `anat.mjs`, `regeln.mjs`, `gesicht.mjs`: formen, messen und pruefen ohne Browser
 - `notbremse.mjs Anzahl`: wie oft der Kern eine Figur zurücknehmen muss, wie lange er rechnet und wie viel von den eingestellten Reglern übrig bleibt. Erwartet: fast nie, unter 0,1 s, über 90 %
 - `speicher.cjs`: wiederholt Umziehen, Seitenwechsel, Fotos und Exporte und zählt, ob Speicher, Netze, Texturen oder Zeichenflächen liegen bleiben
+- `schwung.cjs`: misst, wie schnell Schweif- und Haarspitzen schwingen, je Bewegung und Bildrate; findet Ketten, die sich aufschaukeln
+- `huefte.cjs`: laeuft der Koerper weich? Weg und Ruck der Huefte je Bild fuer alle Bewegungen
+- `wechsel.cjs`: Bewegung an jeder Stelle stoppen oder wechseln, springt etwas?
 - `takt.mjs`: prüft die Schärfe-Automatik (`takt.js`) gegen Geräte-Modelle, etwa Stromsparmodus, Überhitzung, schwache Grafik
 - `harm.mjs`: lernt die Vorhersage neu und schreibt `harmonie.js` (`node harm.mjs 500 3`, gut eine Minute). Nach jeder Aenderung an `shape.js`, `params.js` oder den Regeln noetig
 - `harmonie.src.js`: der Loeser, in den die Messwerte eingesetzt werden

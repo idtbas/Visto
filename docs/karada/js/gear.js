@@ -33,13 +33,23 @@ function plate(pts, d, bev = 0) { const s = new THREE.Shape(pts.map(([x, y]) => 
 /** Feder: gewoelbtes Blatt laengs +y */
 function feather(L, W, curl = .1) { const n = 6, m = 4, P = [], I = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const t = j / n, a = i / m * 2 - 1, w = W * Math.pow(Math.sin(Math.min(1, t * 1.02 + .10) * Math.PI * .97), .62) * (t > .97 ? .25 : 1); P.push(a * w + t * t * L * .10, t * L, -(1 - a * a) * W * -.16 - t * t * L * curl); } for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const a = j * (m + 1) + i, b = a + m + 1; I.push(a, a + 1, b, a + 1, b + 1, b); } const F = I.slice(), k = P.length / 3; for (let i = 0; i < k; i++) { const a = (i % (m + 1)) / m * 2 - 1, t = Math.floor(i / (m + 1)) / n; P.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2] - .0042 * (1 - a * a) * Math.sin(t * Math.PI)); } for (let i = 0; i < F.length; i += 3) I.push(F[i] + k, F[i + 2] + k, F[i + 1] + k); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
 
-/** Kette aus Punkten mit Federzug zur Ruheform */
+/** Kette aus Punkten mit Federzug zur Ruheform. Laenge fest vom Ansatz zur Spitze; damit das keine Energie erzeugt, geht jede Laengenkorrektur als Gegenschub in die Geschwindigkeit des vorigen Glieds (Mueller u. a. 2012), dazu Reibung zwischen den Gliedern. Laeuft bei 30, 60 und 120 Bildern gleich */
 class Chain {
-  constructor(n, len, stiff, g) { Object.assign(this, { n, len, stiff, g }); this.p = Array.from({ length: n }, () => V()); this.o = Array.from({ length: n }, () => V()); this.fresh = true; }
+  constructor(n, len, stiff, g) { const l = () => Array.from({ length: n + 1 }, () => V()); Object.assign(this, { n, len, stiff, g, c: l(), fresh: true, h: 0 }); this.p = l().slice(1); this.o = l().slice(1); }
   /** root: Weltpunkt; rest(i) -> Weltrichtung des Glieds */
   step(dt, root, rest, wind, spheres, floor, k = 1) {
-    const { p, o, n } = this, L = this.len * k / (n - 1), d = V(); p[0].copy(root); if (this.fresh) { for (let i = 1; i < n; i++) { p[i].copy(p[i - 1]).addScaledVector(rest(i), L); o[i].copy(p[i]); } this.fresh = false; return; }
-    if (dt < 1e-5) return; const N = 2, h = Math.min(dt, .034) / N; for (let q = 0; q < N; q++) for (let i = 1; i < n; i++) { d.copy(p[i]).sub(o[i]).multiplyScalar(Math.exp(-h * 7)); o[i].copy(p[i]); p[i].add(d); p[i].y -= this.g * h * h; p[i].addScaledVector(wind, h * h * 5); p[i].addScaledVector(rest(i), h * h * this.stiff * (1.35 - i / n) * 110 * L); if (spheres) for (const s of spheres) { d.copy(p[i]).sub(s.c); const l = d.length(), r = s.r + .012; if (l < r) p[i].copy(s.c).addScaledVector(d, r / (l || 1)); } p[i].y = Math.max(p[i].y, floor); d.copy(p[i]).sub(p[i - 1]); p[i].copy(p[i - 1]).addScaledVector(d, L / (d.length() || 1)); }
+    const { p, o, n, c } = this, L = this.len * k / (n - 1), d = (this.d ??= V()), e = (this.e ??= V()), von = (this.von ??= V()); if (this.fresh) { p[0].copy(root); o[0].copy(root); for (let i = 1; i < n; i++) { p[i].copy(p[i - 1]).addScaledVector(rest(i), L); o[i].copy(p[i]); } this.fresh = false; this.h = 0; return; }
+    if (dt < 1e-5) return; const N = 2, h = Math.min(dt, .034) / N, f = this.h ? h / this.h : 1, zaeh = Math.exp(-h * 7), reib = 1 - Math.exp(-h * 14); this.h = h; von.copy(p[0]);
+    for (let q = 0; q < N; q++) {
+      o[0].copy(p[0]); p[0].lerpVectors(von, root, (q + 1) / N);
+      for (let i = 1; i < n; i++) {
+        d.copy(p[i]).sub(o[i]).multiplyScalar(q ? zaeh : zaeh * f); o[i].copy(p[i]); p[i].add(d); p[i].y -= this.g * h * h; p[i].addScaledVector(wind, h * h * 5); p[i].addScaledVector(rest(i), h * h * this.stiff * (1.35 - i / n) * 110 * L);
+        if (spheres) for (const s of spheres) { d.copy(p[i]).sub(s.c); const l = d.length(), r = s.r + .012; if (l < r) p[i].copy(s.c).addScaledVector(d, r / (l || 1)); }
+        p[i].y = Math.max(p[i].y, floor); e.copy(p[i]); d.copy(p[i]).sub(p[i - 1]); p[i].copy(p[i - 1]).addScaledVector(d, L / (d.length() || 1)); c[i].copy(p[i]).sub(e);
+      }
+      for (let i = 1; i < n - 1; i++) o[i].addScaledVector(c[i + 1], .9);
+      for (let i = 2; i < n; i++) { d.copy(p[i]).sub(o[i]); e.copy(p[i - 1]).sub(o[i - 1]); o[i].copy(p[i]).sub(d.lerp(e, reib)); }
+    }
   }
 }
 const spring = (s, x, dt, k, c) => { const n = 2, h = Math.min(dt, .034) / n; for (let i = 0; i < n; i++) { s.v += (-k * (s.x - x) - c * s.v) * h; s.x += s.v * h; } return s.x; };

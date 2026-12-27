@@ -28,7 +28,7 @@ export class Hair {
     g.setAttribute('uv', new THREE.BufferAttribute(h.U, 2)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(h.J, 4)); g.setAttribute('skinWeight', new THREE.Uint8BufferAttribute(h.W, 4, true));
     g.setAttribute('mat', new THREE.BufferAttribute(this.strands(h), 1)); g.setIndex(new THREE.BufferAttribute(h.I, 1));
     const kids = h.par.map(() => []); h.par.forEach((p, i) => p >= 0 && kids[p].push(i)); this.js = [];
-    const add = (i, s, n = 0) => { if (!kids[i].length) return; this.js.push({ i, lim: Math.cos([.95, .7, .5, .42][Math.min(3, n)]), c: kids[i][0], s: s.s, g: s.g, d: s.d, r: s.h, cur: new THREE.Vector3(), prev: new THREE.Vector3(), axis: new THREE.Vector3(), len: 0 }); kids[i].forEach((k) => add(k, s, n + 1)); };
+    const add = (i, s, n = 0) => { if (!kids[i].length) return; this.js.push({ qa: new THREE.Quaternion(), qb: new THREE.Quaternion(), i, lim: Math.cos([.95, .7, .5, .42][Math.min(3, n)]), c: kids[i][0], s: s.s, g: s.g, d: s.d, r: s.h, cur: new THREE.Vector3(), prev: new THREE.Vector3(), axis: new THREE.Vector3(), len: 0 }); kids[i].forEach((k) => add(k, s, n + 1)); };
     h.springs.forEach((s) => s.r.forEach((r) => add(r, s))); this.fresh = true;
   }
   /** Material je Vertex, dazu im Nachkomma eine Zufallszahl je Strähne (fuer gefaerbte Straehnen) */
@@ -45,20 +45,26 @@ export class Hair {
     for (let i = 1; i < this.P.length; i += 3) lo = Math.min(lo, this.P[i]); this.low = lo;
     this.bones.forEach((b, i) => { const p = h.par[i], o = i * 3; b.position.set(this.pos[o] - (p < 0 ? 0 : this.pos[p * 3]), this.pos[o + 1] - (p < 0 ? 0 : this.pos[p * 3 + 1]), this.pos[o + 2] - (p < 0 ? 0 : this.pos[p * 3 + 2])); this.skeleton.boneInverses[i].makeTranslation(-this.pos[o], -this.pos[o + 1], -this.pos[o + 2]); });
     for (const j of this.js) { j.axis.copy(this.bones[j.c].position); j.len = j.axis.length(); j.axis.normalize(); }
-    this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; this.geo.computeBoundingSphere(); this.fresh = true;
+    this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; this.geo.computeBoundingSphere(); /* Schwung bleibt: neue Laengen und Formen uebernimmt die Physik im naechsten Schritt */
   }
   kick(at, dir, r, s) { for (const j of this.js) { const w = Math.max(0, 1 - j.cur.distanceTo(at) / r) * s + s * .1; j.prev.addScaledVector(dir, -w); } }
   /** spheres: [{c:Vector3 (Welt), r}]; o: Schwung 0..1, Schwerkraft */
-  step(dt, spheres, wind, o = { sw: .5, g: 1 }) {
+  step(dt, spheres, wind, o) { // immer in Schritten um 1/60 s: so schwingt Haar bei 30 (Stromsparmodus), 60 und 120 Bildern je Sekunde gleich
+    if (this.fresh || dt <= 0) { this.schritt(dt, spheres, wind, o); for (const j of this.js) { j.qb.copy(this.bones[j.i].quaternion); j.qa.copy(j.qb); } return; } this.rest = (this.rest || 0) + dt; if (this.rest < 1 / 75) return this.zeige(1);
+    const z = Math.min(this.rest, 1 / 30), n = Math.max(1, Math.round(z * 60)); this.rest = 0; const fein = dt < 1 / 75; if (fein) this.js.forEach((j) => j.qa.copy(j.qb)); for (let i = 0; i < n; i++) this.schritt(z / n, spheres, wind, o); this.js.forEach((j) => j.qb.copy(this.bones[j.i].quaternion)); if (fein) this.zeige(.5);
+  }
+  /** ueber 75 Bildern je Sekunde: Zwischenbild zwischen den letzten zwei Rechenschritten */
+  zeige(t) { for (const j of this.js) this.bones[j.i].quaternion.slerpQuaternions(j.qa, j.qb, t); this.group.updateWorldMatrix(true, false); this.bones[0].updateMatrixWorld(true); }
+  schritt(dt, spheres, wind, o = { sw: .5, g: 1 }) {
     dt = Math.min(dt, 1 / 30); this.group.updateWorldMatrix(true, false);
     this.bones[0].updateMatrixWorld(true);
-    const kS = o.sw < .5 ? 2.6 - o.sw * 3.2 : 1.45 - o.sw * .9, kD = 1.25 - o.sw * .7, kG = o.g, hz = dt * 60, was = (this.at ??= new THREE.Vector3()), go = (this.go ??= new THREE.Vector3()), root = v1.setFromMatrixPosition(this.bones[0].matrixWorld); // Traegheit: Rumms und Huepfer des Kopfes kommen nur gedaempft im Haar an
+    const kS = o.sw < .5 ? 2.6 - o.sw * 3.2 : 1.45 - o.sw * .9, kD = 1.25 - o.sw * .7, kG = o.g, hz = dt * 60, f = this.dt0 && dt > 0 ? Math.min(2, Math.max(.5, dt / this.dt0)) : 1, was = (this.at ??= new THREE.Vector3()), go = (this.go ??= new THREE.Vector3()), root = v1.setFromMatrixPosition(this.bones[0].matrixWorld); // Traegheit: Rumms und Huepfer des Kopfes kommen nur gedaempft im Haar an
     go.copy(root).sub(was).multiplyScalar(.74); was.copy(root);
     for (const j of this.js) {
       const b = this.bones[j.i]; b.quaternion.identity(); b.updateMatrixWorld(); b.matrixWorld.decompose(v1, q1, s1); const len = j.len * s1.x;
       v2.copy(j.axis).applyQuaternion(q1); // Ruherichtung in der Welt
       if (this.fresh) { j.cur.copy(v2).multiplyScalar(len).add(v1); j.prev.copy(j.cur); continue; }
-      j.cur.add(go); j.prev.add(go); v3.copy(j.cur).sub(j.prev).multiplyScalar(dt > 0 ? Math.pow(1 - Math.min(.8, j.d * .55 * kD), hz) : 0).add(j.cur); const k = dt * s1.x;
+      j.cur.add(go); j.prev.add(go); v3.copy(j.cur).sub(j.prev).multiplyScalar(dt > 0 ? Math.pow(1 - Math.min(.8, j.d * .55 * kD), hz) * f : 0).add(j.cur); const k = dt * hz * s1.x;
       v3.addScaledVector(v2, (j.s * 1.15 + .10) * kS * k); v3.y -= ((j.g + .16) * kG + (kG - 1) * .25) * k; v3.x += wind.x * k; v3.y += (wind.y || 0) * k; v3.z += wind.z * k;
       v3.sub(v1).setLength(len).add(v1);
       for (const s of spheres) { const r = s.r + j.r * s1.x * .4; if (s.e) { v5.copy(s.e).sub(s.c); const q = v4.copy(v3).sub(s.c).dot(v5) / (v5.lengthSq() || 1); v5.multiplyScalar(q < 0 ? 0 : q > 1 ? 1 : q).add(s.c); } else v5.copy(s.c); v4.copy(v3).sub(v5); const l = v4.length(); if (l < r) { v3.copy(v5).addScaledVector(v4, r / (l || 1)).sub(v1).setLength(len).add(v1); } }
@@ -68,7 +74,7 @@ export class Hair {
       if (dt > 0) j.prev.copy(j.cur); else j.prev.add(v3).sub(j.cur); j.cur.copy(v3); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
       q3.copy(q1).invert().multiply(q2).multiply(q1); b.quaternion.copy(q3); b.updateMatrixWorld();
     }
-    this.fresh = false;
+    this.fresh = false; if (dt > 0) this.dt0 = dt;
   }
   dispose() { this.geo.dispose(); this.skeleton.dispose(); this.group.removeFromParent(); }
 }

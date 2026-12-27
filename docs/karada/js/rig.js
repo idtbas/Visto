@@ -58,11 +58,18 @@ export class Rig {
     if (idle && !this.play) { const t = f.t, br = Math.sin(t * 1.55); rot('upperChest', -.012 * br, 0, 0); rot('chest', -.008 * br, 0, .004 * Math.sin(t * .6)); rot('leftShoulder', 0, 0, .014 * br); rot('rightShoulder', 0, 0, -.014 * br); rot('spine', 0, .008 * Math.sin(t * .47), .006 * Math.sin(t * .53)); rot('head', .010 * Math.sin(t * .9 + 1), .022 * Math.sin(t * .37), .012 * Math.sin(t * .43)); rot('leftLowerArm', 0, .015 * Math.sin(t * 1.1), 0); rot('rightLowerArm', 0, .015 * Math.sin(t * 1.1 + 1), 0); }
     const po = (f.p?.posture || 0) / 100; if (po && rot) { const k = po > 0 ? -.10 * po : -.30 * po; rot('spine', k * .25, 0, 0); rot('chest', k * .45, 0, 0); rot('upperChest', k * .45, 0, 0); rot('neck', po < 0 ? k * .55 : -k * .35, 0, 0); rot('head', po < 0 ? -k * 1.25 : -k * .5, 0, 0); for (const [n, s] of [['leftShoulder', 1], ['rightShoulder', -1]]) rot(n, 0, (po > 0 ? .13 : .26) * po * s, 0); }
     this.place(); this.reach(r, w, idle); this.ruhig(dt); if (rot && idle !== null) f.phys.sway(dt, rot);
-    f.root.rotation.y = -(f.th || 0) + this.yaw; this.settle(); if (f.grip && !(this.free > .5 && !this.play)) this.weich(dt); else this.wq = this.wz = this.wa = null;
+    f.root.rotation.y = -(f.th || 0) + this.yaw; this.stumm = idle === null; this.settle(dt); if (f.grip && !(this.free > .5 && !this.play)) this.weich(dt); else this.wq = this.wz = this.wa = null;
   }
   place() { const f = this.f, h = f.bones[0], s = f.scale || 1; h.position.set(f.J[0] + this.m[0] / s, f.J[1] + this.lift, f.J[2] + this.m[1] / s); f.root.updateMatrixWorld(true); }
   /** auf den Boden stellen */
-  settle() { const f = this.f; this.lift = 0; this.place(); const g = -this.ground(), st = -(f.p.shoes ? f.sole : f.lo0); this.lift = g + (st - g) * this.free + this.y / f.scale; this.place(); f.lift = this.lift; }
+  settle(dt = 0) { const f = this.f; this.lift = 0; this.place(); const g = -this.ground(), st = -(f.p.shoes ? f.sole : f.lo0); this.lift = g + (st - g) * this.free + this.y / f.scale + this.flug(g, dt); this.place(); f.lift = this.lift; }
+  /** Laufen hat eine Flugphase: zwischen Abdruck und Landung haelt der Koerper einen flachen Bogen, statt auf den gerade tiefsten Punkt abzusacken. Landehoehe wird aus dem letzten Schritt gelernt */
+  flug(g, dt) {
+    if (this.stumm) return 0; const f = this.f, F = this.r?.fl, A = F?.A || 0, H = f.height / 1.72 / f.scale, Z = (this.fz ??= { a: g, d: -.09 * H, e: 0, u: -1, g, A: 0, o: 0, w: 0 }); let e = 0; if (A !== Z.A) { Z.e = 0; Z.u = -1; }
+    if (F && F.u >= 0) { if (Z.u < 0 || F.u < Z.u) Z.a = Z.g; e = Math.max(0, Z.a + Z.d * F.u + 4 * A * H * F.u * (1 - F.u) - g); } else if (F) { if (Z.u >= 0) Z.d += (g - Z.a - Z.d) * .5; e = Z.e * Math.exp(-dt * 30); }
+    Z.w = A === Z.A ? Z.w * Math.exp(-dt * 9) : Z.o - e; Z.A = A; /* Wechsel mitten im Flug: der Unterschied klingt weich ab */
+    Z.u = F ? F.u : -1; Z.g = g; Z.e = e; return Z.o = Math.max(0, e + Z.w);
+  }
 
   // ---------- Zwei-Knochen-IK
   /** Hand oder Fuss zu einem Weltpunkt fuehren. pole: Richtung (Welt), in die Ellbogen oder Knie zeigt */
