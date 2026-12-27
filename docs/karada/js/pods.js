@@ -1,10 +1,11 @@
 // AirPods-Steuerung: Safari gibt die Kopfsensoren nicht an Webseiten. Die App „Scripting“ darf sie lesen und kann ein Browserfenster oeffnen.
 // Hier steht das Skript dafuer. Es oeffnet Karada in diesem Fenster und reicht die Sensorwerte live hinein.
 export const APP = 'https://apps.apple.com/app/scripting/id6479691128';
-const SEITE = 'https://raw.githubusercontent.com/idtbas/Visto/7a018effc4d06717a3d8f015e28858f8ea0b78c2/docs/karada-airpods/karada.html';
+const SEITE = 'https://raw.githubusercontent.com/idtbas/Visto/0acffcaa83446a43cfdb14e1aec25cec08ec946c/docs/karada-airpods/karada.html';
 export const skript = (figur) => `// @ts-nocheck
 // Karada: Die Sensoren deiner AirPods bewegen den Kopf deiner Figur.
 // Einfach auf Start tippen, AirPods tragen und den Kopf bewegen.
+// Die Sensor-Funktion ist in der Doku der App als PRO gekennzeichnet.
 import * as S from "scripting"
 
 const FIGUR = "${figur}"
@@ -46,7 +47,7 @@ async function los() {
   const starten = async () => {
     if (!offen || laeuft || stand.s === "fehler") return
     if (!Pods) { stand = { s: "alt" }; return }
-    if (!Pods.isAvailable) { stand = { s: "warten" }; return }
+    try { if (!Pods.isAvailable) { stand = { s: "warten" }; return } } catch (e) { stand = { s: "fehler" }; return }
     laeuft = true
     try { await Pods.startDeviceMotionUpdates({ onUpdate: messwert, onError: () => { laeuft = false; stand = { s: "warten" } } }) }
     catch (e) { laeuft = false; stand = { s: "fehler", t: String((e && e.message) || e) } }
