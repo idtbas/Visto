@@ -12,7 +12,7 @@
 #define NA 16
 #define ND 128
 #define NB 18
-#define NC 256
+#define NC 512
 #define PI 3.14159265f
 #define EXP(n) __attribute__((export_name(#n))) n
 typedef float v4 __attribute__((vector_size(16), aligned(4)));
@@ -26,14 +26,15 @@ static f32 log2_(f32 x) { union { f32 f; unsigned i; } u = { x }; f32 e = (f32)(
 static f32 exp2_(f32 x) { x = kl(x, -100, 100); int i = (int)(x + 200) - 200; f32 f = x - i; union { unsigned i; f32 f; } u; u.i = (unsigned)(i + 127) << 23; return u.f * (1 + f * (.6931472f + f * (.2402265f + f * (.0555041f + f * .0096181f + f * f * .0013333f)))); }
 
 // ---------- Daten vom Hauptprogramm
-static f32 RI[37 * 72 * 96], RE[37 * 72], NAH[10 * 19 * 24], DEC[NA][ND], RHO[10], LR[10], OHR[3], A = .094f;
-f32 *EXP(p_ri)(void) { return RI; } f32 *EXP(p_re)(void) { return RE; } f32 *EXP(p_nah)(void) { return NAH; } f32 *EXP(p_dec)(void) { return &DEC[0][0]; } f32 *EXP(p_rho)(void) { return RHO; } f32 *EXP(p_ohr)(void) { return OHR; }
+static f32 RI[37 * 72 * 96], RE[37 * 72], NAH[10 * 19 * 24], DEC[NA][ND], DE1[4][ND], RHO[10], LR[10], OHR[3], A = .094f;
+f32 *EXP(p_ri)(void) { return RI; } f32 *EXP(p_re)(void) { return RE; } f32 *EXP(p_nah)(void) { return NAH; } f32 *EXP(p_dec)(void) { return &DEC[0][0]; } f32 *EXP(p_de1)(void) { return &DE1[0][0]; } void EXP(radius)(f32 a) { A = a; } f32 *EXP(p_rho)(void) { return RHO; } f32 *EXP(p_ohr)(void) { return OHR; }
 static f32 EIN[NE][N], AUS[2][N]; f32 *EXP(p_ein)(int i) { return EIN[i]; } f32 *EXP(p_aus)(void) { return &AUS[0][0]; }
+static f32 SEND[N], ORT[4][ND + N], DAZU[2][N]; static int frei = 0; f32 *EXP(p_send)(void) { return SEND; } f32 *EXP(p_ort)(int c) { return ORT[c] + ND; } f32 *EXP(p_dazu)(void) { return &DAZU[0][0]; } void EXP(offen)(int o) { frei = o; } // offen: Begrenzer erst nach dem Ort
 static struct { i16 *p; int n; } K[NC]; void EXP(clip)(int i, int p, int n) { K[i].p = (i16 *)(__SIZE_TYPE__)p; K[i].n = n; }
 
 typedef struct { int k, an, loop, weich, ende; double pos; f32 r, rz, g, h, dh; } Stimme;  // eine Aufnahme, die gerade läuft
 typedef struct {
-  int art, ein, aktiv, neu, still; f32 p[3], g, gz, gk, hall, hz, tp, tpz, tz, nah;       // art: 0 aus, 1 voll, 2 nur Raum, 3 im Kopf
+  int art, ein, aktiv, neu, still; f32 p[3], g, gz, gk, hall, hz, tp, tpz, tz, tz2, nah;       // art: 0 aus, 1 voll, 2 nur Raum, 3 im Kopf
   Stimme s[3]; f32 ring[RL], dumpf[RL], d; f32 h[2][NT], v[2][NT + N], del[2]; f32 bg[NB][NA], bd[NB]; f32 pegel;
 } Quelle;
 static Quelle Q[NS]; static int W; static f32 KQ[4] = {0, 0, 0, 1}, KP[3], R[9];
@@ -100,7 +101,19 @@ static void nachhall(const f32 *in) {
 }
 
 // ---------- ein Block von 128 Werten
-static f32 LZ[2][64], LG = 1, LS = 1; static int LW;
+typedef struct { f32 z[2][64], g, s; int w, an; } Grenze; static Grenze BG[2];
+static void begrenze(Grenze *b, f32 (*x)[N], f32 gesamt) { // Begrenzer mit etwas Vorausschau
+  if (!b->an) { b->an = 1; b->g = b->s = 1; } for (int n = 0; n < N; n++) { f32 a = x[0][n] * gesamt, c = x[1][n] * gesamt, m = ab(a) > ab(c) ? ab(a) : ab(c), zi = m > .89f ? .89f / m : 1; if (zi < b->s) b->s = zi; else b->s += (1 - b->s) * .00012f; b->g += (b->s - b->g) * .06f; f32 o0 = b->z[0][b->w], o1 = b->z[1][b->w]; b->z[0][b->w] = a; b->z[1][b->w] = c; b->w = (b->w + 1) & 63; x[0][n] = kl(o0 * b->g, -.98f, .98f); x[1][n] = kl(o1 * b->g, -.98f, .98f); }
+}
+/** Echte Orte und echter Nachhall: Ambisonics erster Ordnung (ACN, N3D) mit dem Kopf drehen, auf die Ohren rechnen, zur Klangmaschine mischen */
+void EXP(bett)(int leer) {
+  static f32 R0[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, D[4][ND + N]; f32 (*x)[N] = DAZU;
+  for (int c = 0; c < 4; c++) { for (int n = 0; n < ND; n++) D[c][n] = D[c][n + N]; }
+  for (int n = 0; n < N; n++) { f32 t = (n + 1) / (f32)N, y = ORT[1][ND + n], z = ORT[2][ND + n], v = ORT[3][ND + n], q[9]; for (int i = 0; i < 9; i++) q[i] = R0[i] + (R[i] - R0[i]) * t; f32 r = -y; D[0][ND + n] = ORT[0][ND + n]; D[1][ND + n] = -(q[0] * r + q[3] * v + q[6] * z); D[3][ND + n] = q[1] * r + q[4] * v + q[7] * z; D[2][ND + n] = q[2] * r + q[5] * v + q[8] * z; }
+  for (int i = 0; i < 9; i++) R0[i] = R[i];
+  if (!leer) for (int c = 0; c < 4; c++) { f32 t[N] = {0}; falte(D[c] + ND, DE1[c], ND, t); f32 s = c == 1 ? -1 : 1; for (int n = 0; n < N; n++) { x[0][n] += t[n]; x[1][n] += s * t[n]; } }
+  begrenze(BG + 1, x, 1);
+}
 void EXP(start)(void) { for (int i = 0; i < 10; i++) LR[i] = log2_(RHO[i]); for (int i = 0; i < 16; i++) { f32 z = 1 - (2 * i + 1) / 16.f, r = wurzel(1 - z * z), a = i * 2.39996323f, s = 0, c = 0; a -= 2 * PI * (int)(a / (2 * PI)); f32 x2, t = a > PI ? a - 2 * PI : a; { f32 u = t, q = 1, S = 0, C = 0; for (int k = 0; k < 12; k++) { if (k & 1) S += (k & 2 ? -q : q); else C += (k & 2 ? -q : q); q *= u / (k + 1); } s = S; c = C; } x2 = r; FR[i][0] = x2 * s; FR[i][1] = x2 * c; FR[i][2] = z; } for (int i = 0; i < NS; i++) Q[i].nah = 1; }
 int EXP(block)(f32 gesamt) {
   f32 x = KQ[0], y = KQ[1], z = KQ[2], w = KQ[3]; R[0] = 1 - 2 * (y * y + z * z); R[1] = 2 * (x * y - w * z); R[2] = 2 * (x * z + w * y); R[3] = 2 * (x * y + w * z); R[4] = 1 - 2 * (x * x + z * z); R[5] = 2 * (y * z - w * x); R[6] = 2 * (x * z - w * y); R[7] = 2 * (y * z + w * x); R[8] = 1 - 2 * (x * x + y * y);
@@ -109,12 +122,12 @@ int EXP(block)(f32 gesamt) {
   for (int i = 0; i < NS; i++) {
     Quelle *q = Q + i; if (!q->art) continue; int laut = 0; for (int n = 0; n < N; n++) b[n] = 0;
     if (q->ein >= 0) { for (int n = 0; n < N; n++) { b[n] = EIN[q->ein][n]; laut |= ab(b[n]) > 1e-6f; } }
-    for (int j = 0; j < 3; j++) { Stimme *s = q->s + j; if (!s->an) continue; laut = 1; const i16 *p = K[s->k].p; int L = K[s->k].n, X = L / 4 < 4800 ? L / 4 : 4800; f32 dr = (s->rz - s->r) / N;
+    for (int j = 0; j < 3; j++) { Stimme *s = q->s + j; if (s->an && !K[s->k].p) s->an = 0; if (!s->an) continue; laut = 1; const i16 *p = K[s->k].p; int L = K[s->k].n, X = L / 4 < 4800 ? L / 4 : 4800; f32 dr = (s->rz - s->r) / N;
       for (int n = 0; n < N; n++) { int k = (int)s->pos; if (!s->loop && k >= L - 2) { s->an = 0; break; } f32 f = (f32)(s->pos - k), a = k ? p[k - 1] : 0, c = p[k], d = p[k + 1 < L ? k + 1 : L - 1], e = p[k + 2 < L ? k + 2 : L - 1], c1 = .5f * (d - a), c2 = a - 2.5f * c + 2 * d - .5f * e, c3 = .5f * (e - a) + 1.5f * (c - d), v = ((c3 * f + c2) * f + c1) * f + c;
         if (s->loop && k > L - X) { f32 t = (f32)(k - (L - X)) / X; int m = k - (L - X); v = v * wurzel(1 - t) + (p[m] * (1 - f) + p[m + 1] * f) * wurzel(t); } // Schleife überblenden
         if (s->dh) { s->h += s->dh; if (s->h >= 1) { s->h = 1; s->dh = 0; } if (s->h <= 0 && s->ende) { s->an = 0; break; } } b[n] += v * s->g * s->h * (1 / 32768.f); s->r += dr; s->pos += s->r; if (s->loop && s->pos >= L - 1) s->pos -= L - X; } s->r = s->rz; }
     f32 g0 = q->g; q->g += (q->gz - q->g) * q->gk; q->tp += (q->tpz - q->tp) * .1f; q->hall += (q->hz - q->hall) * .05f; if (ab(q->g) < 1e-5f && q->gz == 0) q->g = 0; if (laut && (q->g || g0)) q->still = 0; else if (q->still < 200) q->still++;
-    f32 dg = (q->g - g0) / N, e2 = 0, tp = q->tp, da = 1 - .92f * Z.damp; for (int n = 0; n < N; n++) { f32 v = b[n] * (g0 + dg * n); q->tz += (v - q->tz) * tp; v = tp >= .999f ? v : q->tz; b[n] = v; e2 += v * v; q->ring[(W + n) & RM] = v; q->d += (v - q->d) * da; q->dumpf[(W + n) & RM] = q->d; } q->pegel += (wurzel(e2 / N) - q->pegel) * .2f;
+    f32 dg = (q->g - g0) / N, e2 = 0, tp = q->tp, da = 1 - .92f * Z.damp; for (int n = 0; n < N; n++) { f32 v = b[n] * (g0 + dg * n); q->tz += (v - q->tz) * tp; q->tz2 += (q->tz - q->tz2) * tp; v = tp >= .999f ? v : q->tz2; b[n] = v; e2 += v * v; q->ring[(W + n) & RM] = v; q->d += (v - q->d) * da; q->dumpf[(W + n) & RM] = q->d; } q->pegel += (wurzel(e2 / N) - q->pegel) * .2f;
     if (q->still > 130) { q->neu = 1; continue; } aktiv++; // alles verklungen
     if (q->art == 3) { for (int n = 0; n < N; n++) { AUS[0][n] += b[n]; AUS[1][n] += b[n]; } continue; }
     f32 p[3]; inKopf(q->p, p); f32 r = wurzel(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); int neu = q->neu; q->neu = 0;
@@ -133,8 +146,7 @@ int EXP(block)(f32 gesamt) {
   }
   nachhall(fd); W = (W + N) & RM;
   for (int c = 0; c < NA; c++) { f32 t[N] = {0}; falte(AMB[c] + ND, DEC[c], ND, t); int l = c < 1 ? 0 : c < 4 ? 1 : c < 9 ? 2 : 3, m = c - l * l - l; f32 s = m < 0 ? -1 : 1; for (int n = 0; n < N; n++) { AUS[0][n] += t[n]; AUS[1][n] += s * t[n]; } }
-  // Begrenzer mit etwas Vorausschau
-  for (int n = 0; n < N; n++) { f32 a = AUS[0][n] * gesamt, c = AUS[1][n] * gesamt, m = ab(a) > ab(c) ? ab(a) : ab(c), zi = m > .89f ? .89f / m : 1; if (zi < LS) LS = zi; else LS += (1 - LS) * .00012f; LG += (LS - LG) * .06f; f32 o0 = LZ[0][LW], o1 = LZ[1][LW]; LZ[0][LW] = a; LZ[1][LW] = c; LW = (LW + 1) & 63; AUS[0][n] = kl(o0 * LG, -.98f, .98f); AUS[1][n] = kl(o1 * LG, -.98f, .98f); }
+  if (frei) { for (int n = 0; n < N; n++) { AUS[0][n] *= gesamt; AUS[1][n] *= gesamt; SEND[n] = fd[n] * gesamt; } } else begrenze(BG, AUS, gesamt);
   return aktiv;
 }
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { char *a = d; const char *b = s; while (n--) *a++ = *b++; return d; }

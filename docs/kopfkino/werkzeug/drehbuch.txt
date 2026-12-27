@@ -1,0 +1,178 @@
+# id|Stil|Text   (Stil n = neutral v03, sonst amused angry disgusted drunk neutral sleepy surprised whisper)
+@gemein
+auf|n|Schließen Sie die Augen und entspannen Sie sich!
+bereit|n|Macht euch bereit!
+bereitF|n|Ja oder nein?
+aus1|amused|Wer denkt, ich hätte mir das alles nur ausgedacht, liegt richtig.
+falsch|n|Du drehst in die falsche Richtung.
+links|n|links
+rechts|n|rechts
+runter|n|runter
+herauf|n|herauf
+stop|n|Stop
+@friseur
+gruess|n|Ach, da bist du ja!
+setz|n|Setzen Sie sich!
+name|n|Wie war noch gleich Ihr Name?
+humor|amused|Das ist genau mein Humor.
+darf|n|Darf ich dir die Haare schneiden?
+vergn|n|Mit Vergnügen!
+ab|n|Die Haare müssen ab.
+neu|n|Ich bin neu in diesem Beruf.
+spliss|n|
+spliss2|neutral|Die Zukunft ist stets ungewiss: Volles Haar oder doch nur Spliss?
+kopfstill|n|Da muss man seinen Kopf eh nicht viel bewegen.
+wohl|n|Zum Wohl!
+wein|amused|Der Wein muss noch atmen.
+wein2|drunk|Der Wein muss noch atmen.
+pass|n|Passen Sie doch auf!
+bob|amused|Bob jongliert mit zwei Motorsägen und einem Bügeleisen.
+klebt|disgusted|Da ist ja alles verklebt.
+moment|n|Moment mal!
+sense|n|Ich kann nicht mit der Sense umgehen.
+patient|n|Der Patient ist eh schon tot.
+rueckruf|drunk|Ich rufe Sie dann zurück.
+nichtsb|n|Ach, nichts Besonderes.
+setzen|drunk|Ich muss mich mal kurz setzen.
+tiefer|n|Und jetzt etwas tiefer!
+gut|n|Gut gemacht!
+na|n|Na also, geht doch!
+zimper|n|Nicht so zimperlich!
+schaerfen|n|Die Messer müssten Mal wieder geschärft werden.
+zitter|n|Du zitterst ja!
+weh|n|Tut das weh?
+ups|n|Ups, das war die falsche Stelle!
+blutung|n|Als Erstes muss die Blutung gestoppt werden.
+auge|drunk|Sie haben ein Auge verloren, aber Sie haben ja noch ein zweites!
+puste|n|Soll ich pusten?
+op|drunk|Die Operation ist sinnlos, schmerzhaft und unumkehrbar.
+foehn|n|Vergiss nicht, deine Glatze zu föhnen!
+teuer|n|Oh oh oh, das wird teuer!
+zahlen|n|Und dafür darfst du dann auch noch bezahlen!
+mist|drunk|Mist, wieder nichts geschafft!
+traum|n|Wache ich oder träume ich?
+plaudern|drunk|War nett, mit dir zu plaudern.
+schnitt|n|Und Schnitt!
+steuer|drunk|Darf man am Steuer trinken, wenn der Motor nicht läuft?
+hirn|drunk|Herr, schmeiß Hirn vom Himmel.
+klappt|drunk|Das klappt einfach nicht!
+ohrab|n|
+reste|n|Was geschieht eigentlich mit den abgeschnittenen Haaren?
+kopfhoch|n|Kopf hoch!
+@haus
+will|n|Herzlich willkommen!
+kalt|n|Es ist ziemlich kalt hier.
+tuer|n|Lass die Tür nicht so lange offen stehen!
+nach|n|Mir nach!
+zimmer|n|Nun zeige ich Ihnen die Zimmer.
+frueher|n|Früher war hier nachts richtig was los.
+strom|n|Im Hintergrund brummt der Stromkasten.
+keller|n|Im Keller haust ein Schreckgespenst.
+scherz|n|Nur ein Scherz!
+hohl|n|Hinter dieser Wand befindet sich ein Hohlraum.
+kinder|n|Schlafen die Kinder?
+letzter|n|Der Letzte macht die Tür zu und das Licht aus.
+geister|n|Um Mitternacht beginnt die Geisterstunde.
+stufe|n|Vorsicht Stufe!
+klopft|n|Hat es nicht gerade geklopft?
+jemand|n|Da kommt jemand.
+einer|n|Einer noch!
+wach|n|Bleib wachsam.
+sterbens|n|Kein Sterbenswort, hörst du?
+schatten|n|Nutzen Sie die Schatten, um unentdeckt zu bleiben!
+schweiss|n|Er riecht deinen Angstschweiß.
+herzt|n|Sind die Herztöne noch da?
+atmet|n|Der atmet noch.
+sinne|n|Alleine, wie empfindlich deren Sinne sind!
+einsam|n|Wir sind sehr einsam.
+niemand|n|Es ist niemand da.
+kaputt|n|Und ich dachte schon, mein Kopfhörer wäre kaputt.
+datuer|n|Da ist die Tür!
+lauf|n|Lauf um dein Leben!
+wohin|n|Wo willst du denn so plötzlich hin?
+warn|n|Ich habe dich gewarnt.
+spricht|n|Wer spricht da?
+ichsonst|n|Ich und sonst niemand.
+wH|whisper|Nimmst du mich Huckepack?
+wEin|whisper|Einer muss da jetzt rein.
+wViel|whisper|Es fehlt nicht mehr viel.
+wBrav|whisper|Ihr sollt lieb und artig sein.
+wNach|whisper|Der Nachbarsjunge hat es draußen beim Spielen gefunden.
+wGetoese|whisper|Mitten in der Nacht wurde er von ohrenbetäubendem Getöse geweckt.
+wAugen|whisper|Können diese Augen lügen?
+wGeh|whisper|Nein, ich gehe hier nicht weg!
+wRiech|whisper|Mariechen sprach zu Mariechen: Lass mich mal riechen, Mariechen!
+wEwig|whisper|Und das schon seit Ewigkeiten.
+wPlaudern|whisper|War nett, mit dir zu plaudern.
+wNichts|whisper|Nichts hat sich geändert.
+wVersp|whisper|In guten wie in schlechten Zeiten, hast du versprochen!
+wWorte|whisper|Was waren seine letzten Worte?
+wVermiss|whisper|Ich vermisse ihn seit gestern.
+wDurch|whisper|Einfach durchgehen und so tun, als wäre nichts gewesen!
+wNachh|whisper|Wir haben einiges nachzuholen.
+katze|surprised|Die verfluchte Katze hat schon wieder den Holzstapel umgeworfen!
+katzeA|angry|Die verfluchte Katze hat schon wieder den Holzstapel umgeworfen!
+raus|angry|Kommen Sie heraus, aber dalli!
+weg|angry|Nein, ich gehe hier nicht weg!
+@tiefe
+briefing|n|Vor jedem Tauchgang ist das Briefing Pflicht.
+geprueft|n|Bis zu welcher Tauchtiefe wurde dieses U-Boot geprüft?
+schwimm|n|Dachtest du ernsthaft, du könntest mit Schwimmweste tauchen?
+anschn|n|Anschnallen nicht vergessen!
+leinen|n|Leinen los!
+technik|n|Unsere robuste Technik funktioniert immer, sogar im Weltraum.
+druck|n|In der Tiefe ist der Wasserdruck höher.
+behaelter|n|Kann der Behälter dem Druck standhalten?
+tiefer2|n|Und jetzt etwas tiefer!
+kompass|n|Herr Kapitän, ich glaube, der Kompass spinnt.
+lauschen|n|Willst du auch mal lauschen?
+signal|n|Nur das stärkste Signal zählt.
+nixe|n|Hast du schon einmal eine Meerjungfrau gesehen?
+wale|n|Wale leben nur aus Versehen im Meer.
+pottwal|n|Ja, aber ein Pottwal ist noch mal ein ganz anderes Kaliber.
+himmels|n|Um Himmels Willen, was ist denn das?
+leck|n|Lecks aufzuspüren, ist eine meiner leichtesten Übungen.
+haelt|n|Es hält nicht.
+dalinks|n|Da vorne links!
+rot|n|Das bedeutet Alarmstufe Rot.
+wasser|surprised|Hier steht alles unter Wasser.
+wasserN|neutral|Hier steht alles unter Wasser.
+taucher|n|Ein Taucher muss nachsehen, wo es klemmt.
+motor|n|Plötzlich fällt der Motor aus.
+fest|n|Wir sitzen fest.
+kein|n|Kein Signal.
+ungetuem|n|Ich nenne es das Ungetüm.
+unten|n|Einfach nicht nach unten schauen.
+wUnten|whisper|Es fehlt nicht mehr viel.
+hoehe|n|Höhenangst hat man nicht von Geburt an.
+gigant|n|Sie war gigantisch.
+laut|n|Nicht so laut!
+wStill|whisper|Wir haben hier eine Situation.
+bravo|neutral|Einheit Bravo an Zentrale: Wir sind auf Code vier. Over!
+luftoben|n|Da ist noch viel Luft nach oben.
+luft|amused|Luft ist nicht nur notwendig zum Atmen, sondern auch zum Fliegen!
+aufg|n|Ist er inzwischen wieder aufgetaucht?
+abent|n|Das war ein Abenteuer.
+seeluft|n|Frische Seeluft macht gesund.
+dampfer|amused|Ausflugsdampfer versenkt!
+@licht
+durchatmen|n|Tief durchatmen!
+zurueck|n|Einfach zurücklehnen und genießen.
+genau|n|Sieh genau hin!
+wald|n|An dieser Stelle lichtet sich der Wald etwas.
+hineing|n|Wie weit kann man in einen Wald hineingehen?
+still2|sleepy|Lass uns erst später losgehen.
+tutnichts|n|Der tut nichts!
+schoen|n|Wie wunderschön du bist.
+atmen2|n|Das tiefe Ein- und Ausatmen tat richtig gut.
+tanzen|amused|Wollen wir heute tanzen gehen?
+noten|n|Habt ihr Noten zu dem Lied?
+singen|n|Und wir singen zusammen!
+mitkl|amused|Bei dem Lied braucht man nicht viel zu denken. Einfach mitklatschen!
+altlied|n|Ach, es ist ein altes Lied!
+neugeb|sleepy|Ich fühle mich wie neugeboren.
+erwacht|n|Und das Leben erwacht vom Neuen.
+lebensch|n|Das Leben ist schön!
+getraeumt|n|Das hast du bestimmt nur geträumt!
+welt|n|Die Welt liegt dir zu Füßen.
+morgen|n|Gute Nacht ihr Lieben, bis morgen.
