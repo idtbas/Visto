@@ -1,6 +1,6 @@
 // Buehne: Renderer, Kamera, Schatten, Sockel und das gezeichnete Modellblatt im Hintergrund.
 import * as THREE from './three.module.min.js';
-import { U, depthMat } from './look.js';
+import { U, depthMat, toon, outline } from './look.js';
 import { Figure } from './figure.js';
 import { Petals } from './petals.js';
 import { FX } from './fx.js';
@@ -85,10 +85,17 @@ vec3 c=mix(uC,uS,ring);float a=in_*.42+ring*.5;c=mix(c,uS,sh*.9);a=mix(a,mix(.0,
     const { r, scene } = this;
     const hid = []; scene.traverse((o) => { if (o.isMesh && (o.userData.noShadow || o.userData.line) && o.visible) { o.visible = false; hid.push(o); } }); scene.overrideMaterial = this.dm; U.uShMap.value = null; r.setRenderTarget(this.rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(scene, this.lcam); r.setRenderTarget(null); r.setClearColor(0, 0); scene.overrideMaterial = null; U.uShMap.value = this.rt.texture; for (const o of hid) o.visible = true;
   }
+  /** Einmal uebersetzte Grafikprogramme behalten: sonst stockt das Bild bei jedem erneuten Anziehen */
+  behalte() { const P = this.r.info.programs; if (P.length === this.nP) return; for (const q of P) if (!q.fest) { q.fest = 1; q.usedTimes++; } this.nP = P.length; }
+  /** Was spaeter gebraucht wird (Umhang, Rock, Zubehoer, Effekte), schon in ruhigen Momenten uebersetzen: eins nach dem anderen */
+  async vorrat() {
+    const g = new THREE.BufferGeometry(), L = [], c = toon('CLOTH', {}, { defines: { SHEET: 1 } }), h = toon('CLOTH', {}, { defines: { SHEET: 1, HIP: 'smoothstep(.0,.30,uv.y)' } }), z = toon('GEAR', {}, { side: THREE.DoubleSide }); for (const m of [c, h, outline('CLOTH', c, 1, { SHEET: 1 }), z, outline('GEAR', z, 1)]) L.push(new THREE.Mesh(g, m)); L.push(...this.fx.g.children);
+    for (const m of L) { await new Promise((w) => setTimeout(w, 90)); this.r.compile(m, this.cam, this.scene); this.behalte(); }
+  }
   render(dt) {
     if (!this.w || !this.fig.ready) return; this.spinStep(dt); this.fig.th = this.th; this.fig.update(dt, this.cam.position, this.idle); if (dt) this.eiche(dt); this.pt += dt; this.petals.step(dt, this.pt, this.fig.phys.windV, this.fig.phys.capW, this.fig.height, this.fig.p.grav / 100); this.solve(dt); if (dt) this.waveStep(dt); this.fx.set(this.fig.p); this.fx.step(dt, this.cam, this.style, this.w / this.h); const hr = this.fig.rig.r?.hit, hp = this.fig.rig.play?.t; if (hr && hp >= hr && this.hp < hr) { this.fx.hit(1); this.thud = 1; } this.hp = hp ?? 9; this.lights(); const { r, scene, cam } = this; U.uTime.value += dt; U.uLineW.value = this.style === 1 ? 0 : this.lines;
     if (!this.skip || (this.fr = (this.fr || 0) + 1) % 2 === 0 || dt === 0) this.shadows(); U.uShMap.value = this.rt.texture;
-    cam.layers.enable(0); if (this.style === 1) cam.layers.disable(1); else cam.layers.enable(1); for (const m of this.fig.meshes) if (m.userData.ghost) m.visible = this.style !== 1; r.clear(); r.render(scene, cam); this.drawSheet();
+    cam.layers.enable(0); if (this.style === 1) cam.layers.disable(1); else cam.layers.enable(1); for (const m of this.fig.meshes) if (m.userData.ghost) m.visible = this.style !== 1; r.clear(); r.render(scene, cam); this.behalte(); this.drawSheet();
   }
   project(v) { const p = v.clone().project(this.cam); return { x: (p.x * .5 + .5) * this.w, y: (-p.y * .5 + .5) * this.h, z: p.z }; }
 
