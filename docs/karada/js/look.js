@@ -7,7 +7,7 @@ export const U = { // gemeinsam fuer alle Materialien
   uLight: { value: V3(.4, .7, .6) }, uRimDir: { value: V3(-1, .3, -.6) }, uCam: { value: V3() }, uTime: { value: 0 },
   uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 1 },
   uStyle: { value: 0 }, // 0 Anime, 1 Figur, 2 Manga, 3 Skizze
-  uPx: { value: 1 }, uSoft: { value: .035 }, uTint: { value: V3(1, 1, 1) }, uShTint: { value: V3(1, 1, 1) }, uRim: { value: 1 },
+  uPx: { value: 1 }, uSoft: { value: .035 }, uTint: { value: V3(1, 1, 1) }, uShTint: { value: V3(1, 1, 1) }, uRim: { value: 1 }, uHell: { value: 0 },
   uLineW: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   // Kleiderschnitt: siehe wear.js
   uTopOn: { value: 1 }, uTA: { value: new THREE.Vector4() }, uTB: { value: new THREE.Vector4() }, uBotOn: { value: 1 }, uBA: { value: new THREE.Vector4() }, uShoe: { value: 0 }, uNeck: { value: 0 }, uRand: { value: V3() }, uPony: { value: V3() }, uVorn: { value: V3() }, uNA: { value: new THREE.Vector4() },
@@ -122,7 +122,7 @@ const WAVE = `float wave(vec3 p,vec4 u,float t){ float d=u.x-p.y+.016*sin(p.x*46
 const FRAG = /* glsl */`
 #include <common>
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
-uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx; uniform vec4 uPick,uWave; uniform float uWaveK;
+uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx,uHell; uniform vec4 uPick,uWave; uniform float uWaveK;
 uniform sampler2D uShMap; uniform mat4 uShMat;
 #ifdef BAKE
 uniform float uBk,uBs; // 0 fertiges Bild, 1 Grundfarbe, 2 Schattenfarbe, 3 Linienstaerke
@@ -394,7 +394,7 @@ void main(){
   #ifdef FOLDS
   { float a=smoothstep(.0,.5,fd),b=smoothstep(.5,1.,fd); deep=max(deep,a*(1.-lit)*.9); lit*=1.-a; line=max(line,b*.42); }
   #endif
-  vec3 c=mix(mix(sh1,sh2,deep),base,lit);
+  vec3 c=mix(mix(mix(sh1,sh2,deep),mix(sh1,base,.5),uHell),base,lit); // uHell: Himmelslicht hellt den Schatten auf
   float band=(1.-abs(lit*2.-1.))*sss; c=mix(c,c*vec3(1.05,.83,.74),band*.75);         // warme Kante am Schattenrand
   c=mix(c,sh2*vec3(.80,.66,.70),line);
   float fr=1.-max(dot(N,V),0.); float rl=smoothstep(.60,.68,fr)*smoothstep(-.05,.45,dot(N,L))*lit; float rb=smoothstep(.58,.70,fr)*smoothstep(.0,.5,dot(N,normalize(uRimDir)));

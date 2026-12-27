@@ -41,7 +41,7 @@ h1{font:400 23px/1.15 var(--disp);white-space:nowrap;overflow:hidden;text-overfl
 .low #page,.low #tabs{visibility:hidden}
 
 .sl{padding:9px 0 3px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize;border-radius:4px}
-.sl .top{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:20px}.sl .val{font-weight:700;font-variant-numeric:tabular-nums;color:var(--mute);transition:color .2s,transform .25s var(--spring);transform-origin:100% 50%}.sl.mod .val,.sl.on .val{color:var(--ink)}.sl.on .val{transform:scale(1.28)}
+.sl .top{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:20px}.sl .val{font-weight:700;font-variant-numeric:tabular-nums;color:var(--mute);transition:color .2s,transform .25s var(--spring);transform-origin:100% 50%}.sl .grad{margin-right:-7px}.sl.mod .val,.sl.on .val{color:var(--ink)}.sl.on .val{transform:scale(1.28)}
 .tape{position:relative;height:28px;margin:0 6px;background:linear-gradient(var(--rule),var(--rule)) 0 13px/100% 2px no-repeat}
 .rule{position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 5%) 0 9px/100% 10px no-repeat}.tape::after{content:"";position:absolute;right:0;top:9px;width:1px;height:10px;background:var(--rule)}.tape.mid::before{content:"";position:absolute;left:50%;top:5px;width:2px;height:18px;margin-left:-1px;background:#9aa1af}
 .rule:has(b){background:none;display:flex;justify-content:space-between}.rule b{width:1px;height:8px;margin-top:10px;background:var(--ink);opacity:.2;transition:transform .16s,opacity .16s}.rule b.mid{height:10px;margin-top:9px}.rule b.big{height:14px;margin-top:7px}

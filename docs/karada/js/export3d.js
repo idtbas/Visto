@@ -162,14 +162,14 @@ export class Pack {
 }
 
 // ---------- Ablauf
-const LOOK = ['uStyle', 'uShOn'];
+const LOOK = ['uStyle', 'uShOn', 'uHell', 'uRim'];
 /** Figur kurz fuer den Export hinstellen und danach alles zuruecksetzen */
 async function borrowed(stage, p, fn) {
   const f = stage.fig, keep = { th: stage.th, ph: stage.ph, vth: stage.vth, turn: stage.turn, idle: stage.idle, look: f.look, blink: f.noBlink, p: f.p, u: LOOK.map((k) => U[k].value), tint: U.uTint.value.clone(), sh: U.uShTint.value.clone(), lines: U.uLineW.value }, play = f.rig.play, t = play?.t, run = play?.run;
   stage.turn = null; stage.vth = 0; stage.th = 0; f.noBlink = true; f.blinkT = undefined; f.nextBlink = 1e9; try { return await fn(f); } finally { Object.assign(stage, { th: keep.th, ph: keep.ph, vth: keep.vth, turn: keep.turn }); LOOK.forEach((k, i) => (U[k].value = keep.u[i])); U.uTint.value.copy(keep.tint); U.uShTint.value.copy(keep.sh); f.look = keep.look; f.noBlink = keep.blink; f.nextBlink = 2; f.p = keep.p; f.rig.play = play; if (play) { play.t = t; play.run = run; } }
 }
 const CAM = V(0, 1.45, 6);
-function flat(stage, shadow) { U.uStyle.value = 0; U.uTint.value.set(1, 1, 1); U.uShTint.value.set(1, 1, 1); U.uShOn.value = shadow ? 1 : 0; if (shadow) { stage.lights(); stage.shadows(); } else stage.lights(); }
+function flat(stage, shadow) { U.uStyle.value = 0; U.uHell.value = 0; U.uRim.value = 1; U.uTint.value.set(1, 1, 1); U.uShTint.value.set(1, 1, 1); U.uShOn.value = shadow ? 1 : 0; if (shadow) { stage.lights(); stage.shadows(); } else stage.lights(); }
 
 /** GLB: aktuelle Pose, oder die laufende Bewegung als Animation. o: { lines, dur, name } */
 export function exportGlb(stage, p, o, tell = () => {}) {
