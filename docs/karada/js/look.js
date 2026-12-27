@@ -50,7 +50,7 @@ void main(){
   vUv=uv; vZone=zone; vDef=def;
   #include <skinbase_vertex>
   vec3 objectNormal=normal;
-  #ifdef FACE
+  #if defined(FACE)&&!defined(OUTLINE)
   objectNormal=normalize(mix(normal,sph,.72*step(.5,zone.w)));
   #endif
   #include <skinnormal_vertex>
@@ -94,7 +94,7 @@ void main(){
   vec3 vn=mat3(viewMatrix)*vN; vec2 d=vn.xy; float l=length(d); d=l>1e-4?d/l*min(1.,l*2.):vec2(0.);
   float wd=OUTLINE_W;
   #ifdef FACE
-  wd*=zone.w>.5?smoothstep(.055,-.005,zone.z)*.8+.0:0.;
+  wd*=zone.w>.5?smoothstep(.25,1.,zone.z)*.9:0.; // zone.z: 0 an Augen und Mund, sonst 1
   #endif
   #ifdef SKIN
   wd*=1.-.6*exp(-pow((zone.y-2.)/.09,2.)); // Handgelenk

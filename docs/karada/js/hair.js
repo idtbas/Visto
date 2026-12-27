@@ -63,6 +63,8 @@ export class Hair {
       v3.sub(v1).setLength(len).add(v1);
       for (const s of spheres) { const r = s.r + j.r * s1.x * .4; if (s.e) { v5.copy(s.e).sub(s.c); const q = v4.copy(v3).sub(s.c).dot(v5) / (v5.lengthSq() || 1); v5.multiplyScalar(q < 0 ? 0 : q > 1 ? 1 : q).add(s.c); } else v5.copy(s.c); v4.copy(v3).sub(v5); const l = v4.length(); if (l < r) { v3.copy(v5).addScaledVector(v4, r / (l || 1)).sub(v1).setLength(len).add(v1); } }
       v4.copy(v3).sub(v1).normalize(); const c = v4.dot(v2), lim = j.lim; if (c < lim) { v4.addScaledVector(v2, -c); if (v4.lengthSq() < 1e-6) v4.set(0, 0, 1); v4.normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(v2, lim); v3.copy(v1).addScaledVector(v4, len); } // Haar knickt nicht um
+      const yF = .008 + j.r * s1.x * .5; if (v3.y < yF) { // Boden: lange Haare legen sich hin, die Straehne behaelt ihre Laenge
+        const dy = Math.min(0, Math.max(-len, yF - v1.y)); let x = v3.x - v1.x, z = v3.z - v1.z, l = Math.hypot(x, z); if (l < len * .06) { x = v1.x - root.x; z = v1.z - root.z; l = Math.hypot(x, z) || 1; } const h = Math.sqrt(Math.max(0, len * len - dy * dy)) / l; v3.set(v1.x + x * h, v1.y + dy, v1.z + z * h); v4.copy(v3).sub(v1).normalize(); }
       if (dt > 0) j.prev.copy(j.cur); else j.prev.add(v3).sub(j.cur); j.cur.copy(v3); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
       q3.copy(q1).invert().multiply(q2).multiply(q1); b.quaternion.copy(q3); b.updateMatrixWorld();
     }

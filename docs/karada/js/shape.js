@@ -68,7 +68,7 @@ export function prepare(d) {
     if (l > .01 || u < .9) ft += clamp(1 - a) * (tl < 1 ? lerp(.024, .009, ss(.1, 1, tl)) : .009 * gs(tl - 1.3, .4) + .003) * (1 - fo);
     if (u > -.6 && a < .99) ft = lerp(ft, .010 + .030 * fr * gs(u - .85, .75) + .016 * gs(u - .9, .7) * ss(.03, .09, x) + .008 * bk * gs(u - 2, .8) + .008 * gs(u - 2.1, .5) * fr, ss(-.3, .5, u) * clamp(1 - a));
     ft = lerp(ft, h > .5 ? .0015 : ta < 1 ? .013 * (1 - .35 * ss(.5, 1, ta)) : .0065 * (1 - ss(1, 2, ta) * .7), a);
-    ft *= 1 - ss(2.9, 3.4, u) * .55 * clamp(1 - a); ft *= 1 - hd; R.fat[i] = ft;
+    ft *= 1 - ss(2.9, 3.4, u) * .55 * clamp(1 - a); ft *= 1 - hd; for (let k = 0; k < 4; k++) { const e = d.body.W[i * 4 + k] / 255, b = d.bones[d.body.J[i * 4 + k]]; if (/Distal$/.test(b)) ft *= 1 - e; else if (/(Thumb|Index|Middle|Ring|Little)Intermediate$/.test(b)) ft *= 1 - e * .4; } R.fat[i] = ft; // Fingerkuppen und Naegel setzen kein Fett an
     // Muskelregionen
     const aS = a * (1 - ss(.35, .62, ta)) + body * ss(.075 * L.sx, .13 * L.sx, x) * ss(2.55, 2.9, u) * .8;
     const aA = a * ss(.35, .62, ta) * (1 - h);
@@ -277,10 +277,10 @@ if (ear && ax > .064 && z < .025) { const r = Math.hypot(ax - .101, y - .070, (z
     if ((eaS || eaA) && (g === 0) && ax > .066 && z < .03 && z > -.045) { const w = ss(.066, .082, ax) * gs(y - .060, .045); if (eaS) { ax += (ax - .070) * w * eaS * .42; y += (y - .058) * w * eaS * .42; z += (z + .004) * w * eaS * .30; } if (eaA) ax += w * eaA * .010 * ss(.02, -.03, z); }
     if (fL) { const k = E[1] + .012; if (y < k) { const w = Math.max(ss(.030, .062, z), ss(-.045, -.010, y), .75 * ss(.004, .040, z)); y = k + (y - k) * (1 + fL * .15 * w); } }
     ax *= 1 + fw * .09;
-    if (g === 2 || g === 6 || g === 7) z -= back[s > 0 ? 0 : 1];
     v[o] = ax * s; v[o + 1] = y; v[o + 2] = z;
   }
   const bf = (pre.bf ??= new Float32Array(hn * 3)); bf.set(v); faceRelax(pre, v, rest); follow(pre, v, bf); if (iS > 0 || eH < 0) under(pre, v);
+  if (back[0] || back[1]) for (let i = 0; i < hn; i++) if (G[i] === 2 || G[i] > 5) v[i * 3 + 2] -= back[v[i * 3] > 0 ? 0 : 1]; // erst ganz am Schluss: sonst nimmt die Hautglaettung die Lider mit nach innen
   return [(E[0] - eye[0]) + eX * .0065, (E[1] - eye[1]) + eY * .010, E[2] - eye[2]];
 }
 
