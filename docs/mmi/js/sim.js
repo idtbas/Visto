@@ -36,7 +36,7 @@ function read(dt) {
 // ---- Strasse, Fahrer, Verkehr ----
 let simT = Date.now() / 1000; const wob = (a, b) => Math.sin(simT * a) * .5 + Math.sin(simT * b + 2) * .5;
 const stau = (P, m) => { if (P.kind !== 'route') return null; const j = (get('nav.jams') || []).find(x => m > x.a && m < x.b); return j ? Math.max(4, j.v * (.8 + .45 * wob(.21, .083))) : null; };
-const net = createNet(fetchTile), D = createDriver(net, { clock: () => simT, jam: stau });
+export const net = createNet(fetchTile); export const D = createDriver(net, { clock: () => simT, jam: stau });
 let gid = null, mine = null, latch = 0, wantT = 0, reT = 0, nextPub = 0, startT = 0, brisk = 0, signT = 0;
 
 // Den passenden Weg unter die Raeder legen: Route, freie Fahrt im Strassennetz oder (ohne Netz) freies Lenken
@@ -158,7 +158,7 @@ function charge(dt) {
 async function weather() {
   if (passive()) return;
   if (!get('net.data')) return; const [lo, la] = get('nav.pos');
-  try { const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(2)}&longitude=${lo.toFixed(2)}&current=temperature_2m,weather_code,is_day,wind_speed_10m,relative_humidity_2m&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&timezone=auto&forecast_days=6`, { referrerPolicy: 'no-referrer' })).json(); const c = j.current.weather_code; patch({ 'sim.out': Math.round(j.current.temperature_2m * 2) / 2, 'sim.weather': kindOf(c), 'sim.wx': j }); } catch { /* ohne Netz bleibt der Demowert */ }
+  try { const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(2)}&longitude=${lo.toFixed(2)}&current=temperature_2m,weather_code,is_day,wind_speed_10m,relative_humidity_2m&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&timezone=auto&forecast_days=6`, { referrerPolicy: 'no-referrer' })).json(); const c = j.current.weather_code; patch({ 'sim.out': Math.round(j.current.temperature_2m * 2) / 2, 'sim.weather': get('drv.wetter') === 'echt' ? kindOf(c) : get('sim.weather'), 'sim.wx': j }); } catch { /* ohne Netz bleibt der Demowert */ }
 }
 export const kindOf = c => (c <= 1 ? 'klar' : c <= 48 ? 'wolkig' : c >= 71 && c <= 77 || c >= 85 && c <= 86 ? 'schnee' : 'regen');
 
@@ -166,7 +166,7 @@ const passive = () => get('net.bridge') && get('net.lead') === false; // ein and
 function lead() {
   announce();
   let last = performance.now(); setInterval(() => { const t = performance.now(), dt = Math.min(1.2, (t - last) / 1000), n = Math.ceil(dt / .1); last = t; if (!passive()) for (let i = 0; i < n; i++) tick(dt / n); }, 50); // holt nach, wenn das Geraet stockt oder das Fenster im Hintergrund liegt
-  weather(); setInterval(weather, 12 * 60000); setInterval(() => { if (S.v < 1) set('nav.saved', { p: get('nav.pos').map(x => +x.toFixed(5)), h: Math.round(get('nav.heading')) }); }, 20000);
+  weather(); setInterval(weather, 12 * 60000); on('drv.wetter', () => { const w = get('drv.wetter'); if (w === 'echt') { const c = get('sim.wx')?.current?.weather_code; if (c != null) set('sim.weather', kindOf(c)); } else set('sim.weather', w === 'nebel' ? 'wolkig' : w); }); setInterval(() => { if (S.v < 1) set('nav.saved', { p: get('nav.pos').map(x => +x.toFixed(5)), h: Math.round(get('nav.heading')) }); }, 20000);
   onEvent('trip-reset', () => patch({ 'sim.trip': 0, 'sim.tripT': 0, 'sim.tripE': 17.5 }));
   onEvent('car', c => { if (c === 'flash') { patch({ 'sim.flash': true }); setTimeout(() => patch({ 'sim.flash': false }), 350); } if (c === 'acc') { if (get('sim.accActive')) patch({ 'sim.accActive': false }); else if (S.v > 5) { patch({ 'sim.accActive': true, 'sim.accSet': Math.max(30, Math.round(S.v * 3.6 / 5) * 5) }); D.reset(); } } if (c === 'set+') set('sim.accSet', Math.min(210, get('sim.accSet') + 5)); if (c === 'set-') set('sim.accSet', Math.max(20, get('sim.accSet') - 5)); });
   on('sim.src', () => { D.reset(); if (get('sim.src') !== 'route') { S.auto = false; if (get('sim.src') === 'manuell' && get('sim.accActive')) patch({ 'sim.accActive': false }); } }, false);

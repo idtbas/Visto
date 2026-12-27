@@ -20,7 +20,8 @@ Die Startseite bietet die Displays an. Direkt geht es über die Adresse:
 | `?display=mmi` | MMI-Touchdisplay mit Klimaleiste |
 | `?display=cockpit` | Audi virtual cockpit |
 | `?display=passenger` | Beifahrerdisplay |
-| `?display=stage` | alles zusammen, dazu Lenkrad und Pedale. Auf dem Handy eigene Aufteilung (siehe unten) |
+| `?display=stage` | alles zusammen: Blick durch die Scheibe, Displays, Lenkrad und Pedale. Auf dem Handy eigene Aufteilung (siehe unten) |
+| `?display=world` | nur der Blick durch die Scheibe, für Fernseher oder Beamer |
 | `?display=hud` (`&mirror=1`) | Head-up, optional für eine Spiegelscheibe |
 
 Fenster im selben Browser gleichen sich automatisch ab. Tippen mit drei Fingern schaltet Vollbild um. Antrieb, Ausstattung, Farbe und Fahrsignale stehen unter *Einstellungen → Simulator*.
@@ -46,12 +47,24 @@ Felder: `speed` (km/h), `rpm`, `gear` (Zahl oder P/R/N/D), `throttle`, `brake` (
 
 Die Brücke hat keine Anmeldung. Sie gehört ins Heimnetz, nicht ins offene Internet.
 
+## Auf dem Tablet
+
+Die komplette Bühne ist auf das iPad Pro 11 Zoll im Querformat abgestimmt, passt sich aber auch Hochformat und Desktop an:
+
+- **Oben die Straße:** 3D-Welt mit Head-up-Display, Innen- und Außenspiegel. Wischen schaut sich um, *Fahrer* wechselt die Kamera zu Haube und Ansicht von hinten.
+- **Lenkrad links:** am Kranz ziehen lenkt, die Tasten darauf funktionieren wie im Auto.
+- **Bremse und Gas rechts unten:** je höher der Daumen, desto mehr Pedal. Lenken, Gas geben und Tippen geht gleichzeitig.
+- ***MMI*** holt das Display groß heran, ***Straße*** vergrößert die Scheibe, ***Beifahrer*** tauscht das MMI gegen das Beifahrerdisplay.
+- Tageszeit und Wetter sind echt (Sonnenstand und Wetter am Standort des Wagens) oder frei wählbar.
+
+Vollbild auf dem iPad: in Safari *Teilen → Zum Home-Bildschirm*, dann von dort starten.
+
 ## Auf dem Handy (quer)
 
 Die komplette Bühne zeigt auf kleinen Bildschirmen ein Display groß in der Mitte und die Bedienung in den Rändern neben der Dynamic Island:
 
 - **Bremse links, Gas rechts:** je höher der Daumen, desto mehr Pedal. Den Daumen seitlich ziehen lenkt.
-- **Leiste unten:** Start/Stop, Gang, Automatik oder Selbstfahren, Wechsel zwischen Cockpit, MMI und Beifahrer. Dahinter liegen die Lenkradtasten und weitere Funktionen (Warnblinker, Lichthupe, Neigen zum Lenken, nur Display).
+- **Leiste unten:** Start/Stop, Gang, Automatik oder Selbstfahren, Wechsel zwischen Cockpit, MMI, Beifahrer und Straße. Dahinter liegen die Lenkradtasten und weitere Funktionen (Warnblinker, Lichthupe, Neigen zum Lenken, nur Display).
 - Alles lässt sich mit einem zweiten Finger bedienen, während der Daumen auf dem Gas bleibt.
 
 Vollbild auf dem iPhone: in Safari *Teilen → Zum Home-Bildschirm*, dann von dort starten.
@@ -60,9 +73,11 @@ Vollbild auf dem iPhone: in Safari *Teilen → Zum Home-Bildschirm*, dann von do
 
 Das Auto fährt auf dem echten Straßennetz aus den Kartendaten. Die Automatik hält Tempolimits, Abstand und Kurventempo ein, stoppt an Ampeln und beachtet Vorfahrt und Kreisverkehre. Ohne Ziel fährt sie frei umher. Beim Selbstfahren wählen Blinker oder Lenkrad an Kreuzungen die Richtung, wer die Route verlässt, bekommt eine neue. Ampelphasen, Vorfahrt und Verkehr sind simuliert, nicht die echten vor Ort. Straßenbindung, Ampeln, Verkehr und Geräusche sind unter *Einstellungen → Simulator* abschaltbar.
 
+Die Umgebung vor der Scheibe entsteht beim Fahren aus Karten-, Höhen- und Satellitendaten: Straßen mit Markierung, Gehwegen und Brücken, Häuser auf ihrem echten Grundriss, Wasser und Bäume dort, wo das Luftbild Baumkronen zeigt. Fassaden, viele Gebäudehöhen, parkende und fahrende Autos, Ampeln und Schilder sind geschätzt oder simuliert. Kommt das Gerät nicht mit, sinkt die Auflösung der Scheibe von selbst.
+
 ## Was echt ist und was simuliert
 
-- **Echt (Internet nötig):** Karte und Satellitenbild, Straßennetz, Routen mit Tempolimits, Geländehöhen, Zielsuche, Wetter, Online-Radio. Ohne Netz bleiben eine Grundkarte und eine Beispielroute Ingolstadt–München.
+- **Echt (Internet nötig):** Karte und Satellitenbild, Straßennetz, Routen mit Tempolimits, Geländehöhen, Lage und Grundriss der Häuser, Sonnenstand, Zielsuche, Wetter, Online-Radio. Ohne Netz bleiben eine Grundkarte und eine Beispielroute Ingolstadt–München.
 - **Echt im Gerät:** eigene Musikdateien, Sprachbedienung und Ansagen, soweit der Browser sie anbietet. Die Spracherkennung mancher Browser läuft über deren Anbieter.
 - **Simuliert:** Telefon und Nachrichten, CarPlay und Android Auto, Verkehrslage, Assistenz- und Parkfunktionen, UKW, Apps im Store (außer Wetter, Video, Vier in Reihe, Notizen).
 

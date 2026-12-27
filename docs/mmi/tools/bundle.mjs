@@ -6,7 +6,7 @@ import path from 'node:path';
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = process.argv[2] || 'mmi.html';
 const { build } = await import(process.env.ESBUILD ? pathToFileURL(process.env.ESBUILD).href : 'esbuild'); const rd = (f, e) => readFile(path.join(R, f), e);
 const js = await build({ entryPoints: [path.join(R, 'js/main.js')], bundle: true, minify: true, format: 'iife', charset: 'utf8', write: false, legalComments: 'none', define: { 'import.meta.url': 'location.href' } });
-const css = await build({ stdin: { contents: ['mmi', 'apps', 'cockpit'].map(f => `@import "./css/${f}.css";`).join('') + '@import "./vendor/maplibre-gl.css";', loader: 'css', resolveDir: R }, bundle: true, minify: true, write: false, loader: { '.woff2': 'dataurl', '.svg': 'dataurl' } });
+const css = await build({ stdin: { contents: ['mmi', 'apps', 'cockpit', 'pad'].map(f => `@import "./css/${f}.css";`).join('') + '@import "./vendor/maplibre-gl.css";', loader: 'css', resolveDir: R }, bundle: true, minify: true, write: false, loader: { '.woff2': 'dataurl', '.svg': 'dataurl' } });
 const safe = s => s.replace(/<\/script/gi, '<\\/script'), icon = 'data:image/svg+xml;base64,' + (await rd('assets/icon.svg')).toString('base64');
 const data = { car: (await rd('assets/car.bin')).toString('base64'), base: safe(await rd('assets/basis.geojson', 'utf8')), demo: safe(await rd('assets/demo-route.json', 'utf8')), ml: safe(await rd('vendor/maplibre-gl.js', 'utf8')) };
 let html = (await rd('index.html', 'utf8')).replace(/<link rel="(manifest|stylesheet)"[^>]*>\n/g, '').replace('assets/icon.svg', icon);

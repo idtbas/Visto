@@ -4,7 +4,7 @@ import { get, set, patch, on, onEvent, fire } from './store.js';
 import { h, ico, tap, repeat, bind, svg, fmtSpeed, speedUnit } from './ui.js';
 import { cmd } from './media.js';
 import { arrow } from './apps/nav.js';
-import { selectGear } from './stage.js';
+import { selectGear, pedal } from './stage.js';
 import { fullscreen } from './launcher.js';
 import { DRIVE_MODES, driveLabel } from './vehicle-data.js';
 
@@ -14,17 +14,8 @@ const W = c => fire('wheel', c, true), vol = d => patch({ 'snd.mute': false, 'sn
 export function buildHand(root, mount) {
   document.documentElement.classList.add('hand'); document.addEventListener('gesturestart', e => e.preventDefault());
   // ---- Displays: werden erst beim ersten Zeigen aufgebaut ----
-  const host = { cockpit: h('div.hdsp'), mmi: h('div.hdsp'), passenger: h('div.hdsp') }, built = {}; let cur = null;
+  const host = { cockpit: h('div.hdsp'), mmi: h('div.hdsp'), passenger: h('div.hdsp'), world: h('div.hdsp') }, built = {}; let cur = null;
   const el = h('div.hnd'); const show = k => { if (k === cur) return; cur = k; for (const n in host) host[n].classList.toggle('on', n === k); if (!built[k]) { built[k] = true; mount[k](host[k]); } [...pick.children].forEach(b => b.classList.toggle('on', b._v === k)); };
-  // ---- Pedal: Hoehe des Daumens = Pedalweg, seitlich ziehen = lenken ----
-  const pedal = (k, label) => {
-    const b = h('div.hped.' + k + '.noscroll', { role: 'slider', 'aria-label': label, tabindex: 0 }, h('i'), h('span', label)); let id = null, x0 = 0, st = 0;
-    const out = (v, s) => { b.classList.toggle('on', v > 0); b.style.setProperty('--v', v.toFixed(3)); fire('pedal', { k, v }); if (s !== st) { st = s; fire('pedal', { k: 'steer', v: s }); } };
-    const mv = e => { const r = b.getBoundingClientRect(), v = Math.max(.12, Math.min(1, 1.04 - (e.clientY - r.top) / (r.height * .86))), dx = e.clientX - x0, s = Math.abs(dx) < 9 ? 0 : Math.max(-1, Math.min(1, (dx - Math.sign(dx) * 9) / 46)); out(v, +s.toFixed(2)); };
-    b.addEventListener('pointerdown', e => { if (id != null) return; id = e.pointerId; x0 = e.clientX; try { b.setPointerCapture(id); } catch { /* Zeiger schon weg */ } if (!get('sim.ign')) set('sim.ign', true); if (get('sim.src') !== 'manuell') patch({ 'sim.src': 'manuell', ...(get('sim.gear') === 'P' && k === 'thr' ? { 'sim.gear': 'D', 'sim.handbrake': false } : {}) }); mv(e); });
-    b.addEventListener('pointermove', e => e.pointerId === id && mv(e)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, e => { if (e.pointerId === id) { id = null; out(0, 0); } });
-    b.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); return b;
-  };
   const B = (c, l, fn, key, txt) => { const b = tap(h('button', { type: 'button', 'aria-label': l }, typeof c === 'string' && c.length > 2 && c !== 'VIEW' ? ico(c) : c, txt && h('small', txt)), fn); if (key) bind(key, () => b.classList.toggle('on', !!(typeof key === 'string' ? get(key) : get(key[0])))); return b; }; const RP = (c, l, fn) => repeat(h('button', { type: 'button', 'aria-label': l }, ico(c)), fn);
   const blink = (s, o, i, l) => { const b = tap(h('button.hbl.' + (s === 'L' ? 'l' : 'r'), { type: 'button', 'aria-label': l }, svg('<path d="M22 6 4 24l18 18V31h22V17H22z" fill="currentColor"/>')), () => patch({ ['sim.blink' + s]: !get('sim.blink' + s), ['sim.blink' + o]: false })); bind(['sim.blink' + s, 'sim.hazard'], () => b.classList.toggle('on', get('sim.blink' + s) || get('sim.hazard'))); void i; return b; };
   // ---- Anzeigen an den Seiten ----
@@ -36,7 +27,7 @@ export function buildHand(root, mount) {
   // ---- Leiste ----
   const seg = (cls, key, opts, fn) => { const s = h('div.hsg.' + cls, opts.map(([v, c]) => { const b = tap(h('button', { type: 'button' }, c), () => fn(v)); b._v = v; return b; })); if (key) bind(key, () => [...s.children].forEach(b => b.classList.toggle('on', b._v === get(key)))); return s; };
   const ig = tap(h('button.hig', { type: 'button', 'aria-label': 'Start Stopp' }, 'START', h('br'), 'STOP'), () => patch({ 'sim.ign': !get('sim.ign'), 'sim.src': 'aus' })); bind('sim.ign', () => ig.classList.toggle('on', get('sim.ign')));
-  const pick = seg('pick', null, [['cockpit', [ico('gmeter'), h('em', 'Cockpit')]], ['mmi', [ico('display'), h('em', 'MMI')]], ['passenger', [ico('user'), h('em', 'Beifahrer')]]], v => show(v));
+  const pick = seg('pick', null, [['cockpit', [ico('gmeter'), h('em', 'Cockpit')]], ['mmi', [ico('display'), h('em', 'MMI')]], ['passenger', [ico('user'), h('em', 'Beifahrer')]], ['world', [ico('nav'), h('em', 'Straße')]]], v => show(v));
   const mode = seg('mode', 'sim.src', [['route', 'Auto'], ['manuell', 'Selbst']], v => patch({ 'sim.ign': true, 'sim.src': get('sim.src') === v ? 'aus' : v }));
   const page = n => () => { el.dataset.p = el.dataset.p === n ? '' : n; }; const more = (i, l, n) => { const b = B(i, l, page(n)); b.classList.add('hpg'); b.dataset.n = n; return b; };
   let tilt = null; const tiltB = B('steering', 'Neigen lenkt', async () => { if (tilt) { removeEventListener('devicemotion', tilt); tilt = null; tiltB.classList.remove('on'); return fire('pedal', { k: 'steer', v: 0 }); } try { if (window.DeviceMotionEvent?.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') throw 0; let last = 0; tilt = e => { const g = e.accelerationIncludingGravity; if (!g || !g.x && !g.y || e.timeStamp - last < 45) return; last = e.timeStamp; const a = Math.atan(g.y / (Math.abs(g.x) < .5 ? .5 * Math.sign(g.x || 1) : g.x)) * 57.3, s = Math.abs(a) < 3.5 ? 0 : (a - Math.sign(a) * 3.5) / 24; fire('pedal', { k: 'steer', v: +Math.max(-1, Math.min(1, s)).toFixed(2) }); }; addEventListener('devicemotion', tilt); tiltB.classList.add('on'); } catch { fire('toast', { i: 'steering', t: 'Neigungssensor nicht freigegeben' }); } }, null, 'Neigen');
@@ -46,7 +37,7 @@ export function buildHand(root, mount) {
   const extra = h('div.hrow.px', B('hazard', 'Warnblinker', () => set('sim.hazard', !get('sim.hazard')), 'sim.hazard', 'Warnblinker'), B('sun', 'Lichthupe', () => fire('car', 'flash'), 'sim.flash', 'Lichthupe'), modeB, tiltB, B('vol', 'Fahrgeräusche', () => set('drv.sound', !get('drv.sound')), 'drv.sound', 'Fahrsound'), B('display', 'Nur Display', () => { el.classList.add('solo'); }, null, 'Nur Display'), document.fullscreenEnabled ? B('expand', 'Vollbild', fullscreen, null, 'Vollbild') : '', tap(h('button', { type: 'button', 'aria-label': 'Startseite' }, ico('home'), h('small', 'Start')), () => { location.search = ''; }), more('close', 'Zurück', 'x'));
   const back = tap(h('button.hbk2', { type: 'button', 'aria-label': 'Pedale einblenden' }, ico('steering')), () => el.classList.remove('solo'));
   const L = h('div.hsd.l', turn, blink('L', 'R', 0, 'Blinker links'), tl, pedal('brk', 'Bremse')), R = h('div.hsd.r', h('div.hsp', sp, un, h('span', gr, lm)), blink('R', 'L', 0, 'Blinker rechts'), wh, pedal('thr', 'Gas'));
-  el.append(L, h('div.hmid', host.cockpit, host.mmi, host.passenger), h('div.hbar', main, keys, extra), R, back); root.append(el, h('div.hturn', ico('display'), h('p', 'Bitte das Handy quer halten')));
+  el.append(L, h('div.hmid', host.cockpit, host.mmi, host.passenger, host.world), h('div.hbar', main, keys, extra), R, back); root.append(el, h('div.hturn', ico('display'), h('p', 'Bitte das Handy quer halten')));
   const notch = () => { const p = h('div', { style: 'position:fixed;visibility:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)' }); root.append(p); const c = getComputedStyle(p), v = Math.max(parseFloat(c.paddingLeft) || 0, parseFloat(c.paddingRight) || 0); p.remove(); el.classList.toggle('notch', v > 30); }; notch(); addEventListener('resize', () => setTimeout(notch, 250));
   onEvent('open', () => cur !== 'mmi' && show('mmi')); return show;
 }
