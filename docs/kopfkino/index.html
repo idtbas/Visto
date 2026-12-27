@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kopfkino</title>
+<meta name="description" content="Ein grauer Mannequin-Kopf, der sich live mit deinen AirPods bewegt.">
+<meta name="theme-color" content="#e9eaea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23808387' d='M16 2c-7 0-10 5-10 11 0 5 2 9 5 12v5h10v-5c3-3 5-7 5-12 0-6-3-11-10-11z'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<canvas id="buehne" role="img" aria-label="Grauer Mannequin-Kopf mit AirPods"></canvas>
+<p id="melde" role="status" aria-live="polite"></p>
+
+<section id="tafel" aria-labelledby="titel">
+  <div class="kopfzeile"><h1 id="titel">AirPods verbinden</h1><button type="button" id="zu" class="rund" aria-label="Schließen" hidden>✕</button></div>
+  <p id="stand" role="status" aria-live="polite">Einen Moment …</p>
+  <div id="weg"></div>
+  <button type="button" id="probe" class="still">Erst mal ohne AirPods ansehen</button>
+</section>
+
+<nav id="leiste" aria-label="Steuerung" hidden>
+  <button type="button" id="mitte">Geradeaus</button>
+  <button type="button" id="lern">Mund anlernen</button>
+  <button type="button" id="spiegel" aria-pressed="true">Spiegelbild</button>
+  <button type="button" id="mehr" aria-label="Verbindung und Infos">Mehr</button>
+</nav>
+
+<div id="uebung" hidden><div class="ring"><b id="ansage"></b></div><button type="button" id="halt" class="still">Abbrechen</button></div>
+
+<dialog id="info" aria-labelledby="infoT">
+  <div class="kopfzeile"><h2 id="infoT">Mehr</h2><button type="button" class="rund" data-zu aria-label="Schließen">✕</button></div>
+  <div class="knoepfe"><button type="button" id="neuverb">Verbindung anzeigen</button><button type="button" id="probe2">Beispiel ansehen</button></div>
+  <label class="regler">Mund: Empfindlichkeit<input type="range" id="gain" min=".7" max="1.6" step=".1" value="1"></label>
+  <h3>Was ist gemessen, was gespielt?</h3>
+  <p><b>Gemessen:</b> Drehen, Nicken, Neigen, Wippen, Gehen, Laufen, Springen, Hinlegen, Kieferbewegung und, wenn du ganz ruhig bist, der Puls als sanftes Leuchten am Hals.</p>
+  <p><b>Geraten:</b> welchen Laut du gerade sprichst. Die AirPods spüren nur, wie sich dein Kiefer bewegt.</p>
+  <p><b>Gespielt:</b> Blinzeln, Lächeln und Stirnrunzeln. Dein Gesicht können die AirPods nicht sehen, der Kopf reagiert auf deine Gesten.</p>
+  <p>Der Puls ist kein Messgerät und nicht für medizinische Zwecke gedacht.</p>
+  <h3>Deine Daten</h3>
+  <p>Die Bewegung geht direkt vom iPhone an dieses Gerät und wird nur hier ausgewertet. Nichts davon wird aufgezeichnet. Der Vermittlungsdienst PeerJS hilft den beiden Geräten, sich zu finden. Klappt es nicht direkt, reicht er die verschlüsselten Werte weiter. Gespeichert werden nur dein angelernter Mund und deine Einstellungen, auf diesem Gerät.</p>
+  <p class="klein">Kopf: ICT-FaceKit (USC, MIT-Lizenz). Mund, Puls und Beispiel: EarSet (Montanari u. a. 2023, CC BY 4.0). 3D: three.js. Verbindung: PeerJS, qrcode-generator. <a href="LIZENZEN.md">Lizenzen</a></p>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
