@@ -30,9 +30,9 @@ export class Live {
   stopCam() { this.cam?.getTracks().forEach((t) => t.stop()); this.cam = null; if (this.video) this.video.srcObject = null; this.raw = null; this.pts = null; this.b = {}; this.a.changed(); }
   /** Gesichtserkennung beim ersten Mal laden */
   async model() {
-    if (this.lm) return; const all = 13.6e6; let n = 0; const on = (k) => { n += k; const q = Math.min(99, Math.round(n / all * 100)); if (q !== this.pct) { this.pct = q; this.a.progress(q); } };
-    const at = (f) => new URL('../live/' + f, import.meta.url).href, [V, wasm, face] = await Promise.all([import('../live/vision.js'), grab(at('engine.wasm'), on), grab(at('face.bin'), on)]); const bin = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
-    const make = (delegate) => V.FaceLandmarker.createFromOptions({ wasmLoaderPath: at('engine.js'), wasmBinaryPath: bin }, { baseOptions: { modelAssetBuffer: face.slice(), delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
+    if (this.lm) return; const all = 14.75e6; let n = 0; const on = (k) => { n += k; const q = Math.min(99, Math.round(n / all * 100)); if (q !== this.pct) { this.pct = q; this.a.progress(q); } };
+    const at = (f) => new URL('../live/' + f, import.meta.url).href, [V, wasm, txt] = await Promise.all([import('../live/vision.js'), grab(at('engine.wasm'), on), grab(at('face.txt'), on)]), face = Uint8Array.from(atob(new TextDecoder().decode(txt)), (c) => c.charCodeAt(0)); const bin = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
+    const make = (delegate) => V.FaceLandmarker.createFromOptions({ wasmLoaderPath: at('engine.js'), wasmBinaryPath: bin }, { baseOptions: { modelAssetBuffer: face, delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
     this.lm = await make('CPU'); setTimeout(() => URL.revokeObjectURL(bin), 4000);
   }
   loop() {
