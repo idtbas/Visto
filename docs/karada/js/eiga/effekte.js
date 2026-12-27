@@ -28,6 +28,13 @@ export function bildwerte(sz, t, ev, o = {}) {
   for (const [b, s] of blitze(sz)) { const u = t - b; if (u >= 0 && u < .5) o.gewitter = s * (u < .05 ? 1 : u < .10 ? .25 : u < .16 ? .9 : (1 - (u - .16) / .34) * .7); } o.stoss = Math.min(1.2, st); return o;
 }
 
+/** Auftrittsglanz: funkelnde Sterne um die Figur, in die Bildebene gezeichnet. k/f: Kopf und Fuss auf dem Bild */
+export function glanz(g, w, h, l, c, k, f) {
+  if (!k || !f) return; const H = Math.max(h * .25, Math.abs(f[1] - k[1])), cx = (k[0] + f[0]) / 2, cy = k[1] + Math.min(H * .32, h * .34), R = Math.min(H * .62, h * .62), F = c.c || '#fff3c4', u = l / c.d, an = ez(l / .25) * (1 - ez((u - .75) / .25)); g.save(); g.globalCompositeOperation = 'screen'; const q = g.createRadialGradient(cx, cy, R * .1, cx, cy, R * 1.35); q.addColorStop(0, 'rgba(255,240,205,.34)'); q.addColorStop(1, 'rgba(255,240,205,0)'); g.globalAlpha = an; g.fillStyle = q; g.fillRect(0, 0, w, h);
+  g.translate(cx, cy); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + .2, br = i % 2 ? .055 : .025; g.globalAlpha = an * (.16 + .10 * Math.sin(l * 5 + i * 1.7)); g.fillStyle = '#fff6da'; g.beginPath(); g.moveTo(Math.cos(a - br) * R * .5, Math.sin(a - br) * R * .5); g.lineTo(Math.cos(a) * w, Math.sin(a) * w); g.lineTo(Math.cos(a + br) * R * .5, Math.sin(a + br) * R * .5); g.fill(); } g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 22; i++) { const z = hash('gl' + i), t0 = i / 22 * (c.d - .5), v = (l - t0) / .62; if (v <= 0 || v >= 1) continue; const a = hash('ga' + i) * 6.283, r = R * (.55 + .62 * hash('gr' + i)), s = Math.sin(v * Math.PI) * h * (.034 + .085 * z * z), x = Math.cos(a) * r * .92, y = Math.sin(a) * r * .8 - v * h * .02; g.save(); g.translate(x, y); g.rotate(v * .5); g.globalAlpha = 1; g.shadowColor = F; g.shadowBlur = s * .9; g.fillStyle = '#fff'; g.beginPath(); for (let j = 0; j < 8; j++) { const b = j * Math.PI / 4, m = j % 2 ? s * .14 : s * (j % 4 ? .72 : 1.15); j ? g.lineTo(Math.sin(b) * m, Math.cos(b) * m) : g.moveTo(0, m); } g.closePath(); g.fill(); g.restore(); } g.restore();
+}
+
 // ---------- Raeumliches
 const PRE = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide }, NS = 14;
 const LAENGE = { katana: [.16, .82], gross: [.20, 1.02], stab: [.40, .74] };

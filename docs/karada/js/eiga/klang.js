@@ -37,6 +37,7 @@ const wusch = (d, f0, f1, spitz = .5, q = .5) => { const F = new Filt(); return 
 const add = (a, b, t = 0, g = 1) => { const o = Math.round(t * SR); for (let i = 0; i < b.length && i + o < a.length; i++) a[i + o] += b[i] * g; return a; };
 const glocke = (f, d, P = [[1, 1, 1], [2.0, .6, 1.4], [2.76, .5, 1.9], [4.1, .28, 3], [5.4, .2, 4]]) => huell(d, (t) => { let s = 0; for (const [m, a, de] of P) s += S(TAU * f * m * t) * a * Math.exp(-t * de * 1.6); return s; });
 export const GERAEUSCH = {
+  tick: () => norm(huell(.09, (t) => S(TAU * 1760 * t) * Math.exp(-t * 62)), .5),
   schritt: (h = .6, art = 'hart') => { const F = new Filt(), w = { hart: [1500, .045], gras: [2600, .09], sand: [1900, .11], holz: [520, .07], wasser: [1200, .12] }[art] || [1500, .045]; return norm(huell(.16, (t) => { const e = Math.exp(-t / w[1]) * Math.min(1, t * 500); return F.tick(rausch(), w[0] * (1 + .3 * W()), .8).b * e * (art === 'gras' || art === 'sand' ? .7 + .5 * W() : 1) + S(TAU * (art === 'holz' ? 130 : 85) * t) * Math.exp(-t * 55) * (art === 'holz' ? 1 : .55); }), .55 * (.5 + h * .5)); },
   landung: () => { const F = new Filt(); return norm(huell(.5, (t) => S(TAU * (62 + 40 * Math.exp(-t * 30)) * t) * Math.exp(-t * 14) + F.tick(rausch(), 700, .7).b * .5 * Math.exp(-t * 16)), .8); },
   sturz: () => { const b = neu(.9); add(b, GERAEUSCH.landung(), 0, 1); add(b, GERAEUSCH.landung(), .17, .5); add(b, wusch(.4, 500, 1600, .1), .02, .25); return norm(b, .85); },

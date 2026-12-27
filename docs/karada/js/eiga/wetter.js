@@ -16,8 +16,8 @@ void main(){ vU=uv*2.-1.; vR=zf.w; vec3 v=vec3(0.),q; float s=1.,sp=.6+zf.w*.8;
   vec3 f=normalize(uCam-q),r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); vec2 c=position.xy;
   if(uArt<.5){ vec3 dir=normalize(v); vec3 sd=normalize(cross(dir,f)); q+=sd*c.x*.0045*(1.+d*.10)*uGr+dir*c.y*.42; vA*=.55; }
   else if(uArt<1.5){ q+=(r*c.x+u*c.y)*.022*(.6+zf.w)*uGr; }
-  else if(uArt<3.5||(uArt>6.5&&uArt<7.5)){ float a=uT*(1.3+zf.w*1.5)+w,b=uT*(1.9+zf.w)+w*3.; vec3 X=normalize(vec3(cos(a),sin(b)*.6,sin(a))),Y=normalize(cross(X,vec3(sin(b),cos(b),.3))); float z=uArt<2.5?.026:uArt<3.5?.050:.075; q+=(X*c.x+Y*c.y*(uArt>6.5?.38:.8))*z*(.7+zf.w*.6)*uGr; }
-  else { float z=uArt<4.5?.009:uArt<5.5?.10:uArt<6.5?.020:.075; float pu=uArt>4.5&&uArt<5.5?pow(max(0.,sin(uT*(.8+zf.w)+w)),1.5):1.; if(uArt>5.5&&uArt<6.5)pu=.5+.5*sin(uT*9.+w); vA*=uArt>7.5?1.:pu; q+=(r*c.x+u*c.y)*z*(.6+zf.w*.8)*uGr; }
+  else if(uArt<3.5||(uArt>6.5&&uArt<7.5)){ float a=uT*(1.3+zf.w*1.5)+w,b=uT*(1.9+zf.w)+w*3.; vec3 X=normalize(vec3(cos(a),sin(b)*.6,sin(a))),Y=normalize(cross(X,vec3(sin(b),cos(b),.3))); float z=uArt<2.5?.040:uArt<3.5?.060:.095; q+=(X*c.x+Y*c.y*(uArt>6.5?.38:.8))*z*(.7+zf.w*.6)*uGr; }
+  else { float z=uArt<4.5?.011:uArt<5.5?.12:uArt<6.5?.026:.095; float pu=uArt>4.5&&uArt<5.5?pow(max(0.,sin(uT*(.8+zf.w)+w)),1.5):1.; if(uArt>5.5&&uArt<6.5)pu=.5+.5*sin(uT*9.+w); vA*=uArt>7.5?1.:pu; q+=(r*c.x+u*c.y)*z*(.6+zf.w*.8)*uGr; }
   gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
 const FS = /* glsl */`
 varying vec2 vU; varying float vA,vR; uniform float uArt,uNacht; uniform vec3 uL,uS,uFa,uFb;
@@ -30,7 +30,7 @@ void main(){ vec2 p=vU; vec3 c=vec3(1.); float a=vA; float r=length(p); if(vA<.0
   else if(uArt<7.5){ if(abs(p.y)>(1.-p.x*p.x)*.9||abs(p.y)<.04&&p.x<.9&&false)discard; c=mix(uS,uL,.8)*(abs(p.y)<.08?.82:1.05); a=step(.4,a); }
   else { if(r>1.)discard; float k=smoothstep(.72,1.,r); vec3 ir=.5+.5*cos(6.283*(vec3(0.,.33,.67)+r*1.3+p.y*.4+vR)); float gl=smoothstep(.22,.05,length(p-vec2(-.42,.46))); a*=k*.55+gl; c=mix(ir,vec3(1.),.45); gl_FragColor=vec4(c*a,a*.25); return; }
   gl_FragColor=vec4(c*a,a); }`;
-const F = { regen: 0, gewitter: 0, schnee: 1, bluete: 2, blatt: 3, staub: 4, gluehen: 5, funken: 6, federn: 7, seifen: 8 }, ZAHL = [900, 900, 220, 110, 320, 60, 130, 50, 34], BOX = [[9, 7, 9], [11, 6, 11], [10, 5.5, 9], [10, 5.5, 9], [6, 3.4, 6], [12, 3.6, 10], [7, 5, 7], [9, 5, 8], [8, 4.5, 7]], FA = [['#ffffff', '#ffffff'], ['#ffffff', '#ffffff'], ['#ffd3de', '#ff9dbb'], ['#ff9a3c', '#d8482a'], ['#fff2cf', '#ffffff'], ['#d8ff7a', '#ffffff'], ['#ffb04a', '#ffffff'], ['#ffffff', '#ffffff'], ['#ffffff', '#ffffff']];
+const F = { regen: 0, gewitter: 0, schnee: 1, bluete: 2, blatt: 3, staub: 4, gluehen: 5, funken: 6, federn: 7, seifen: 8 }, ZAHL = [900, 900, 600, 190, 420, 90, 260, 90, 56], BOX = [[9, 7, 9], [11, 6, 11], [10, 5.5, 9], [10, 5.5, 9], [6, 3.4, 6], [12, 3.6, 10], [7, 5, 7], [9, 5, 8], [8, 4.5, 7]], FA = [['#ffffff', '#ffffff'], ['#ffffff', '#ffffff'], ['#ffd3de', '#ff9dbb'], ['#ff9a3c', '#d8482a'], ['#fff2cf', '#ffffff'], ['#d8ff7a', '#ffffff'], ['#ffb04a', '#ffffff'], ['#ffffff', '#ffffff'], ['#ffffff', '#ffffff']];
 class Schicht {
   constructor(scene) {
     const g = new THREE.InstancedBufferGeometry(), z = new Float32Array(N * 4); let s = 5; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let i = 0; i < N * 4; i++) z[i] = r(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('zf', new THREE.InstancedBufferAttribute(z, 4)); this.g = g;

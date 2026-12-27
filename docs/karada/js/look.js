@@ -448,7 +448,7 @@ void main(){
   #endif
   O=mix(O,vec3(1.),w); }
   #ifdef WELT
-  O*=mix(uImS,vec3(1.),welt(vW,normalize(vN)));
+  { vec3 im=mix(uImS,vec3(dot(uImS,vec3(.3,.5,.2))),sss*.7); im=mix(im,vec3(1.),(1.-lit)*.36); O*=mix(im,vec3(1.),welt(vW,normalize(vN))); } // Haut bleibt im Schatten warm
   #endif
   gl_FragColor=vec4(O,1.);
 }`;
