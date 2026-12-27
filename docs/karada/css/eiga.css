@@ -226,3 +226,5 @@ html.eiga-an #app{visibility:hidden}
 .fa .fb svg{position:absolute;right:4px;bottom:4px;width:24px;height:24px;padding:3px;border-radius:6px;background:rgba(18,17,24,.82);color:#fff;stroke-width:2.4}
 .fa[aria-checked=true] .fb svg{background:var(--ka);color:#17161f}
 @media(max-width:560px){.e-gefr span{display:none}.e-gefr button{min-width:46px}.e-gefr svg,.e-mi{width:36px;height:36px}.e-bes button{min-height:38px;padding-block:2px}.e-ein{gap:4px;padding-bottom:8px}}
+
+.eiga[data-a=novelle] .e-bild,.eiga[data-a=regal] .e-bild{visibility:hidden}

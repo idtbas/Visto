@@ -1,0 +1,42 @@
+EIGA FÜR CLAUDE
+Claude schreibt eine Visual Novel, dein PC zeichnet zu jeder Zeile ein eigenes Bild.
+
+
+WAS DU BRAUCHST
+- Windows 10 oder 11 (macOS und Linux gehen auch)
+- Microsoft Edge oder Google Chrome. Edge ist bei Windows schon dabei.
+- Internet brauchst du nur für Claude selbst. Gezeichnet wird auf deinem PC.
+
+
+EINRICHTEN MIT DER CLAUDE-APP (der einfache Weg)
+1. Doppelklick auf „Eiga.mcpb“. Claude öffnet sich und fragt, ob es die Erweiterung installieren soll.
+   Passiert nichts: In Claude auf Einstellungen, Erweiterungen gehen und die Datei dort hineinziehen.
+2. „Installieren“ drücken. Einen Ordner für deine Geschichten kannst du wählen, musst du aber nicht.
+3. Neuen Chat anfangen und zum Beispiel schreiben:
+   „Schreib mit Eiga eine Visual Novel: Zwei Erwachsene teilen sich aus Versehen dieselbe Ferienwohnung am Meer.
+    Vier Kapitel, drei Enden. Schau dir die Bilder an und verbessere sie, bis du stolz bist.“
+
+
+EINRICHTEN MIT CLAUDE CODE
+1. Den ZIP-Ordner entpacken, zum Beispiel nach „Dokumente\Eiga-Programm“, und dort liegen lassen.
+2. Node.js wird gebraucht (nodejs.org, die Version mit „LTS“).
+3. Doppelklick auf „Einrichten fuer Claude Code.cmd“. Fertig.
+   Von Hand geht es so:  claude mcp add --scope user eiga -- node "C:\Pfad\zu\server\index.js"
+
+
+SELBST SCHREIBEN, OHNE CLAUDE
+Doppelklick auf „Eiga Studio.cmd“ (braucht Node.js). Links steht der Text, rechts entsteht das Bild.
+Wenn Claude an derselben Geschichte schreibt, siehst du sie dort wachsen.
+
+
+WO LIEGT ALLES?
+Im Ordner „Eiga“ in deinem Benutzerordner. Je Geschichte ein Ordner:
+  geschichte.txt   der ganze Text, mit jedem Editor lesbar
+  bilder           jeder Slide als eigenes Bild, durchnummeriert
+  export           das fertige Spiel (eine HTML-Datei, Doppelklick genügt), PNG oder JPG, Ren'Py-Ordner
+
+
+WENN ETWAS HAKT
+- „Ich finde weder Edge noch Chrome“: Einen von beiden installieren.
+- Bilder dauern lange: Der Treiber der Grafikkarte ist vermutlich alt. Bitte über Windows Update erneuern.
+- Alles andere steht in „Eiga\.eiga\protokoll.txt“. Den Inhalt kannst du Claude einfach zeigen.

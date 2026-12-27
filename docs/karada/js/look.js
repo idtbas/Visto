@@ -271,7 +271,7 @@ void main(){
     vec3 lc=uLine; if(uStyle>1.5&&uStyle<2.5)lc=vec3(.05); if(uStyle>2.5)lc=vec3(.16,.30,.52);
     gl_FragColor=vec4(lc*mix(vec3(1.),uTint,.6),1.); return;
   #endif
-  vec3 L=normalize(uLight),Ls=L; vec3 base=uColor,sh1=uShade,sh2=uShade2; float fd=0.,ao=0.,spec=0.,line=0.,sss=0.,rimk=1.,soft=uSoft,fuell=.5,haut=0.;
+  vec3 L=normalize(uLight),Ls=L; vec3 base=uColor,sh1=uShade,sh2=uShade2; float fd=0.,ao=0.,spec=0.,line=0.,sss=0.,rimk=1.,soft=uSoft,fuell=.5,haut=0.,faell=0.;
   #ifdef FACE
   if(uGL.w>.5)L=normalize(uGL.xyz);
   #endif
@@ -306,12 +306,16 @@ void main(){
     #else
     float cu=uKind<9.?cutTop(vZone,vRest.z):cutBot(vZone); if(cu<0.||uNeck>.5&&uKind<9.&&cu<.004&&vZone.x>2.&&vZone.w<.1&&vZone.y<.02||uRand.x>.5&&uKind<9.&&cu<.003&&vZone.x<2.05&&vZone.y<.02||uRand.y>.5&&uKind>9.&&cu<.009&&vZone.x>.3||uRand.z>.5&&uKind<1.5&&cu<.0025&&vZone.w>.1&&vZone.x>1.75)discard;
     #endif
-    vec4 q=vZone; float ps=0.,rib=0.; 
+    vec4 q=vZone; float ps=0.,rib=0.;
     // Falten: zusaetzliche Stoerung der Normalen dort, wo Stoff sich staucht
     { float arm=smoothstep(.0,.2,q.y),leg=smoothstep(.0,.25,q.z); vec2 s1=arm>.5?vec2(q.y*9.,vRest.y*40.):leg>.5?vec2(vRest.x*42.+vRest.z*20.,q.z*8.):vec2(vRest.x*20.+vRest.z*8.,q.x*5.);
       float w1=noi(s1+3.),w2=noi(s1+vec2(.35,3.)),w3=noi(s1+vec2(0.,.35)+3.);
       float k=uFold*(.35+.9*exp(-pow((q.y-1.)*4.,2.))*arm+.9*exp(-pow((q.z-1.)*4.,2.))*leg+.5*exp(-pow((q.x-1.2)*1.2,2.))*(1.-arm)*(1.-leg));
-      N=normalize(N+vec3((w2-w1),(w3-w1)*1.6,(w1-w2)*.4)*k); }
+      N=normalize(N+vec3((w2-w1),(w3-w1)*1.6,(w1-w2)*.4)*k);
+      #if !defined(SHEET)&&!defined(FORM)
+      if(uKind<9.){ float w=smoothstep(1.30,1.62,q.x)*smoothstep(2.95,2.55,q.x)*(1.-arm)*smoothstep(-.02,.03,vRest.z); faell=w; N=normalize(vec3(N.x,N.y*mix(1.,.30,w)+.05*w,N.z)); } // Stoff faellt gerade, statt jede Woelbung nachzuzeichnen
+      #endif
+    }
     float seam=smoothstep(.0014,.0004,abs(cu-.0105))*.55*(1.-uNeck*step(uKind,9.)*step(2.,vZone.x)*step(vZone.w,.1));  // Naht am Saum
     float cuff=step(cu,.0085);
     // Muster
@@ -386,6 +390,10 @@ void main(){
   #ifdef GEAR
     { float sl=floor(vUv.x+.5); base=sl<.5?uColor:sl<1.5?uCol2:uCol3; sh1=sl<.5?uShade:sl<1.5?uCol2S:uCol3S; sh2=sh1*.80; float gl=fract(vUv.y*.999); vec3 R=reflect(-V,N); spec=smoothstep(.55,.62,sin(R.y*5.2+R.x*2.6+1.2))*gl*.45+pow(max(dot(N,H),0.),40.)*gl*.6; rimk=.9; if(!gl_FrontFacing)ao+=.12; }
   #endif
+  vec3 wurf=vec3(0.);
+  #if defined(CLOTH)&&!defined(SHEET)&&!defined(FORM)
+  wurf=N*.10*faell; // der Oberkoerper wirft auf sich selbst keinen harten Schatten
+  #endif
   float nl=dot(N,L)*.5+.5,ns=nl;
   #ifdef FACE
   ns=dot(N,Ls)*.5+.5;
@@ -393,7 +401,7 @@ void main(){
   #ifdef FACE
   float sh=shadow(vW+uVorn,normalize(vN)); // von vor der Nase aus gemessen: Haare werfen Schatten, die Nase selbst nicht
   #else
-  float sh=shadow(vW,normalize(vN));
+  float sh=shadow(vW+wurf,normalize(vN));
   #endif
  
   #ifdef FACE

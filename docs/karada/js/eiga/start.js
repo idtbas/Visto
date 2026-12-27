@@ -6,17 +6,18 @@ import { FORMATE, BPS } from './werk.js';
 import { Lager, ausVorlage, figur, sauber, kopie, neuId, oeffneDatei, datei } from './modell.js';
 import { ORTE } from './tafeln.js';
 import { teileDatei } from './ui.js';
+import { regalKarten } from './novelle-ui.js';
 import { el, bild, knopf, rund, blatt, menue, frage, hinweis, minuten, wahl, abschnitt } from './teile.js';
 
 const at = (u) => window.KARADA?.files?.[u] || u, cl = (x, a, b) => Math.max(a, Math.min(b, x)), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const poster = (k) => at('img/v_' + k + '.webp');
-export const marke = (gr = '') => el('div', { class: 'e-marke ' + gr, 'aria-label': 'Eiga Filmstudio' }, el('i', { 'aria-hidden': 'true', text: '映画' }), el('b', { text: 'Eiga' }), el('span', { text: 'Filmstudio' }));
+export const marke = (gr = '', zus = 'Filmstudio') => el('div', { class: 'e-marke ' + gr, 'aria-label': 'Eiga ' + zus }, el('i', { 'aria-hidden': 'true', text: '映画' }), el('b', { text: 'Eiga' }), el('span', { text: zus }));
 
 export class Heim {
   constructor(app, host) { this.app = app; this.host = host; this.held = Object.keys(VORLAGEN)[0]; this.baue(); }
   baue() {
     const a = this.app; this.kopf = el('header', { class: 'h-kopf' }, marke(), el('i', { class: 'fuell' }), a.o.app ? knopf('Als App', 'plus', () => this.alsApp(), 'glas nurbreit') : null, knopf('Projekt öffnen', 'ordner', () => this.datei(), 'glas'), knopf('Figuren-Editor', 'koerper', () => a.schliesse(), 'glas')); this.heldE = el('section', { class: 'h-held' }); this.eigen = el('div', { class: 'reihe' }); this.vorl = el('div', { class: 'reihe', role: 'radiogroup', 'aria-label': 'Vorlagen' }, Object.entries(VORLAGEN).map(([k, v]) => { const b = el('button', { type: 'button', class: 'h-film', role: 'radio', onclick: () => this.waehle(k, true) }, el('span', { class: 'bi' }, el('img', { src: poster(k), alt: '', loading: 'lazy' }), el('em', { text: v.art })), el('b', { text: v.name }), el('small', { text: minuten(this.dauer(k)) })); b.k = k; return b; }));
-    this.rolle = el('div', { class: 'h-rolle' }, this.heldE, el('div', { class: 'h-unten' }, el('section', {}, el('h2', { text: 'Deine Filme' }), this.eigen), el('section', {}, el('h2', { text: 'Fertige Kurzfilme zum Umbauen' }), this.vorl))); this.host.append(this.rolle, this.kopf); this.rolle.addEventListener('scroll', () => this.rollt(), { passive: true });
+    this.rolle = el('div', { class: 'h-rolle' }, this.heldE, el('div', { class: 'h-unten' }, el('section', {}, el('h2', { text: 'Deine Filme' }), this.eigen), el('section', {}, el('h2', { text: 'Visual Novels' }), (this.novs = el('div', { class: 'reihe' }))), el('section', {}, el('h2', { text: 'Fertige Kurzfilme zum Umbauen' }), this.vorl))); this.host.append(this.rolle, this.kopf); this.rolle.addEventListener('scroll', () => this.rollt(), { passive: true });
   }
   dauer(k) { this.D ??= {}; return (this.D[k] ??= this.film(k).sz.reduce((a, s) => a + s.d, 0)); }
   film(k) { this.F ??= {}; return (this.F[k] ??= VORLAGEN[k].bau()); }
@@ -34,6 +35,7 @@ export class Heim {
   weiter() { const L = this.lauf, a = this.app; if (!L || !this.an || ruhig || a.film !== L.F || a.ansicht !== 'heim') return; const s = performance.now(), v = this.ab || 0; a.uhr = () => v + (performance.now() - s) / 1000; a.nB = null; a.zaehl = a.fehl = 0; a.ganz = { a: L.A, d: L.d, bild: (t) => (this.ab = t), ende: () => { a.laeuft = false; const K = Object.keys(VORLAGEN); this.waehle(K[(K.indexOf(this.held) + 1) % K.length]); } }; a.laeuft = true; }
   pause() { const a = this.app; if (a.ansicht === 'heim') { a.laeuft = false; a.ganz = null; } this.nr = (this.nr || 0) + (this.an ? 0 : 1); }
   async liste() {
+    regalKarten(this.app).then((K) => this.novs.replaceChildren(...K)).catch(() => {});
     const L = (this.L = await Lager.filme().catch(() => [])), a = this.app; this.eigen.replaceChildren(el('button', { type: 'button', class: 'h-film neu', onclick: () => this.neu() }, el('span', { class: 'bi' }, bild('plus')), el('b', { text: 'Neuer Film' }), el('small', { text: 'Leere Bühne, deine Regeln' })), ...L.map((q) => { const b = el('button', { type: 'button', class: 'h-film', onclick: () => a.bearbeite(sauber(kopie(q.film)) || q.film) }, el('span', { class: 'bi' }, q.img ? el('img', { src: q.img, alt: '' }) : bild('film')), el('b', { text: q.film.name }), el('small', { text: `${minuten(q.d || 0)}, ${this.wann(q.t)}` })), m = rund('mehr', 'Mehr zu ' + q.film.name, (e) => { e.stopPropagation(); this.mehr(m, q); }); return el('div', { class: 'h-ei' }, b, m); }));
   }
   wann(t) { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'heute' : d === 1 ? 'gestern' : d < 7 ? `vor ${d} Tagen` : new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }); }

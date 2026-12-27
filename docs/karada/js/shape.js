@@ -43,12 +43,34 @@ export function normals(P, I, w, out) {
 }
 
 export const NR = 9;
+/** Stuetzstellen [Hoehe, Wert] weich verbinden (kubisch, ohne Ueberschwingen) */
+const linie = (T) => { const n = T.length, m = T.map((_, i) => { if (!i || i === n - 1) return 0; const a = (T[i][1] - T[i - 1][1]) / (T[i][0] - T[i - 1][0]), b = (T[i + 1][1] - T[i][1]) / (T[i + 1][0] - T[i][0]); return a * b <= 0 ? 0 : 2 * a * b / (a + b); }); return (h) => { if (h <= T[0][0]) return T[0][1]; if (h >= T[n - 1][0]) return T[n - 1][1]; let i = 0; while (h > T[i + 1][0]) i++; const d = T[i + 1][0] - T[i][0], t = (h - T[i][0]) / d, q = t * t, k = q * t; return T[i][1] * (2 * k - 3 * q + 1) + T[i + 1][1] * (3 * q - 2 * k) + m[i] * d * (k - 2 * q + t) + m[i + 1] * d * (k - q); }; };
+/** Weibliche Grundfigur nach Koerpermassen: Werte in Prozent der Koerpergroesse je Hoehe (0 Sohle, 1 Scheitel). Taille tiefer und weicher, Bauch und Kreuz mit S-Linie, Becken und Schenkel fuellen sich, Brust laeuft weich aus */
+const FRAU = {
+  breit: linie([[.50, 0], [.525, .35], [.56, .25], [.60, .05], [.62, -.32], [.64, -.42], [.66, -.05], [.68, .42], [.70, .48], [.73, .22], [.77, .12], [.82, 0]]),
+  vorn: linie([[.50, 0], [.55, .15], [.58, .10], [.60, -.20], [.62, -.45], [.64, -.72], [.66, -.95], [.68, -1.02], [.70, -.95], [.72, -.55], [.745, 0], [.82, 0]]),
+  hinten: linie([[.44, 0], [.49, .05], [.52, .55], [.555, .85], [.58, .50], [.60, .10], [.62, .10], [.65, .75], [.68, 1.05], [.71, .75], [.745, .55], [.78, .62], [.81, .30], [.83, 0]]),
+  aussen: linie([[.06, 0], [.12, .02], [.20, .10], [.265, .22], [.31, .02], [.35, -.12], [.38, .12], [.43, .42], [.48, .45], [.53, .30], [.57, 0]]),
+  innen: linie([[.06, 0], [.12, .05], [.18, .15], [.24, .32], [.29, .10], [.34, -.05], [.37, .10], [.42, .40], [.46, .52], [.49, .42], [.515, .12], [.53, 0]]),
+  schenkelV: linie([[.30, 0], [.36, .05], [.42, .38], [.47, .42], [.52, .20], [.56, 0]]),
+  schenkelH: linie([[.07, 0], [.12, -.35], [.17, -.22], [.25, .10], [.31, 0], [.37, .10], [.43, .35], [.48, .30], [.51, .10], [.53, 0]]),
+};
+function frauForm(d, arm, bein, kopf, fuss) {
+  const P = d.body.P, H = 1.602, C = H / 100, n = P.length / 3; for (let i = 0; i < n; i++) {
+    const o = i * 3, s = P[o] < 0 ? -1 : 1, a = P[o] * s, z = P[o + 2], h = P[o + 1] / H, k = clamp(1 - arm[i]) * clamp(1 - kopf[i]), l = clamp(bein[i]); let x = a, Z = z; if (k < .01) continue;
+    const r = k * ss(.47, .56, h); if (r > 0) { x += FRAU.breit(h) * C * r * ss(.01, .085, a); const m = .028; Z += FRAU.vorn(h) * C * r * ss(-.01, .05, z - m) - FRAU.hinten(h) * C * r * ss(-.01, .05, m - z) * (h < .60 ? gs(a - .062, .062) : 1 - .45 * ss(.05, .11, a)); }
+    if (r > 0 && h > .68 && z > .02) { const dx = (a - .058) / .056, dy = P[o + 1] - 1.183, q = Math.exp(-(dx * dx + (dy / (dy > 0 ? .085 : .034)) ** 2)) * r * ss(.02, .06, z); Z += q * .0085; x += q * .0022 * ss(-.2, 1, dx); }
+    const b = l * (1 - fuss[i]) * ss(.58, .50, h); if (b > 0) { const cx = lerp(.052, .060, ss(.05, .5, h)) + .004, cz = h > .33 ? .004 : -.03, w = Math.atan2(a - cx, z - cz), si = Math.sin(w), co = Math.cos(w); if (si > 0) x += FRAU.aussen(h) * C * b * si; else x += FRAU.innen(h) * C * b * si * ss(-.002, .012, a); if (co > 0) Z += FRAU.schenkelV(h) * C * b * co; else Z += FRAU.schenkelH(h) * C * b * co; }
+    P[o] = s * x; P[o + 2] = Z;
+  }
+}
 /** Vorbereitung einmal je Grundfigur: Gewichte und Regionen je Vertex */
 export function prepare(d) {
   const L = LM[d.id], B = Object.fromEntries(d.bones.map((b, i) => [b, i])), b = d.body, n = b.P.length / 3, f = d.id === 'f';
   const jn = (k) => d.joint[B[k]];
   const isArm = d.bones.map((x) => /UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little/.test(x)), isHand = d.bones.map((x) => /Hand|Thumb|Index|Middle|Ring|Little/.test(x));
   const isLeg = d.bones.map((x) => /UpperLeg|LowerLeg|Foot|Toes/.test(x)), isFoot = d.bones.map((x) => /Foot|Toes/.test(x)), isHead = d.bones.map((x) => /head|Eye/.test(x));
+  b.P0 ??= b.P.slice(); /* Vorlage: daran haengen Zuschnitt und Naehte der Kleidung */ if (f && !d.geformt) { d.geformt = 1; d.bones.frau = true; const g = [isArm, isLeg, isHead, isFoot].map((q) => { const o = new Float32Array(n); for (let i = 0; i < n * 4; i++) if (q[b.J[i]]) o[i >> 2] += b.W[i] / 255; return o; }); frauForm(d, ...g); }
   const w = weld(b.P), N0 = normals(b.P, b.I, w, new Float32Array(n * 3));
   const R = { arm: new Float32Array(n), leg: new Float32Array(n), hand: new Float32Array(n), foot: new Float32Array(n), head: new Float32Array(n), u: new Float32Array(n), fat: new Float32Array(n), inf: new Float32Array(n) };
   const reg = new Float32Array(n * NR), flx = new Float32Array(n * 4); // Schulter, Oberarm, Brust, Bauch, Ruecken, Oberschenkel, Unterarm, Wade, Flanke
@@ -258,7 +280,7 @@ export function sculptHead(pre, p, faceW, e, v) {
       if (w > 0) { const dx = (ax - E[0]) * sx, dy = (y - E[1]) * sy; const mi = g === 0 ? ss(0, .016, ax) : 1; ax = lerp(ax, E[0] + dx * cs - dy * sn + eX * .0065, w * mi); y = lerp(y, E[1] + dx * sn + dy * cs + eY * .010, w); z += w * eZ * -.0042; }
       else if (g === 5) z += (1 - ss(.026, .052, r)) * fr * eZ * -.0042; // die Braue bleibt auf der Haut
     }
-    if (g === 5) { const cx = E[0] + .002, cy = E[1] + .032, a = -bA * .38, dx = (ax - cx) * (1 + bL * .26) + bX * .0055, dy = (y - cy) * (1 + bT * .75); ax = cx + dx * Math.cos(a) + dy * Math.sin(a) + eX * .004; y = cy - dx * Math.sin(a) + dy * Math.cos(a) + bY * .011 + eY * .006 + Math.max(0, eS + eH) * .003; }
+    if (g === 5) { const cx = E[0] + .002, cy = E[1] + .032, a = -bA * .38 + ((e.X_Weh || 0) - (e.X_Zorn || 0)) * (d.id === 'm' ? .50 : .40), hoch = (e.X_Hoch || 0) * .0062 + ((e.X_Weh || 0) * .0022 - (e.X_Zorn || 0) * .0030), bog = e.X_Bogen || 0, dx = (ax - cx) * (1 + bL * .26) + bX * .0055, dy = (y - cy) * (1 + bT * .75); ax = cx + dx * Math.cos(a) + dy * Math.sin(a) + eX * .004; y = cy - dx * Math.sin(a) + dy * Math.cos(a) + hoch + bog * .0040 * (1 - Math.min(2, (dx / .017) ** 2)) + bY * .011 + eY * .006 + Math.max(0, eS + eH) * .003; }
     // Nase, Mund
     { const w = gs(ax, .013) * gs(y - nose[1], .015) * ss(.05, .075, z); z += w * (ns > 0 ? ns * .010 : ns * .005); y += w * nY * .008; ax *= 1 + w * ns * .3; }
     if (fore && g !== 2 && g < 6) z += gs(y - .125, .040) * ss(.02, .07, z) * gs(ax, .07) * fore * .0062;

@@ -31,10 +31,14 @@ export const cutBot = (t, u, leg) => Math.min((t.A[0] - u) * .18, (t.A[1] - leg)
 
 /** wie stark ein Punkt am Saum nachschwingt: [Rumpf, Arm, Bein] */
 export function sway(t, top, u, arm, leg) { const l = t.loose; if (!l) return [0, 0, 0]; if (top) { const a = ss(0, .12, arm); return [l * (1 - a) * ss(1.5, t.A[0], u), l * a * ss(.15, .6, arm), 0]; } return l === 1 ? [0, 0, ss(-.05, .5, leg)] : [0, 0, .7 * ss(.05, .5, leg) * (1 - ss(1.5, 1.8, leg))]; }
+/** Zu gross oder zu klein: w -100 (spannt, zu kurz) bis 100 (schlottert, zu lang) */
+export function weite(t, top, w) {
+  if (!w || !t.k || t.k === 4 || t.k === 14) return t; const g = Math.max(0, w) / 100, e = Math.max(0, -w) / 100; if (top) return { ...t, A: [t.A[0] - (t.k === 1 && t.A[0] > 1 ? 0 : g * .42) + e * (t.A[0] > 1 ? 0 : .42), t.A[1] + g * .010, t.A[2] + g * .10, t.A[3] + g * .06], B: [t.B[0], t.B[1] ? Math.max(.3, t.B[1] + g * (t.B[1] < 1 ? .55 : .62) - e * (t.B[1] < 1 ? .12 : .34)) : 0, t.B[2], t.B[3]], loose: t.loose + g * 1.9, weit: g, off: t.off - e * .0015, fold: Math.min(.5, t.fold + g * .22) }; return { ...t, A: [t.A[0], t.A[1] + g * (t.A[1] < 1 ? .30 : .06) - e * (t.A[1] < 1 ? .08 : .30)], weit: g, off: t.off - e * .001, fold: Math.min(.5, t.fold + g * .18) };
+}
 /** Abstand des Stoffs von der Haut */
 export function offset(t, top, u, arm, leg, ax, nx, sx) {
   const l = t.loose || 0; let o = t.off;
-  if (top) { if (l) { const a = ss(0, .12, arm); o += l * ((1 - a) * (.013 * ss(2.1, .5, u) + .004) + a * (.004 + .013 * ss(.05, .55, arm))); } return o; }
+  if (top) { if (l) { const a = ss(0, .12, arm); o += l * ((1 - a) * (.013 * ss(2.1, .5, u) + .004) + a * (.004 + .013 * ss(.05, .55, arm) * (1 - .45 * ss(1.2, 1.9, arm)))); } return o; } if (t.weit) o += t.weit * (.009 + .026 * ss(.1, .8, leg) * (1 - ss(1.55, 1.85, leg) * .5)) * (1 - clamp(-nx * sx) * ss(.75, .1, leg) * .9);
   if (l) { const inner = clamp(-nx * sx) * ss(.75, .1, leg); if (l === 1) o += (.004 * ss(-.2, .05, leg) + .020 * ss(0, .45, leg)) * (1 - inner * .85); else o += (.013 * ss(-.05, .5, leg) * (1 - ss(1.45, 1.8, leg) * .8) + .006 * gs(leg - 1.7, .1)) * (1 - inner * .75); }
   return o;
 }

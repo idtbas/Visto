@@ -16,7 +16,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/eiga.css">
-<script>try{var U=navigator.userAgent,I=/iPad/.test(U)||(/Macintosh/.test(U)&&navigator.maxTouchPoints>1);if(I&&(location.hash==='#eiga'||navigator.standalone&&localStorage.getItem('karada.zuletzt')==='"eiga"'))document.documentElement.classList.add('als-eiga')}catch(e){}</script>
+<link rel="stylesheet" href="css/novelle.css">
+<script>try{var U=navigator.userAgent,I=/iPad/.test(U)||(/Macintosh/.test(U)&&navigator.maxTouchPoints>1);if(window.KARADA&&KARADA.lokal||/^#novelle/.test(location.hash)&&!/iPhone|Android/.test(U)||I&&(location.hash==='#eiga'||navigator.standalone&&localStorage.getItem('karada.zuletzt')==='"eiga"'))document.documentElement.classList.add('als-eiga')}catch(e){}</script>
 </head>
 <body>
 <div id="app">
@@ -107,6 +108,7 @@
   <p>Mit Eiga drehst du aus deinen Figuren ganze Anime-Kurzfilme: Du tippst den Text, sie sprechen und spielen, die Kamera schneidet mit.</p>
   <p>Dafür braucht es den großen Bildschirm, deshalb läuft das Studio nur auf dem iPad. Öffne dort diese Seite:</p>
   <button type="button" class="act main wide" id="filmC">Adresse kopieren</button>
+  <button type="button" class="act wide" id="filmN" hidden>Visual Novels schreiben, das geht auch hier</button>
   <p class="hint" id="filmM" role="status"></p>
 </dialog>
 <dialog id="testD" aria-labelledby="testH">

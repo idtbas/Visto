@@ -1,0 +1,4 @@
+// Baut die Erweiterung: ein Programm, die Studioseite, Manifest. node mcp/bau.mjs
+import { createRequire } from 'module'; import fs from 'fs'; import path from 'path';
+const S = '/tmp/claude-0/s/361816611995/scratchpad/', Z = S + 'mcp/fertig/'; const { build } = createRequire(S + 'bau/')('esbuild'); fs.mkdirSync(Z + 'server', { recursive: true });
+const r = await build({ entryPoints: [S + 'mcp/server.mjs'], bundle: true, platform: 'node', format: 'cjs', target: 'node18', outfile: Z + 'server/index.js', charset: 'utf8', legalComments: 'none', logOverride: { 'empty-import-meta': 'silent' } }); fs.copyFileSync('/home/user/Visto/docs/karada-live/index.html', Z + 'server/studio.html'); console.log('server', (fs.statSync(Z + 'server/index.js').size / 1e3).toFixed(0), 'KB', r.warnings.length, 'Warnungen');
