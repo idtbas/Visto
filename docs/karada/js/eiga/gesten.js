@@ -56,10 +56,10 @@ const G = [
   { l: [[-18, -30, -56], [0, -74, -8], [-52, 0, 6]], hl: 'offen' }, // eine offene Hand
   { l: [[-10, -22, -60], [0, -70, -10], [-54, 0, 4]], r: [[-10, 22, 60], [0, 66, 10], [-54, 0, -4]], hl: 'offen', hr: 'offen' }, // beide Haende
   { r: [[-20, 26, 58], [0, 78, 8], [-46, 0, -6]], hr: 'sanft' }, // andere Hand
-  { l: [[-34, -30, -48], [0, -104, 0], [0, 0, 8]], hl: 'zeigen' }, // erhobener Finger
+  { r: [[-14, 24, 62], [0, 70, 10], [-50, 0, -4]], hr: 'offen' }, // andere offene Hand, tief
 ];
 const WG = [{ l: [[-22, -34, -50], [0, -78, 0], [0, 0, 0]], hl: 'faust' }, { l: [[-10, -60, -20], [0, -24, 0], [0, 0, 0]], hl: 'zeigen' }, { l: [[-8, -20, -50], [0, -72, 0], [-20, 0, 0]], r: [[-8, 20, 50], [0, 72, 0], [-20, 0, 0]], hl: 'spreiz', hr: 'spreiz' }];
-export const redeGeste = (gef, h) => { if (/traurig|weinen|muede|angst/.test(gef)) return h > .6 ? G[2] : null; const L = /wut|ruf|genervt|entschlossen/.test(gef) ? WG : G; return h < .22 && gef === 'neutral' ? null : L[Math.floor(h * 97) % L.length]; };
+export const redeGeste = (gef, h) => { if (/traurig|weinen|muede|angst/.test(gef)) return h > .7 ? G[2] : null; const L = /wut|ruf|genervt|entschlossen/.test(gef) ? WG : G; return h < (/neutral|laecheln|ernst/.test(gef) ? .42 : .2) ? null : L[Math.floor(h * 97) % L.length]; };
 /** Haltung je Gefuehl: Zusatzdrehungen in Grad auf Rumpf und Kopf */
 export const HALTUNG = {
   froh: { chest: [-3, 0, 0], head: [-3, 0, 2] }, traurig: { spine: [4, 0, 0], chest: [5, 0, 0], neck: [6, 0, 0], head: [9, 0, 0], leftShoulder: [0, -5, -3], rightShoulder: [0, 5, 3] }, wut: { spine: [4, 0, 0], neck: [3, 0, 0], head: [2, 0, 0], leftShoulder: [0, -4, 5], rightShoulder: [0, 4, -5] }, ruf: { spine: [3, 0, 0], chest: [-3, 0, 0], head: [-4, 0, 0] }, staunen: { spine: [-3, 0, 0], head: [-2, 0, 0], leftShoulder: [0, 0, 5], rightShoulder: [0, 0, -5] }, verlegen: { neck: [5, 0, 0], head: [6, -7, 5], leftShoulder: [0, -6, 6], rightShoulder: [0, 6, -6] }, angst: { spine: [5, 0, 0], neck: [-2, 0, 0], leftShoulder: [0, -8, 11], rightShoulder: [0, 8, -11] }, muede: { spine: [6, 0, 0], chest: [4, 0, 0], neck: [5, 0, 0], head: [6, 0, 5] }, entschlossen: { chest: [-2, 0, 0], neck: [3, 0, 0], head: [1, 0, 0] }, genervt: { head: [-3, 0, -7], neck: [0, 0, -3] }, frech: { head: [-2, 0, 6], spine: [0, 0, -2] }, laecheln: { head: [0, 0, 2] }, schmerz: { spine: [6, 0, 0], neck: [6, 0, 0], head: [6, 0, 4], leftShoulder: [0, -6, 8], rightShoulder: [0, 6, -8] }, verliebt: { neck: [0, 0, 3], head: [-3, 0, 7] },
