@@ -79,8 +79,19 @@
   <div class="join"><input id="code" readonly aria-label="Code deiner Figur"><button type="button" class="act" id="copy">Kopieren</button></div>
   <div class="join"><input id="codeIn" placeholder="Code einfügen" aria-label="Code einfügen" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="act" id="paste">Laden</button></div>
   <p class="hint" id="codeMsg" role="status"></p>
+  <h3>Läuft es rund?</h3>
+  <button type="button" class="act wide" id="test"><span>Gerätetest starten</span></button>
+  <p class="hint">Formt, springt und fotografiert rund 12 Sekunden lang und zeigt, wie flüssig das auf deinem Gerät läuft.</p>
   <claude-share hidden><button type="button" class="act wide">Seite teilen</button></claude-share>
   <p class="hint credit">Grundmodelle, Gesichter und Haare stammen aus den VRoid-Beispielmodellen von pixiv (CC0) und wurden stark umgebaut. 3D mit three.js. Gesichtserkennung im Live-Modus: MediaPipe von Google (Apache-Lizenz 2.0), läuft nur auf deinem Gerät. Verbindung zu den AirPods: PeerJS und qrcode-generator (beide MIT-Lizenz). Die Mund-Erkennung ist mit Messungen aus <a href="https://doi.org/10.5281/zenodo.8142332" target="_blank" rel="noopener">EarSet</a> trainiert (Montanari u. a. 2023, CC BY 4.0).</p>
+</dialog>
+<dialog id="testD" aria-labelledby="testH">
+  <div class="dh"><h2 id="testH" tabindex="-1" autofocus>Gerätetest</h2><button type="button" class="ic shut" aria-label="Schließen"></button></div>
+  <p id="testS"></p>
+  <ul id="testR"></ul>
+  <button type="button" class="act main wide" id="testC">Ergebnis kopieren</button>
+  <textarea id="testT" readonly hidden aria-label="Ergebnis als Text"></textarea>
+  <p class="hint" id="testM" role="status"></p>
 </dialog>
 <script type="module" src="js/app.js"></script>
 </body>

@@ -1,0 +1,17 @@
+// Geraetetest: zieht, springt, zieht um und fotografiert ein paar Sekunden lang und misst dabei jedes Bild. Nichts davon verlaesst das Geraet.
+const lauf = (ms, stop, fn) => new Promise((ok) => { const l = []; let t0 = 0, lt = 0; const step = (t) => { if (stop()) return ok(l); if (!t0) { t0 = lt = t; fn?.(0); } else { l.push(t - lt); lt = t; if (t - t0 >= ms) return ok(l); fn?.((t - t0) / ms); } requestAnimationFrame(step); }; requestAnimationFrame(step); });
+const mess = (l) => { const s = l.slice().sort((a, b) => a - b), sum = s.reduce((a, b) => a + b, 0); return { mitte: s[s.length >> 1] || 0, bps: l.length ? 1000 * l.length / sum : 0, max: s[s.length - 1] || 0 }; };
+const URTEIL = ['flüssig', 'kleine Ruckler', 'ruckelt'];
+/** p: Zustand der Figur (bleibt unveraendert), sag(Text, Anteil), stop(): abgebrochen? Liefert null bei Abbruch */
+export async function pruefe({ stage, p, sag, stop }) {
+  const f = stage.fig, R = [], q = (o) => f.apply({ ...p, ...o }, false, true), k0 = p.chibi, note = (l) => { const m = mess(l), a = m.bps / ziel; return { ...m, stufe: a > .75 && m.max < 130 ? 0 : a > .4 && m.max < 320 ? 1 : 2 }; };
+  sag('Ruhig stehen', .02); await lauf(500, stop); const r = await lauf(1300, stop); if (stop()) return null; const ruhe = mess(r), basis = 1000 / ruhe.mitte, eng = ruhe.mitte > 30 && ruhe.mitte < 37 && ruhe.max < 60, ziel = eng ? 30 : 60; /* eng: das Geraet gibt selbst nur 30 Bilder her */ R.push({ n: 'Ruhig stehen', ...note(r), wert: 'bps' });
+  sag('Körper formen', .15); const s = await lauf(4000, stop, (k) => q({ chibi: Math.round(k0 + ((k < .5 ? 100 : 0) - k0) * Math.abs(Math.sin(k * Math.PI * 2))) })); if (stop()) return null; R.push({ n: 'Körper formen', ...note(s), wert: 'bps' });
+  sag('Springen mit Umhang', .5); q({ over: 'umhang' }); await lauf(450, stop); f.setMove('salto', { loop: true }); const m = await lauf(3200, stop); f.setMove(null); if (stop()) return null; R.push({ n: 'Springen mit Umhang', ...note(m.slice(2)), wert: 'bps' });
+  sag('Umziehen', .78); const W = [{ gh: 'hase' }, { gb: 'engel' }, { over: 'ohne', waistw: 'mantel' }, { gw: 'gross' }, { gh: 'krone', over: 'umhang' }, {}]; let i = -1; const u = await lauf(2400, stop, (k) => { const j = Math.min(W.length - 1, Math.floor(k * W.length)); if (j !== i) q(W[(i = j)]); }); if (stop()) return null; const um = mess(u); R.push({ n: 'Umziehen', ...um, stufe: um.max < 130 ? 0 : um.max < 320 ? 1 : 2, wert: 'max' });
+  sag('Foto machen', .96); await lauf(120, stop); const t = performance.now(); stage.photo(1080, 1440, { lines: false }).getContext('2d').getImageData(0, 0, 1, 1); const d = performance.now() - t; R.push({ n: 'Foto machen', max: d, stufe: d < 700 ? 0 : d < 1800 ? 1 : 2, wert: 'max' });
+  return { R, takt: basis, eng, stufe: Math.max(...R.map((x) => x.stufe)) };
+}
+export const zahl = (x) => (x.wert === 'bps' ? Math.round(x.bps) + ' Bilder/s, längstes ' + Math.round(x.max) + ' ms' : 'höchstens ' + Math.round(x.max) + ' ms'), urteil = (n) => URTEIL[n];
+/** Zum Weitergeben: nur Tempo und Geraeteart, nichts ueber die Figur */
+export const text = (e, dpr) => ['Karada Gerätetest: ' + urteil(e.stufe), ...e.R.map((x) => x.n + ': ' + urteil(x.stufe) + ' (' + zahl(x) + ')'), 'Bildtakt ' + Math.round(e.takt) + '/s, Schärfe ' + dpr.toFixed(2).replace('.', ',') + ' von ' + Math.min(2, devicePixelRatio).toFixed(2).replace('.', ',') + ', Bildschirm ' + screen.width + ' × ' + screen.height, navigator.userAgent].join('\n');
