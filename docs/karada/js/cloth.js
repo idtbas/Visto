@@ -34,9 +34,11 @@ export class Sheet {
   }
   /** starr um die Hochachse durch (cx, cz) mitdrehen */
   carry(co, si, cx, cz) { for (const a of [this.x, this.p]) for (let q = 0; q < a.length; q += 3) { const X = a[q] - cx, Z = a[q + 2] - cz; a[q] = cx + X * co + Z * si; a[q + 2] = cz - X * si + Z * co; } }
+  /** starr um einen Punkt mitdrehen (Ueberschlag) */
+  tilt(q, c) { const v = this.tv ??= new THREE.Vector3(); for (const a of [this.x, this.p]) for (let i = 0; i < a.length; i += 3) { v.set(a[i], a[i + 1], a[i + 2]).sub(c).applyQuaternion(q).add(c); a[i] = v.x; a[i + 1] = v.y; a[i + 2] = v.z; } }
   /** cols: [ax,ay,az,bx,by,bz,ra,rb] in Weltkoordinaten */
   step(dt, pins, cols, o) {
-    this.s = o.scale; if (this.fresh) { this.init(pins, o.dir); this.py = null; } if (this.closed) { let y = 0; for (const q of pins) y += q.y / this.nx; const d = (y - (this.py ?? y)); this.py = y; for (let i = this.nx * 3 + 1; i < this.x.length; i += 3) { const e = d * (1 - .5 * (i / 3 / this.nx | 0) / (this.ny - 1)); this.x[i] += e; this.p[i] += e; } } /* Rock: das Auf und Ab der Huefte kommt nur gedaempft an */ const { x, p, nx, ny, c, nr } = this, n = nx * ny, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .034) / sub, s = o.scale; if (h <= 0) return;
+    this.s = o.scale; if (this.fresh) { this.init(pins, o.dir); this.py = null; } if (o.bob) { let y = 0; for (const q of pins) y += q.y / this.nx; const d = (y - (this.py ?? y)); this.py = y; for (let i = this.nx * 3 + 1; i < this.x.length; i += 3) { const e = d * (1 - .5 * (i / 3 / this.nx | 0) / (this.ny - 1)); this.x[i] += e; this.p[i] += e; } } /* Rock, Mantel und Schal: das Auf und Ab des Koerpers kommt nur gedaempft an */ const { x, p, nx, ny, c, nr } = this, n = nx * ny, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .034) / sub, s = o.scale; if (h <= 0) return;
     for (let st = 0; st < sub; st++) {
       this.normalsCoarse(); const g = -9.8 * o.grav * h * h, dm = Math.pow(.972, h * 90), cd = 1.7 * o.light, ct = (o.air || 0) * 1.5 * h * h;
       for (let i = nx; i < n; i++) { const q = i * 3; let vx = (x[q] - p[q]) * dm, vy = (x[q + 1] - p[q + 1]) * dm, vz = (x[q + 2] - p[q + 2]) * dm; const mx = .055 * s * (h * 60); const vl = Math.hypot(vx, vy, vz); if (vl > mx) { const k = mx / vl; vx *= k; vy *= k; vz *= k; }
@@ -46,6 +48,7 @@ export class Sheet {
         for (let k = 0; k < c.length; k++) { const [a, b, L, w, pin] = c[k], i = a * 3, j = b * 3; const dx = x[j] - x[i], dy = x[j + 1] - x[i + 1], dz = x[j + 2] - x[i + 2], l = Math.hypot(dx, dy, dz) || 1e-6; let f = (l - L * s) / l * w; if (w < .5 && f < 0 && w !== .35) f *= .6; if (pin) { x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } else { f *= .5; x[i] += dx * f; x[i + 1] += dy * f; x[i + 2] += dz * f; x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } }
         if (it > 2) this.collide(cols, o);
       }
+      if (o.hip && o.up > .35) { const k = Math.min(1, (o.up - .35) * 2.5) * .5; for (let i = nx; i < n; i++) { const q = i * 3 + 1, e = x[q] - pins[i % nx].y - .02 * s; if (e > 0) { x[q] -= e * k; p[q] += (x[q] - p[q]) * k; } } } // aufrecht weht Stoff um die Huefte hoechstens waagerecht
       if (o.behind) { let cx = 0, cz = 0; for (const q of pins) { cx += q.x / nx; cz += q.z / nx; } const D = o.dir, mg = lerp(.13, .04, o.air || 0) * s, k = lerp(.12, .5, o.air || 0); for (let i = nx * 2; i < n; i++) { const q = i * 3, e = (x[q] - cx) * D.x + (x[q + 2] - cz) * D.z + mg; if (e < 0) { x[q] -= D.x * e * k; x[q + 2] -= D.z * e * k; } } } // ein Umhang bleibt hinter der Figur
       for (let i = nx; i < n; i++) { const q = i * 3; if (x[q + 1] < .012 * s) { x[q + 1] = .012 * s; p[q] += (x[q] - p[q]) * .5; p[q + 2] += (x[q + 2] - p[q + 2]) * .5; } } // Boden mit Reibung
     }

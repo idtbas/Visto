@@ -4,7 +4,7 @@ import { Sheet, Spring } from './cloth.js';
 import { U, toon, outline, hex, shades } from './look.js';
 import { ss, gs, clamp, lerp } from './shape.js';
 import { BOTTOMS } from './wear.js';
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), t1 = V(), t2 = V(), t3 = V();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), t1 = V(), t2 = V(), t3 = V(), tq = new THREE.Quaternion(), tq0 = new THREE.Quaternion();
 
 export class Physics {
   constructor(fig, scene) {
@@ -88,6 +88,8 @@ export class Physics {
     const cl = p.clothS / 100, H = U.uHem.value, hz = lerp(3.4, 1.7, cl), mh = lerp(.008, .034, cl) * s, push = V(W.x * 16 * cl, (1 - g) * 5, W.z * 16 * cl); push.y += W.y * 18 * cl; [['hips', 0, .05, 0], ['leftUpperArm', .16, 0, 0], ['rightUpperArm', -.16, 0, 0], ['leftLowerLeg', 0, 0, 0], ['rightLowerLeg', 0, 0, 0]].forEach(([b, x, y, z], i) => H[i].copy(this.hem[i].step(on(b, x, y, z, t1), hz, .24, dt, mh, push))); U.uWind.value.set(W.x, 0, W.z, Math.min(.007, .0045 * this.str) * s * (.4 + cl));
     // Kapseln in die Welt
     this.caps.forEach((c, i) => { const m = bm[c.a].matrixWorld, w = this.capW[i]; t1.copy(c.A).applyMatrix4(m); t2.copy(c.E).applyMatrix4(m); w[0] = t1.x; w[1] = t1.y; w[2] = t1.z; w[3] = t2.x; w[4] = t2.y; w[5] = t2.z; w[6] = c.ra * s; w[7] = c.rb * s; const x = this.capX[i], th = c.limb === 'UpperLeg', low = i < 3 ? .035 : th ? .04 : c.limb === 'LowerLeg' ? .03 : 0; x.set(w); x[6] += low * s; x[7] += (th ? .095 : low) * s; });
-    for (const id in this.sheets) { const c = this.sheets[id]; for (const e of c.pins) { e.x.set(0, 0, 0); for (const [j, w] of e.w) e.x.addScaledVector(t1.copy(e.p).applyMatrix4(M(j)), w); } const dir = c.dir && t3.copy(c.dir).applyAxisAngle(t2.set(0, 1, 0), f.root.rotation.y); c.sh.step(dt, c.pins.map((e) => e.x), c.wide ? this.capX : this.capW, { margin: c.m0, scale: s, grav: g * lerp(1.25, .75, cl), light: lerp(.5, 1.6, cl), wind: { x: W.x * 6.5, y: this.str * .5 + W.y * 15, z: W.z * 6.5 }, t: this.t, dir, air: Math.min(1, f.rig.air), behind: id === 'umhang' }); }
+    for (const id in this.sheets) { const c = this.sheets[id]; for (const e of c.pins) { e.x.set(0, 0, 0); for (const [j, w] of e.w) e.x.addScaledVector(t1.copy(e.p).applyMatrix4(M(j)), w); } { // Kippt der Koerper schneller, als Stoff faellt (Salto), geht der Ueberschuss starr mit
+        const top = c.col === 'over', e = bm[B[top ? 'upperChest' : 'hips']].matrixWorld.elements, u = t1.set(e[4], e[5], e[6]).normalize(); c.hip = !top; if (c.up && !c.sh.fresh) { const an = c.up.angleTo(u), lim = 3.5 * Math.min(dt, .034); if (an > lim) c.sh.tilt(tq.setFromUnitVectors(c.up, u).slerp(tq0, lim / an), t2.set(e[12], e[13], e[14])); } (c.up ??= V()).copy(u); }
+      const dir = c.dir && t3.copy(c.dir).applyAxisAngle(t2.set(0, 1, 0), f.root.rotation.y); c.sh.step(dt, c.pins.map((e) => e.x), c.wide ? this.capX : this.capW, { margin: c.m0, scale: s, grav: g * lerp(1.25, .75, cl), light: lerp(.5, 1.6, cl), wind: { x: W.x * 6.5, y: this.str * .5 + W.y * (c.hip ? 10 : 15) * (c.hip ? .75 + .25 * Math.sin(this.t * 6.1) : 1), z: W.z * 6.5 }, t: this.t, dir, air: Math.min(1, f.rig.air), behind: id === 'umhang', hip: c.hip, bob: id !== 'umhang', up: c.up.y }); }
   }
 }
