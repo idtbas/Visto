@@ -61,6 +61,9 @@ void main(){
   vRest=rest;
   #endif
   gl_Position=projectionMatrix*viewMatrix*w;
+  #if defined(SHEET)&&!defined(OUT)
+  if(def<.5){ vec3 e=normalize(uCam-w.xyz); vec4 c=projectionMatrix*viewMatrix*vec4(w.xyz+e*uPush*smoothstep(.02,.30,dot(vN,e)),1.); gl_Position.z=c.z/c.w*gl_Position.w; } // Aussenseite liegt immer ueber dem, was darunter steckt
+  #endif
   #ifdef PUSH
   gl_Position.z-=uPush*gl_Position.w*.0001; 
   #endif

@@ -1,7 +1,7 @@
 // Stoffsimulation (Position Based Dynamics) fuer Umhang, Schal, Rock und Mantel.
 // Ein Gitter aus Massepunkten: Laengen bleiben erhalten, Koerperkapseln stossen ab, Wind drueckt auf die Flaeche.
 import * as THREE from './three.module.min.js';
-const SUB = 3; // Feinheit der gezeichneten Flaeche je Masche
+const lerp = (a, b, t) => a + (b - a) * t, SUB = 3; // Feinheit der gezeichneten Flaeche je Masche
 
 export class Sheet {
   /** nx x ny Punkte; closed: Ring (Rock); width(j), drop: Ruhemasse in Metern */
@@ -36,14 +36,15 @@ export class Sheet {
   step(dt, pins, cols, o) {
     this.s = o.scale; if (this.fresh) this.init(pins, o.dir); const { x, p, nx, ny, c, nr } = this, n = nx * ny, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .034) / sub, s = o.scale; if (h <= 0) return;
     for (let st = 0; st < sub; st++) {
-      this.normalsCoarse(); const g = -9.8 * o.grav * h * h, dm = Math.pow(.972, h * 90), cd = 1.7 * o.light;
+      this.normalsCoarse(); const g = -9.8 * o.grav * h * h, dm = Math.pow(.972, h * 90), cd = 1.7 * o.light, ct = (o.air || 0) * 1.5 * h * h;
       for (let i = nx; i < n; i++) { const q = i * 3; let vx = (x[q] - p[q]) * dm, vy = (x[q + 1] - p[q + 1]) * dm, vz = (x[q + 2] - p[q + 2]) * dm; const mx = .055 * s * (h * 60); const vl = Math.hypot(vx, vy, vz); if (vl > mx) { const k = mx / vl; vx *= k; vy *= k; vz *= k; }
-        const gust = 1 + .55 * Math.sin(o.t * 5.1 + x[q + 1] * 7 + x[q] * 5) + .3 * Math.sin(o.t * 11.3 + x[q] * 13); const wx = o.wind.x * gust - vx / h, wy = (o.wind.y || 0) - vy / h, wz = o.wind.z * gust - vz / h, d = (nr[q] * wx + nr[q + 1] * wy + nr[q + 2] * wz) * cd * h * h; p[q] = x[q]; p[q + 1] = x[q + 1]; p[q + 2] = x[q + 2]; const lim = .02 * s, dd = Math.max(-lim, Math.min(lim, d)); x[q] += vx + nr[q] * dd; x[q + 1] += vy + g + nr[q + 1] * dd; x[q + 2] += vz + nr[q + 2] * dd; }
+        const gust = 1 + .55 * Math.sin(o.t * 5.1 + x[q + 1] * 7 + x[q] * 5) + .3 * Math.sin(o.t * 11.3 + x[q] * 13); const wx = o.wind.x * gust - vx / h, wy = (o.wind.y || 0) - vy / h, wz = o.wind.z * gust - vz / h, d = (nr[q] * wx + nr[q + 1] * wy + nr[q + 2] * wz) * cd * h * h; p[q] = x[q]; p[q + 1] = x[q + 1]; p[q + 2] = x[q + 2]; const lim = .02 * s, dd = Math.max(-lim, Math.min(lim, d)); x[q] += vx + nr[q] * dd + o.wind.x * gust * ct; x[q + 1] += vy + g + nr[q + 1] * dd + (o.wind.y || 0) * ct; x[q + 2] += vz + nr[q + 2] * dd + o.wind.z * gust * ct; }
       for (let i = 0; i < nx; i++) { const q = i * 3; p[q] = x[q]; p[q + 1] = x[q + 1]; p[q + 2] = x[q + 2]; x[q] = pins[i].x; x[q + 1] = pins[i].y; x[q + 2] = pins[i].z; }
       for (let it = 0; it < 5; it++) {
         for (let k = 0; k < c.length; k++) { const [a, b, L, w, pin] = c[k], i = a * 3, j = b * 3; const dx = x[j] - x[i], dy = x[j + 1] - x[i + 1], dz = x[j + 2] - x[i + 2], l = Math.hypot(dx, dy, dz) || 1e-6; let f = (l - L * s) / l * w; if (w < .5 && f < 0 && w !== .35) f *= .6; if (pin) { x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } else { f *= .5; x[i] += dx * f; x[i + 1] += dy * f; x[i + 2] += dz * f; x[j] -= dx * f; x[j + 1] -= dy * f; x[j + 2] -= dz * f; } }
         if (it > 2) this.collide(cols, o);
       }
+      if (o.behind) { let cx = 0, cz = 0; for (const q of pins) { cx += q.x / nx; cz += q.z / nx; } const D = o.dir, mg = lerp(.13, .04, o.air || 0) * s, k = lerp(.12, .5, o.air || 0); for (let i = nx * 2; i < n; i++) { const q = i * 3, e = (x[q] - cx) * D.x + (x[q + 2] - cz) * D.z + mg; if (e < 0) { x[q] -= D.x * e * k; x[q + 2] -= D.z * e * k; } } } // ein Umhang bleibt hinter der Figur
       for (let i = nx; i < n; i++) { const q = i * 3; if (x[q + 1] < .012 * s) { x[q + 1] = .012 * s; p[q] += (x[q] - p[q]) * .5; p[q + 2] += (x[q + 2] - p[q + 2]) * .5; } } // Boden mit Reibung
     }
     this.draw();
