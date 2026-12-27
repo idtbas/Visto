@@ -50,7 +50,7 @@ export function roadMat() {
     float ln(float x,float c,float w){float d=abs(x-c),f=max(fwidth(x),.003);return clamp((w*.5-d)/f+.5,0.,1.)*min(1.,w/f);}
     float da(float v,float on,float per){float f=max(fwidth(v),.003);if(f>per*.5)return on/per;float p=fract(v/per)*per;return clamp(p/f,0.,1.)*clamp((on-p)/f+.5,0.,1.);}`,
   `float u=vR.x,v=vR.y,hw=vR.z;int k=int(vR.w+.5);vec4 n1=texture2D(tN,vL.xz*.9),n2=texture2D(tN,vL.xz*.06),n3=texture2D(tN,vL.xz*.013);float dist=length(vViewPosition);float nr=1.-smoothstep(8.,60.,dist);
-   vec3 c=vec3(.112,.112,.113)*(.78+.5*n3.b+.22*n2.g);c*=mix(1.,.62+.76*n1.r,nr*.8);float mk=0.;float jn=min(vJ.x,vJ.y);float ok=smoothstep(-.05,.15,jn);
+   vec3 c=vec3(.116,.111,.106)*(.78+.5*n3.b+.22*n2.g);c*=mix(1.,.62+.76*n1.r,nr*.8);float mk=0.;float jn=min(vJ.x,vJ.y);float ok=smoothstep(-.05,.15,jn);
    if(k<=5||k==14){
      float crack=(1.-smoothstep(.0,.35,n2.a))*step(.52,n3.g)*nr;c*=1.-.45*crack;float patchy=smoothstep(.60,.62,n3.g);c*=1.-.16*patchy;
      if(k==1){mk=ln(u,0.,.12)*da(v,3.,9.)*ok;}
