@@ -2,18 +2,18 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Achtzylinder zum Anhören</title>
-<meta name="claude:search" content="Klangsimulation eines sportlichen V8-Motors. Der Ton entsteht live aus der berechneten Gasströmung in Zylindern, Krümmern, Schalldämpfern und Ansaugung. Man gibt Gas, fährt, setzt das Mikrofon frei um und in das Auto, hört über Kunstkopf, Studiomikrofone oder Handy, bringt es zum Übersteuern baut Auspuffanlage, Krümmer und Kurbelwelle um, klemmt Zündkerzen ab und löst Fehlzündungen aus. Draufsicht und Seitenansicht des Wagens mit Rohren.">
+<title>Motoren zum Anhören</title>
+<meta name="claude:search" content="Klangsimulation zweier Motoren: sportlicher V8 und Audi A6 4F 3.0 TDI. Der Ton entsteht live aus der berechneten Gasströmung in Zylindern, Rohren, Dämpfern, Lader und Ansaugung. Man gibt Gas, fährt, setzt das Mikrofon frei um und in das Auto, hört über Kunstkopf, Studiomikrofone oder Handy, bringt es zum Übersteuern, baut Auspuffanlage, Krümmer und Kurbelwelle um, klemmt Zündkerzen oder Injektoren ab, löst Fehlzündungen aus und ändert die Voreinspritzung. Draufsicht und Seitenansicht des Wagens mit Rohren.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="css/app.css">
 <link rel="modulepreload" href="js/klang.js">
-<link rel="modulepreload" href="js/kern.js">
 </head>
 <body>
 <main id="app">
   <section id="buehne" aria-label="Wagen von oben und von der Seite mit Mikrofon">
     <canvas id="bild" tabindex="0" role="application" aria-label="Mikrofon verschieben: ziehen oder Pfeiltasten. Obere Hälfte Draufsicht, untere Hälfte Seitenansicht für die Höhe."></canvas>
     <div id="oben">
+      <div class="wahl" id="motorwahl" role="group" aria-label="Motor"></div>
       <div class="wahl" id="zoom" role="group" aria-label="Ausschnitt"></div>
       <button class="kn nurklein" id="auf" aria-expanded="false">Einstellungen</button>
     </div>
@@ -35,22 +35,24 @@
       <p id="pegelText"></p>
     </div>
     <div class="blatt" id="b-auspuff" hidden>
-      <h2>Abgasanlage</h2><div class="wahl umbruch" id="anlage"></div><p id="anlageText"></p>
-      <div id="faecherK"><h2>Krümmer</h2><div class="wahl" id="faecher"></div><p id="faecherText"></p></div>
-      <div id="katK"><h2>Katalysatoren</h2><div class="wahl" id="kat"></div></div>
-      <div id="klappeK"><h2>Abgasklappen</h2><div class="wahl" id="klappe"></div></div>
+      <h2>Abgasanlage</h2><div class="wahl umbruch v8" id="anlage"></div><div class="wahl umbruch tdi" id="anlageD"></div><p id="anlageText"></p>
+      <div id="faecherK" class="v8"><h2>Krümmer</h2><div class="wahl" id="faecher"></div><p id="faecherText"></p></div>
+      <div id="katK" class="v8"><h2>Katalysatoren</h2><div class="wahl" id="kat"></div></div>
+      <div id="klappeK" class="v8"><h2>Abgasklappen</h2><div class="wahl" id="klappe"></div></div>
       <label class="regler"><span>Rohrweite <output></output></span><input type="range" id="weite" min=".8" max="1.4" step=".02"></label>
-      <label class="regler"><span>Länge der Krümmerrohre <output></output></span><input type="range" id="kruemmer" min=".5" max="1.6" step=".05"></label>
+      <label class="regler v8"><span>Länge der Krümmerrohre <output></output></span><input type="range" id="kruemmer" min=".5" max="1.6" step=".05"></label>
       <label class="regler" id="wolleK"><span>Dämmwolle in den Dämpfern <output></output></span><input type="range" id="wolle" min="0" max=".6" step=".01"></label>
-      <label class="schalter" id="xK"><input type="checkbox" id="x"> X-Verbindung zwischen den Strängen</label>
+      <label class="schalter v8" id="xK"><input type="checkbox" id="x"> X-Verbindung zwischen den Strängen</label>
     </div>
     <div class="blatt" id="b-motor" hidden>
-      <h2>Zündkerzen</h2><div id="kerzen" role="group" aria-label="Zündkerzen der acht Zylinder"></div><p>Tippen klemmt den Zylinder ab. Sein Gemisch geht unverbrannt in den Auspuff und zündet dort irgendwann.</p>
-      <label class="regler"><span>Zufällige Fehlzündungen <output></output></span><input type="range" id="ausfall" min="0" max=".5" step=".01"></label>
-      <label class="regler"><span>Schubknallen <output></output></span><input type="range" id="knall" min="0" max="1" step=".05"></label>
-      <h2>Drehzahlbegrenzer</h2><div class="wahl" id="hart"></div><p id="hartText"></p>
-      <label class="regler"><span>Greift bei <output></output></span><input type="range" id="grenze" min="2500" max="8600" step="50"></label>
-      <h2>Kurbelwelle</h2><div class="wahl" id="kurbel"></div><p id="kurbelText"></p>
+      <h2 class="v8">Zündkerzen</h2><h2 class="tdi">Injektoren</h2><div id="kerzen" role="group" aria-label="Zylinder"></div><p class="v8">Tippen klemmt den Zylinder ab. Sein Gemisch geht unverbrannt in den Auspuff und zündet dort irgendwann.</p><p class="tdi">Tippen steckt den Injektor ab. Der Zylinder verdichtet nur noch Luft, der Motor schüttelt sich.</p>
+      <div class="tdi"><h2>Voreinspritzung</h2><div class="wahl umbruch" id="vor"></div><p id="vorText"></p></div>
+      <label class="regler v8"><span>Zufällige Fehlzündungen <output></output></span><input type="range" id="ausfall" min="0" max=".5" step=".01"></label>
+      <label class="regler v8"><span>Schubknallen <output></output></span><input type="range" id="knall" min="0" max="1" step=".05"></label>
+      <h2>Drehzahlbegrenzer</h2><div class="wahl v8" id="hart"></div><p id="hartText" class="v8"></p>
+      <label class="regler"><span>Greift bei <output></output></span><input type="range" id="grenze" min="2000" max="8600" step="50"></label>
+      <div class="v8"><h2>Kurbelwelle</h2><div class="wahl" id="kurbel"></div><p id="kurbelText"></p></div>
+      <div class="tdi"><h2>Gerade eben</h2><dl id="laderText"></dl></div>
       <button class="kn" id="serie">Alles zurück auf Serie</button>
     </div>
     <div class="blatt" id="b-ort" hidden>
@@ -66,13 +68,13 @@
     <div id="mitte">
       <div class="wahl" id="modus"></div>
       <div id="gaenge" class="wahl" hidden></div>
-      <label class="regler" id="pruefR" hidden><span>Drehzahl gehalten <output></output></span><input type="range" id="pruefN" min="900" max="8200" step="50"></label>
+      <label class="regler" id="pruefR" hidden><span>Drehzahl gehalten <output></output></span><input type="range" id="pruefN" min="850" max="8200" step="50"></label>
       <label class="schalter" id="haltenR"><input type="checkbox" id="halten"> Gas stehen lassen</label>
     </div>
     <div id="uhr">
       <div id="n"><b>0</b><span>/min</span></div>
       <div class="band" id="nBand"><i></i></div>
-      <div id="neben"><span id="v"></span><span id="moment"></span></div>
+      <div id="neben"><span id="v"></span><span id="moment"></span><span id="lade"></span></div>
     </div>
     <div id="schall">
       <div id="db"><b>–</b><span>dB(A) am Mikrofon</span></div>

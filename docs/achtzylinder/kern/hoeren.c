@@ -2,6 +2,12 @@
 #include "ohr.h"
 #define LV 65536
 #define BL 128
+#ifndef KABMOTOR
+#define KABMOTOR .45f         // wie viel Motorgeräusch durch die Spritzwand kommt
+#endif
+#ifndef KASTEN
+#define KASTEN { -2.2f, -.86f, .20f }, { 2.12f, .86f, 1.22f } // Wagenkörper, hinten rechts unten bis vorn links oben
+#endif
 static f linie[6][LV]; static int lp_;                     // Quellen: Endrohr rechts (Zylinder 1-4), links (5-8), Ansaugung, Motorblock, Innenraum hinten, vorn
 typedef struct { int q; f d0[2], d1[2], g0[2], g1[2], k, z[2]; f h[2][64], alt[2][64]; int an; } Weg;
 static Weg weg[28]; static int nWeg;
@@ -17,7 +23,7 @@ static f roh[4];
 static void kabineStart(void) { static const f h[6] = { 71, 118, 142, 186, 236, 305 }; for (int k = 0; k < 6; k++) { f w = 2*PI*h[k]/fs, d = ex(-w*.08f); kabR[k] = (Reso){ 2*d*cosinus(w), -d*d, w*w, 0, 0 }; } }
 
 static f imWagen(f x0, f y0, f z0, f x1, f y1, f z1) { // Länge des Schallwegs, die durch den Wagenkörper führt
-  const f lo[3] = { -2.2f, -.86f, .20f }, hi[3] = { 2.12f, .86f, 1.22f }; f a[3] = { x0, y0, z0 }, b[3] = { x1 - x0, y1 - y0, z1 - z0 }, t0 = 0, t1 = 1;
+  static const f ka[2][3] = { KASTEN }; const f *lo = ka[0], *hi = ka[1]; f a[3] = { x0, y0, z0 }, b[3] = { x1 - x0, y1 - y0, z1 - z0 }, t0 = 0, t1 = 1;
   for (int k = 0; k < 3; k++) { f d = betrag(b[k]) < 1e-5f ? 1e-5f : b[k], p_ = (lo[k] - a[k])/d, q = (hi[k] - a[k])/d; if (p_ > q) { f h = p_; p_ = q; q = h; } t0 = maxi(t0, p_); t1 = mini(t1, q); }
   return t1 > t0 ? (t1 - t0)*wurzel(b[0]*b[0] + b[1]*b[1] + b[2]*b[2]) : 0;
 }
@@ -71,7 +77,7 @@ static void wege(int laenge) {
 // Schallquellen des Innenraums je Abtastwert: Karosserie dämmt, Hohlraum dröhnt je nach Sitzplatz
 static void kabine(void) {
   f x = roh[0] + roh[1], i = roh[2]; const f c1 = 1 - ex(-2*PI*210/fs), c2 = 1 - ex(-2*PI*950/fs), c3 = 1 - ex(-2*PI*1700/fs);
-  kaLP[0] += (x - kaLP[0])*c1; kaLP[1] += (kaLP[0] - kaLP[1])*c1; kaLP[2] += (i - kaLP[2])*c2; kaLP[3] += (kaLP[2] - kaLP[3])*c2; kaLP[4] += (roh[3]*.45f - kaLP[4])*c3; kaLP[5] += (x - kaLP[5])*c2;
+  kaLP[0] += (x - kaLP[0])*c1; kaLP[1] += (kaLP[0] - kaLP[1])*c1; kaLP[2] += (i - kaLP[2])*c2; kaLP[3] += (kaLP[2] - kaLP[3])*c2; kaLP[4] += (roh[3]*KABMOTOR - kaLP[4])*c3; kaLP[5] += (x - kaLP[5])*c2;
   f an = kaLP[1]*.026f + kaLP[3]*.14f + kaLP[4]*.03f, xi = grenze((mikX + 1.3f)/2.5f, 0, 1), r0 = 0; static const f ord[6] = { 1, 2, 0, 3, 1, 4 };
   for (int k = 0; k < 6; k++) { Reso *q = &kabR[k]; f y = an*q->c + q->a*q->x + q->b*q->y; q->y = q->x; q->x = y; r0 += y*(k == 2 ? grenze(mikY/.7f, -1, 1) : cosinus(PI*ord[k]*xi)); }
   f v = tempo/30, w = zufall(); wiA[0][2] += (w - wiA[0][2])*.02f; wiA[1][2] += (wiA[0][2] - wiA[1][2])*.05f; f rollen = v*v*wiA[1][2]*2.0f;

@@ -1,15 +1,15 @@
-// Prüft den Rechenkern ohne Browser: Drehmoment, Leerlauf, Schub, Mikrofonpegel, Übersteuern, linkes und rechtes Ohr. Aufruf: node pruefen/motor.mjs
+// Prüft den Rechenkern ohne Browser: Drehmoment, Leerlauf, Schub, Mikrofonpegel, Übersteuern, linkes und rechtes Ohr. Aufruf: node pruefen/motor.mjs [1|2|3]
 import { readFile } from 'node:fs/promises'; import { NR } from '../js/klang.js';
-const datei = await readFile(new URL('../kern/motor.wasm', import.meta.url)), GRUND = { an: 1, wolle: .10, kruemmer: 1, kat: 1, knall: .35, wirbel: 3, zeit: 1, mx: -4.3, my: .4, mz: 1.15, auto: 1, pegel: 125, typ: 0 };
+const datei = await readFile(new URL('../kern/motor.wasm', import.meta.url)), diesel = await readFile(new URL('../kern/tdi.wasm', import.meta.url)), GRUND = { an: 1, wolle: .10, kruemmer: 1, kat: 1, knall: .35, wirbel: 3, zeit: 1, mx: -4.3, my: .4, mz: 1.15, auto: 1, pegel: 125, typ: 0 };
 let fehler = 0; const pruefe = (n, ok, w) => { console.log(ok ? 'ok  ' : 'FEHL', n, w); if (!ok) fehler++; };
-async function motor(ein, n, warm = true) {
-  const x = (await WebAssembly.instantiate(datei, {})).instance.exports, b = x.memory.buffer, f = new Float32Array(b, x.ein(), 48), setz = o => { for (const k in o) f[NR[k]] = o[k]; }; setz({ ...GRUND, ...ein }); x.start(48000, 1, 1);
+async function motor(ein, n, warm = true, kern = datei) {
+  const x = (await WebAssembly.instantiate(kern, {})).instance.exports, b = x.memory.buffer, f = new Float32Array(b, x.ein(), 48), setz = o => { for (const k in o) f[NR[k]] = o[k]; }; setz({ ...GRUND, ...ein }); x.start(48000, 1, 1);
   if (warm) { x.setze(5, 0); x.setze(3, 0); x.setze(1, n); } const aus = new Float32Array(b, x.aus(), 256), info = new Float32Array(b, x.info(), 64);
   return { setz, info, lauf(sek, tu) { for (let i = 0; i < sek*375; i++) { x.rechne(128); tu?.(info, aus, i/375); } }, x };
 }
-const teil_ = process.argv[2]; // 1: Grundprüfungen, 2: Abgasanlagen, Fehlzündungen und Räume, leer: alles
+const teil_ = process.argv[2]; // 1: V8 Grundprüfungen, 2: V8 Abgasanlagen, Fehlzündungen und Räume, 3: Diesel, leer: alles
 const mittel = async (ein, n, sek, wert, ab = 1) => { const m = await motor(ein, n); let s = 0, k = 0; m.lauf(sek, (i, a, t) => { if (t > ab) { s += wert(i, a); k++; } }); return s/k; };
-if (teil_ !== '2') {
+if (!teil_ || teil_ === '1') {
 // Vollgas auf dem Prüfstand; Werksangaben des Vorbilds: 430 Nm bei 5500, 309 kW bei 7800
 await Promise.all([[2500, 330, 420], [5500, 387, 473], [7800, 340, 416]].map(async ([n, a, b]) => { const M = await mittel({ modus: 2, pruefN: n, gas: 1 }, n, 3, i => i[4]); pruefe(`Drehmoment ${n}/min`, M > a && M < b, `${M.toFixed(0)} Nm, ${(M*n*Math.PI/3e4).toFixed(0)} kW`); }));
 { const m = await motor({}, 900); let a = 1e9, b = 0; m.lauf(9, (i, _, t) => { if (t > 5) { a = Math.min(a, i[0]); b = Math.max(b, i[0]); } }); pruefe('Leerlauf ruhig', a > 640 && b < 900, `${a.toFixed(0)} bis ${b.toFixed(0)}/min`); }
@@ -21,12 +21,24 @@ await Promise.all([[2500, 330, 420], [5500, 387, 473], [7800, 340, 416]].map(asy
 { let l = 0, r = 0; const m = await motor({ modus: 2, pruefN: 4000, gas: 1, mx: -2.3, my: 4, mz: 1.2 }, 4000); m.lauf(1.6, (i, a, t) => { if (t > .6) for (let k = 2; k < 256; k += 2) { l += (a[k] - a[k-2])**2; r += (a[k+1] - a[k-1])**2; } }); pruefe('Kunstkopf links vom Wagen: rechts lauter', r > 3*l, (10*Math.log10(r/l)).toFixed(1) + ' dB in den Höhen'); }
 { const m = await motor({ modus: 2, pruefN: 5000, gas: 1 }, 5000); m.lauf(.5); const t = performance.now(); m.lauf(2); console.log('     Rechenzeit', ((performance.now() - t)/20).toFixed(0), '% eines Kerns'); }
 }
-if (teil_ !== '1') {
+if (!teil_ || teil_ === '2') {
   const ANL = ['Serie', 'Sport', 'Rennen', 'Offene Rohre', 'Sidepipes', 'Offene Krümmer', 'Einzelrohre'], KAT = [1, 2, 0, 0, 0, 0, 0], FAE = [0, 0, 1, 2, 1, 1, 0], pegel = [];
   for (let a = 0; a < 7; a++) { const m = await motor({ modus: 2, pruefN: 5500, gas: 1, anlage: a, kat: KAT[a], faecher: FAE[a], knall: 1, my: 2.5 }, 5500); let M = 0, L = 0, k = 0, F = 0; m.lauf(2.2, (i, _, t) => { if (t > 1.2) { M += i[4]; L += i[32]; k++; } }); m.setz({ modus: 0, gas: 0 }); m.lauf(1.6, i => { F = Math.max(F, i[38], i[39]); }); pegel.push(L/k); pruefe(`Anlage ${ANL[a]}`, M/k > 370 && M/k < 480 && m.info[31] === 0, `${(M/k).toFixed(0)} Nm, ${(L/k).toFixed(0)} dB(A), Flamme im Schub ${F.toFixed(2)}`); }
   pruefe('Offene Rohre deutlich lauter als Serie', pegel[3] > pegel[0] + 6, (pegel[3] - pegel[0]).toFixed(1) + ' dB');
   { const lauf = async hart => { const m = await motor({ anlage: 2, kat: 0, faecher: 1, hart, grenze: 4500, knall: .5, gas: 1 }, 900); let s = 0, n = 0; m.lauf(3, (i, _, t) => { if (t > 1.5) { s = Math.max(s, i[33]); n = Math.max(n, i[0]); } }); return [s, n, m.info[31]]; }, w = await lauf(0), h = await lauf(1); pruefe('Begrenzer hält 4500/min', h[1] < 4850 && w[1] < 4850, `${w[1].toFixed(0)} weich, ${h[1].toFixed(0)} hart`); pruefe('Harter Begrenzer knallt', h[0] > w[0] + 4 && !h[2], `${h[0].toFixed(0)} statt ${w[0].toFixed(0)} dB Spitze`); }
   { const m = await motor({ anlage: 3, kat: 0, kerzen: 4 }, 900), z = []; m.lauf(5, (i, _, t) => { if (t > 2) z.push(i[33]); }); z.sort((a, b) => a - b); pruefe('Abgeklemmte Kerze: läuft weiter und knallt', m.info[0] > 500 && z.at(-1) > z[z.length >> 1] + 6 && !m.info[31], `${m.info[0].toFixed(0)}/min, ${z[z.length >> 1].toFixed(0)} dB, Knaller ${z.at(-1).toFixed(0)} dB`); }
   { const nach = async raum => { const m = await motor({ raum, gas: .6 }, 3000); m.lauf(1.5); m.setz({ gas: 0, an: 0 }); let e = 0, k = 0; m.lauf(1.2, (i, _, t) => { if (t > .1) { e += i[32]; k++; } }); return e/k; }, r = await Promise.all([0, 1, 2, 3].map(nach)); pruefe('Tiefgarage hallt am meisten', r[3] > r[0] + 1.5, r.map(x => x.toFixed(0)).join(' / ') + ' dB(A) beim Ausrollen'); }
+}
+if (!teil_ || teil_ === '3') { // Vorbild A6 3.0 TDI: 450 Nm von 1400 bis 3250/min, 171 kW bei 4000/min
+  const D = (ein, n, warm = true) => motor({ grenze: 4700, knall: 0, ...ein }, n, warm, diesel), nm = [];
+  for (const [n, a, b] of [[1400, 430, 470], [2000, 430, 470], [3250, 420, 465], [4000, 390, 425]]) { const m = await D({ modus: 2, pruefN: n, gas: 1 }, n); let M = 0, k = 0, P = 0; m.lauf(3.4, (i, _, t) => { if (t > 2.4) { M += i[4]; k++; P = Math.max(P, i[43]); } }); M /= k; pruefe(`Diesel ${n}/min`, M > a && M < b && P < 2.8 && !m.info[31], `${M.toFixed(0)} Nm, ${(M*n*Math.PI/3e4).toFixed(0)} kW, Ladedruck ${(P - 1).toFixed(2)} bar, Lader ${(m.info[42]).toFixed(0)} Tsd./min`); }
+  { const m = await D({}, 800); let a = 1e9, b = 0, L = 0, k = 0; m.lauf(10, (i, _, t) => { if (t > 5) { a = Math.min(a, i[0]); b = Math.max(b, i[0]); L += i[32]; k++; } }); pruefe('Diesel Leerlauf', a > 640 && b < 860, `${a.toFixed(0)} bis ${b.toFixed(0)}/min, ${m.info[17].toFixed(1)} mg je Hub, ${(L/k).toFixed(0)} dB(A) hinter dem Wagen`); }
+  { const m = await D({}, 0, false); m.lauf(4); pruefe('Diesel Kaltstart', m.info[0] > 780 && m.info[0] < 1150, m.info[0].toFixed(0) + '/min'); }
+  { const m = await D({}, 800); m.lauf(1); m.setz({ gas: 1 }); let h = 0; m.lauf(1.2, i => { h = Math.max(h, i[0]); }); m.setz({ gas: 0 }); let tief = 1e9; m.lauf(6, i => { tief = Math.min(tief, i[0]); }); pruefe('Diesel Gasstoß und Abregeln', h > 4500 && h < 4900 && tief > 560, `${h.toFixed(0)}, tiefster Wert ${tief.toFixed(0)}/min`); }
+  { const m = await D({ modus: 1 }, 800); m.lauf(1); m.setz({ gas: 1 }); let z = 0; m.lauf(9, (i, _, t) => { if (!z && i[3] > 100/3.6) z = t; }); pruefe('Diesel 0 auf 100 km/h', z > 6.5 && z < 8, z.toFixed(1) + ' s, Gang ' + m.info[2]); }
+  { const lauf = async vor => { const m = await D({ vor, mx: 1.78, my: .1, mz: 1.2 }, 760); let L = 0, k = 0; m.lauf(4, (i, _, t) => { if (t > 2) { L += i[32]; k++; } }); return L/k; }, a = await lauf(0), b = await lauf(3); pruefe('Ohne Voreinspritzung nagelt er', b > a + 4, `${a.toFixed(0)} gegen ${b.toFixed(0)} dB(A) über dem Motor`); }
+  { const lauf = async kerzen => { const m = await D({ kerzen }, 760); let a = 1e9, b = 0; m.lauf(5, (i, _, t) => { if (t > 2.5) { a = Math.min(a, i[0]); b = Math.max(b, i[0]); } }); return b - a; }, a = await lauf(0), b = await lauf(4); pruefe('Abgesteckter Injektor: läuft unrund', b > a*1.3, `Drehzahl schwankt um ${a.toFixed(0)}, dann ${b.toFixed(0)}/min`); }
+  const P = []; for (let anlage = 0; anlage < 4; anlage++) { const m = await D({ modus: 2, pruefN: 3500, gas: 1, anlage }, 3500); let L = 0, k = 0; m.lauf(1.8, (i, _, t) => { if (t > 1) { L += i[32]; k++; } }); P.push(L/k); if (m.info[31]) fehler++; } pruefe('Diesel Anlagen: Serie am leisesten', P[0] < P[1] && P[1] < P[2], P.map(x => x.toFixed(0)).join(' / ') + ' dB(A)');
+  { const m = await D({ modus: 2, pruefN: 4000, gas: 1 }, 4000); m.lauf(.5); const t = performance.now(); m.lauf(2); console.log('     Rechenzeit Diesel', ((performance.now() - t)/20).toFixed(0), '% eines Kerns'); }
 }
 process.exit(fehler ? 1 : 0);
