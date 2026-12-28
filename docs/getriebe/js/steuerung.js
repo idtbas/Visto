@@ -25,10 +25,11 @@ function reduziert(zu, frei, mitMotor) {
   frei.forEach((z, i) => { o[z] = k.PG[K.AN*frei.length+i]; });
   return RED[key] = o;
 }
+const WEICH = .85;
 const glatt = x => { x = Math.min(1, Math.max(0, x)); return x*x*x*(10 + x*(-15 + 6*x)); };
 const dglatt = x => x <= 0 || x >= 1 ? 0 : 30*x*x*(1 - x)*(1 - x);
 const HOCH = { D:[[0,1500],[.15,1650],[.3,2050],[.45,2700],[.6,3500],[.8,5000],[.95,6400],[1,6600]], S:[[0,2300],[.15,2700],[.3,3500],[.5,4800],[.75,6200],[1,6650]] };
-const RUNTER = { D:[[0,1020],[.15,1080],[.3,1300],[.45,1650],[.6,2150],[.8,2900],[.92,3600],[1,4250]], S:[[0,1450],[.15,1700],[.3,2200],[.5,2900],[.75,3700],[1,4300]] };
+const RUNTER = { D:[[0,1020],[.15,1080],[.3,1300],[.45,1650],[.6,2150],[.8,2800],[.92,3450],[1,3950]], S:[[0,1450],[.15,1700],[.3,2200],[.5,2900],[.75,3550],[1,3950]] };
 
 export class Steuerung {
   constructor(an) {
@@ -122,7 +123,8 @@ export class Steuerung {
     if (s.ph === 'fuellen') {
       const voll = this.fuell(s, dt);
       if (gG) this.mom(s.geht, Math.max(12, Tgeht*(s.art === 'G' ? 1.12 : 1.18) + 6));
-      if (voll) { phase(s.garage ? 'drehzahl' : s.art === 'K' ? 'moment' : 'loesen'); s.w0 = wi; s.T1 = 0; }
+      if (voll) { if (s.hoch && s.zug) { const nm = 1.875*(J.mot + WANDLER.Jp + J.tur + WANDLER.Jt)*Math.abs(wN - wi)/((this.wahl === 'S' || this.manuell ? 1.35 : WEICH)*Math.max(120, Math.abs(T))); s.td = Math.max(s.td, Math.min(.42, nm)*Math.min(1, this.tempo ?? 1)); }
+        phase(s.garage ? 'drehzahl' : s.art === 'K' ? 'moment' : 'loesen'); s.w0 = wi; s.T1 = 0; }
     }
     else if (s.ph === 'moment') { // Lastübernahme bei noch alter Übersetzung
       const u = Math.min(1, s.tp/s.tm), Tn = TonNeu*1.03 + 6; this.mom(s.kommt, Tn*u); s.T1 = Tn*u;
@@ -188,7 +190,7 @@ export class Steuerung {
     if (st > .04 && p > .1 && g < 8 && n < 5900 && am > .25 && am + (F(g+1) - F(g))/AUTO.m < .2) return;
     if (st > .04 && p > .3 && g > 1 && am < -.12 && IG[g-1]*wab*RPM < 5200) { this.schalte(g - 1); return; }
     if (n + vorh > no && g < 8 && this.x.auto.v > 2) {
-      const nn = IG[g+1]*wab*RPM; if (nn < nu*1.06) return;
+      const nn = IG[g+1]*wab*RPM; if (nn < nu*1.04) return;
       if (p < .02 && this.x.auto.steig < -.04) return;                 // bergab die Motorbremse behalten
       if (this.pf - p > .25 && this.x.auto.a > -1) { this.schalte(g + 1); return; }
       this.schalte(g + 1);

@@ -1,6 +1,7 @@
 // Diagramme auf Canvas: Schaltschrieb, Drehzahlplan, Kennlinien, Motor. Farben kommen aus dem CSS.
 import { K, SATZ, WELLEN } from './daten.js';
 import { kennlinie } from './wandler.js';
+import { VERSATZ } from './motor.js';
 import { IG } from './steuerung.js';
 const RPM = 30/Math.PI, BAR = 1e5;
 export const zahl = (x, n = 0) => (Math.abs(x) < .5*10**-n ? 0 : x).toLocaleString('de-DE', { minimumFractionDigits:n, maximumFractionDigits:n });
@@ -8,7 +9,7 @@ export const zahl = (x, n = 0) => (Math.abs(x) < .5*10**-n ? 0 : x).toLocaleStri
 export const FB = {}; // Farben
 export function farbenLesen(pal) { const c = getComputedStyle(document.documentElement); for (const n of ['flaeche','tinte','tinte2','linie','oel','schrift','bronze']) FB[n] = c.getPropertyValue('--' + n).trim(); FB.w = pal; }
 
-function flaeche(c) { const d = Math.min(3, devicePixelRatio || 1), b = c.clientWidth, h = c.clientHeight; if (!b || !h) return null; if (c.width !== Math.round(b*d) || c.height !== Math.round(h*d)) { c.width = Math.round(b*d); c.height = Math.round(h*d); } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, b, h); x.font = `500 13px ${FB.schrift}`; x.lineJoin = 'round'; return { x, b, h }; }
+function flaeche(c) { const d = Math.min(3, devicePixelRatio || 1), b = c.clientWidth, h = c.clientHeight; if (!b || !h) return null; if (c.width !== Math.round(b*d) || c.height !== Math.round(h*d)) { c.width = Math.round(b*d); c.height = Math.round(h*d); } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, b, h); x.font = `500 13px ${FB.schrift}`; x.lineJoin = 'round'; x.lineWidth = 1; x.setLineDash([]); x.globalAlpha = 1; return { x, b, h }; }
 function stufen(a, b, n = 3) { const s = (b - a)/n, p = 10**Math.floor(Math.log10(s)), q = [1,2,2.5,5,10].find(f => f*p >= s)*p, o = []; for (let v = Math.ceil(a/q - 1e-9)*q; v <= b + 1e-9; v += q) o.push(Math.abs(v) < 1e-9 ? 0 : v); return o; }
 
 // ---------- Messschrieb ----------
@@ -81,15 +82,16 @@ export function wandlerbild(c, a, st) {
 }
 
 // ---------- Motor: Zylinderdruck, Kurbelwellenmoment, Drehschwingung vor und hinter dem Dämpfer ----------
+const Z360 = VERSATZ.findIndex(v => v === 720); // Zylinder, der im Bild in der Mitte zündet
 export class Kurbel { // Ringspeicher in Schrittweite der Simulation
   constructor() { this.n = 1600; this.d = new Float32Array(this.n*6); this.i = 0; }
-  nimm(a) { const o = (this.i % this.n)*6, d = this.d, m = a.motor; d[o] = m.phi/2; d[o+1] = m.druck[0]; d[o+2] = m.Tmom; d[o+3] = a.v[K.MOT]*RPM; d[o+4] = a.v[K.AN]*RPM; d[o+5] = a.Tdaempf; this.i++; }
+  nimm(a) { const o = (this.i % this.n)*6, d = this.d, m = a.motor; d[o] = m.phi/2; d[o+1] = m.druck[Z360]; d[o+2] = m.Tmom; d[o+3] = a.v[K.MOT]*RPM; d[o+4] = a.v[K.AN]*RPM; d[o+5] = a.Tdaempf; this.i++; }
   spiel() { // letztes vollständiges Arbeitsspiel, 0–720°
     const r = [], hol = q => (q % this.n)*6, e = this.i - 1; let q = e, z = 0; for (; q > Math.max(1, this.i - this.n); q--) { if (this.d[hol(q)] < this.d[hol(q-1)] - 300) { z++; if (z === 2) break; } if (z === 1) r.push(this.d.subarray(hol(q-1), hol(q-1) + 6)); } return z === 2 ? r.reverse() : null; }
 }
 export function motorbild(c, kurbel, st) {
-  const f = flaeche(c); if (!f) return; const S = kurbel.spiel(); if (!S || S.length < 20) return; const { x, b, h } = f, L = 46, U = 26, kopf = 28, quer = b > 620, zb = quer ? (b - 48)/3 : b, R = 8, H = quer ? h - U - kopf : (h - U - 3*kopf)/3, X = p => L + p/720*(zb - L - R), mi = i => S.reduce((s, q) => s + q[i], 0)/S.length, m3 = mi(3), m4 = mi(4);
-  const T = [ { t:'Zylinderdruck', e:'bar, Zylinder 1', k:[[q => q[1], FB.oel, 'Zylinder 1']], a:0, min:20 }, { t:'Moment an der Kurbelwelle', e:'Nm', k:[[q => q[2], FB.tinte, 'Augenblick'], [() => mi(2), FB.tinte2, 'Mittel', [4,4]]], min:200, sym:true }, { t:'Drehschwingung', e:'1/min', k:[[q => q[3] - m3, FB.tinte, 'Motor'], [q => q[4] - m4, FB.w[0], 'Antriebswelle']], min:4, sym:true } ];
+  const f = flaeche(c); if (!f) return; const S = kurbel.spiel(); if (!S || S.length < 20) return; const { x, b, h } = f, L = 46, U = 26, kopf = 28, quer = b > 620, zb = quer ? (b - 48)/3 : b, R = 8, H = quer ? h - U - kopf : (h - U - 3*kopf)/3, X = p => L + p/720*(zb - L - R), mi = i => S.reduce((s, q) => s + q[i], 0)/S.length, ger = i => { let sx = 0, sy = 0, sxy = 0, sxx = 0; for (const q of S) { sx += q[0]; sy += q[i]; sxy += q[0]*q[i]; sxx += q[0]*q[0]; } const n = S.length, k = (n*sxy - sx*sy)/(n*sxx - sx*sx), c0 = (sy - k*sx)/n; return p => c0 + k*p; }, m3 = ger(3), m4 = ger(4); // Hochlauf abziehen, es bleibt die Schwingung
+  const T = [ { t:'Zylinderdruck', e:'bar, ein Zylinder', k:[[q => q[1], FB.oel, 'Zylinder']], a:0, min:20 }, { t:'Moment an der Kurbelwelle', e:'Nm', k:[[q => q[2], FB.tinte, 'Augenblick'], [() => mi(2), FB.tinte2, 'Mittel', [4,4]]], min:200, sym:true }, { t:'Drehschwingung', e:'1/min', k:[[q => q[3] - m3(q[0]), FB.tinte, 'Motor'], [q => q[4] - m4(q[0]), FB.w[0], 'Antriebswelle']], min:4, sym:true } ];
   T.forEach((q, i) => { let hi = q.min, lo = q.sym ? -q.min : 0; for (const s of S) for (const [fn] of q.k) { const v = fn(s); if (v > hi) hi = v; if (v < lo) lo = v; } const z = st[i] ||= { hi, lo }; z.hi += (hi*1.08 - z.hi)*.3; z.lo += (lo*1.08 - z.lo)*.3; x.save(); if (quer) x.translate(i*(zb + 24), 0); const b = zb, y0 = (quer ? 0 : i*(H + kopf)) + kopf - 4, Y = v => y0 + (z.hi - v)/(z.hi - z.lo)*H;
     x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = FB.tinte; x.font = `600 14px ${FB.schrift}`; x.fillText(q.t, 0, y0 - 7); const w = x.measureText(q.t).width; x.font = `500 13px ${FB.schrift}`; x.fillStyle = FB.tinte2; x.fillText(q.e, w + 6, y0 - 7);
     if (q.k.length > 1 && (!quer || zb > 300)) { let lx = b - R; for (const [, c2, na, d] of [...q.k].reverse()) { const lw = x.measureText(na).width; x.fillText(na, lx - lw, y0 - 7); x.strokeStyle = c2; x.lineWidth = 2; x.setLineDash(d || []); x.beginPath(); x.moveTo(lx - lw - 18, y0 - 11); x.lineTo(lx - lw - 4, y0 - 11); x.stroke(); x.setLineDash([]); lx -= lw + 26; } }

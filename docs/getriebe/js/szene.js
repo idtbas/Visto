@@ -16,7 +16,7 @@ export class Szene {
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.s = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(26, 1, 40, 6000);
     this.m = new THREE.Group(); this.m.position.x = -X0; this.s.add(this.m);
-    this.u = { uW:{ value:new THREE.Vector2(-.2, 1.9) }, uAO:{ value:1 }, uF:{ value:Array.from({ length:13 }, () => new THREE.Color('#888')) } };
+    this.u = { uW:{ value:new THREE.Vector2(-.2, 1.9) }, uAO:{ value:1 }, uF:{ value:Array.from({ length:25 }, () => new THREE.Color('#888')) } };
     this.wink = new Float64Array(15); this.modus = 'material'; this.oeffnung = 118; this.mitte = 48; this.wZiel = 118; this.gehaeuse = true;
     this.wellen = {}; this.pak = {}; this.kappen = []; this.teileMat = [];
     this.umgebung(); this.licht(); this.baue(); this.boden(); this.steuer();
@@ -113,7 +113,7 @@ export class Szene {
     const lagen = this.lagen = [new THREE.Group(), new THREE.Group()]; this.m.add(...lagen);
     this.schnittMat = new THREE.MeshStandardMaterial({ roughness:.7, metalness:0, side:THREE.DoubleSide, envMapIntensity:.62 });
     const u = this.u; this.schnittMat.onBeforeCompile = s => { Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float farbe; varying vec3 vF; uniform vec3 uF[13];').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = uF[int(farbe + .5)];');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float farbe; varying vec3 vF; uniform vec3 uF[25];').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = uF[int(farbe + .5)];');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vF;').replace('#include <color_fragment>', 'diffuseColor.rgb = vF;'); };
     this.linMat = new THREE.LineBasicMaterial({ color:'#15161a', transparent:true, opacity:.55 });
     const kappe = (teile, f, ziel = lagen) => { const g = schnitt(teile, f), kn = []; for (const t of teile) t.p.forEach((a, i) => { const b = t.p[(i+1) % t.p.length]; kn.push(a[0], a[1], 0, b[0], b[1], 0); });
@@ -182,7 +182,7 @@ export class Szene {
       const mk = (g, m, k) => { const i = new THREE.InstancedMesh(g, m, k); i.castShadow = i.receiveShadow = true; i.customDepthMaterial = this.tiefe(true); i.frustumCulled = false; this.m.add(i); return i; };
       const st = mk(drehkoerper(Rk(dS, p.st)), mS, p.n), re = mk(drehkoerper(Rk(dR, p.re)), mR, p.n);
       const kap = (d, r, f) => this.lagen.map(z => { const i = new THREE.InstancedMesh(schnitt(Rk(d, r), f), this.schnittMat, p.n); i.frustumCulled = false; z.add(i); return i; });
-      const kS = kap(dS, p.st, p.stF), kR = kap(dR, p.re, p.reF);
+      const nr = 13 + Object.keys(PAKETE).indexOf(n), kS = kap(dS, p.st, nr*2 - 13), kR = kap(dR, p.re, nr*2 - 12);
       const ko = [{ p:[[p.kolben[0],p.kolben[2]],[p.kolben[1],p.kolben[2]],[p.kolben[1],p.kolben[3]],[p.kolben[0],p.kolben[3]]] }], kg = new THREE.Group(); this.m.add(kg); this.netz(drehkoerper(ko, 96), mK, { schn:true, zu:kg });
       const kk = this.kappe(ko, p.dir > 0 && p.stK === -1 ? FEST : p.stF);
       // Druckraum: Öl hinter dem Kolben, wächst mit dem Kolbenweg
@@ -268,19 +268,20 @@ export class Szene {
   faerbe(k) {
     this._k = k;
     const F = this.u.uF.value, m = this.modus, grau = this.dunkel ? '#6b6e73' : '#8b8f94';
-    const heiss = T => { const x = Math.min(1, Math.max(0, (T - 40)/220)), S = [[0,'#1f1147'],[.25,'#6b1d7a'],[.5,'#c43c5a'],[.75,'#f78b3a'],[1,'#fcf3a6']]; for (let i = 1; i < S.length; i++) if (x <= S[i][0]) return lin(S[i-1][1]).lerp(lin(S[i][1]), (x - S[i-1][0])/(S[i][0] - S[i-1][0])); return lin(S[4][1]); };
+    // Wärme: Grau ist so warm wie das Öl, dann glüht es über Orange bis fast Weiß (60 °C darüber und mehr)
+    const oel = k.oel ?? 80, kalt = lin(this.dunkel ? '#5d6066' : '#777b81'), heiss = T => { const x = Math.min(1, Math.max(0, (T - oel - 2)/58)), S = [[0,kalt],[.3,lin('#c2562a')],[.7,lin('#ff8a2b')],[1,lin('#ffe9ad')]]; for (let i = 1; i < S.length; i++) if (x <= S[i][0]) return S[i-1][1].clone().lerp(S[i][1], (x - S[i-1][0])/(S[i][0] - S[i-1][0])); return S[3][1].clone(); };
     const ids = Object.keys(TEILE);
     ids.forEach((id, i) => { const c = lin(this.pal[i]), w = this.wellen[id];
-      if (m === 'kraft') { const q = k.kraft?.[id] ?? 0; F[i].copy(lin(grau).multiplyScalar(.7)).lerp(c, Math.min(1, .06 + q)); } else if (m === 'warm') F[i].copy(heiss((k.oel ?? 80) + 6)); else F[i].copy(c);
-      for (const M of w.mats) this.mal(M, m, c, m === 'kraft' ? (k.kraft?.[id] ?? 0) : 1, m === 'warm' ? heiss((k.oel ?? 80) + 4) : null); });
-    const fest = m === 'warm' ? heiss((k.oel ?? 80) - 14) : lin(this.dunkel ? '#54575c' : '#54585d'); F[FEST].copy(fest); F[MOTF].copy(m === 'warm' ? heiss(k.wandler ?? 90) : lin(this.dunkel ? '#a3a8b0' : '#23262b')); F[TURF].copy(m === 'warm' ? heiss(k.wandler ?? 90) : lin('#b08a3e')); F[LEITF].copy(m === 'warm' ? heiss(k.wandler ?? 90) : lin('#b4b8be')); this.wMat.color.copy(fest);
+      if (m === 'kraft') { const q = k.kraft?.[id] ?? 0; F[i].copy(lin(grau).multiplyScalar(.7)).lerp(c, Math.min(1, .06 + q)); } else if (m === 'warm') F[i].copy(kalt); else F[i].copy(c);
+      for (const M of w.mats) this.mal(M, m, c, m === 'kraft' ? (k.kraft?.[id] ?? 0) : 1, m === 'warm' ? 'kalt' : null); });
+    const fest = m === 'warm' ? kalt.clone().multiplyScalar(.8) : lin(this.dunkel ? '#54575c' : '#54585d'); F[FEST].copy(fest); F[MOTF].copy(m === 'warm' ? heiss(k.wandler ?? 90) : lin(this.dunkel ? '#a3a8b0' : '#23262b')); F[TURF].copy(m === 'warm' ? heiss(k.wandler ?? 90) : lin('#b08a3e')); F[LEITF].copy(m === 'warm' ? heiss(k.wandler ?? 90) : lin('#b4b8be')); this.wMat.color.copy(fest);
     for (const id of ['mot','tur','leit']) for (const M of this.wellen[id].mats) this.mal(M, m === 'warm' ? m : 'material', null, 1, m === 'warm' ? heiss(k.wandler ?? 90) : null);
-    this.mal(this.guss, m, null, 0, m === 'warm' ? heiss((k.oel ?? 80) - 20) : null);
-    for (const [n, p] of Object.entries(this.pak)) for (const M of p.mats) this.mal(M, m, null, 0, m === 'warm' ? heiss(k.warm?.[n] ?? 80) : null);
+    this.mal(this.guss, m, null, 0, m === 'warm' ? 'kalt' : null);
+    Object.entries(this.pak).forEach(([n, p], i) => { const h = m === 'warm' ? heiss(k.warm?.[n] ?? 80) : null; F[13 + i*2].copy(h || F[p.p.stF]); F[14 + i*2].copy(h || F[p.p.reF]); for (const M of p.mats) this.mal(M, m, null, 0, h); });
   }
   mal(M, m, c, q, h) {
     const e = M.userData.eig; if (!e) return; M.color.copy(M.userData.grund); M.metalness = M.userData.met; M.roughness = M.userData.rau; e.uG.value = 0;
-    if (h) { e.uGl.value.copy(h); e.uG.value = .82; } else if (m === 'wellen' && c) { M.color.copy(c); M.metalness = .55; M.roughness = Math.max(.32, M.userData.rau); }
+    if (h === 'kalt') { M.color.lerp(lin('#6f7378'), .75); M.metalness *= .7; M.roughness = Math.max(.45, M.roughness); } else if (h) { e.uGl.value.copy(h); e.uG.value = .8; } else if (m === 'wellen' && c) { M.color.copy(c); M.metalness = .55; M.roughness = Math.max(.32, M.userData.rau); }
     else if (m === 'kraft') { if (c) { M.color.copy(M.userData.grund).multiplyScalar(.55).lerp(c, Math.min(1, q*1.15)); M.metalness = 1 - .5*Math.min(1, q); } else M.color.multiplyScalar(.6); }
   }
 
@@ -337,7 +338,7 @@ export class Szene {
     c.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (Math.hypot(e.clientX - tx, e.clientY - ty) > 8) tipp = false; else if (tipp) return;
       if (P.size === 1) { if (e.buttons === 2 || e.shiftKey) pan(dx, dy); else { this.blick.th -= dx*.006; this.blick.ph = Math.max(.12, Math.min(1.86, this.blick.ph - dy*.005)); } }
       else if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]), x = (a[0]+b[0])/2, y = (a[1]+b[1])/2; if (dist) { zoom(dist/d); pan(x - mx, y - my); } dist = d; mx = x; my = y; } });
-    const weg = e => { P.delete(e.pointerId); dist = 0; }; c.addEventListener('pointerup', e => { weg(e); if (tipp && performance.now() - tz < 500) { const q = c.getBoundingClientRect(); this.beimTippen?.(this.treffer(e.clientX - q.left, e.clientY - q.top)); } }); c.addEventListener('pointercancel', weg); c.addEventListener('contextmenu', e => e.preventDefault());
+    const weg = e => { P.delete(e.pointerId); dist = 0; }; c.addEventListener('pointerup', e => { weg(e); if (tipp && performance.now() - tz < 500) { const q = c.getBoundingClientRect(); this.beimTippen?.(this.treffer(e.clientX - q.left, e.clientY - q.top), e.clientX - q.left); } }); c.addEventListener('pointercancel', weg); c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('wheel', e => { e.preventDefault(); this.ziel = null; zoom(Math.exp(e.deltaY*.0011)); }, { passive:false });
   }
   groesse(b, h, dpr) { this.r.setPixelRatio(dpr); this.r.setSize(b, h, false); this.cam.aspect = b/h; this.cam.updateProjectionMatrix(); }

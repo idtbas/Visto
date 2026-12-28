@@ -34,7 +34,7 @@ for (let j = 0; j < N; j++) {
 const mittel = T => { let s = 0; for (const x of T) s += x; return s/N*M.z; };
 const mF = mittel(Frueh.T), mS = mittel(Spaet.T), mL = mittel(Schlepp.T), mE = mittel(Ein), mA = mittel(Aus), mR = mittel(Rueck);
 export const KENN = { mF, mS, mL, mE, mA, mR };
-const VERSATZ = [0,1,2,3,4,5].map(z => z*240);     // Zündabstand 120° KW
+export const VERSATZ = [0,1,2,3,4,5].map(z => z*240);     // Zündabstand 120° KW
 
 export function interp(T, x) {
   if (x <= T[0][0]) return T[0][1];

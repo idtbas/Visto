@@ -2,15 +2,22 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Automatikgetriebe</title>
+<title>Automatikgetriebe im Schnitt</title>
 <meta name="claude:search" content="Physikalische Simulation eines Achtgang-Automatikgetriebes mit 3D-Schnittmodell. Motor, Drehmomentwandler, vier Planetensätze, fünf Schaltglieder, Hydraulik und Fahrzeug werden live gerechnet. Mit Fahrversuchen, Schaltschrieb, Drehzahlplan, Kupplungen von Hand und Fehlerbildern.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="css/app.css">
+<link rel="modulepreload" href="vendor/three.core.min.js">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/antrieb.js">
+<link rel="modulepreload" href="js/szene.js">
+<link rel="modulepreload" href="js/anzeige.js">
 </head>
 <body>
 <main id="app">
   <section id="buehne" aria-label="Schnittmodell des Getriebes">
     <canvas id="modell" aria-label="Drehbares 3D-Schnittmodell. Ein Finger dreht, zwei Finger zoomen und verschieben."></canvas>
+    <p id="laden">Das Getriebe wird zusammengebaut …</p>
     <svg id="striche" aria-hidden="true"></svg>
     <div id="namen" aria-hidden="true"></div>
     <nav id="oben">
