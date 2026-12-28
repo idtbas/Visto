@@ -12,6 +12,7 @@
 
 // ---------- Rohrnetz: alle Rohre hintereinander in einem Feld, zwischen zwei Rohren liegen je zwei Randzellen ----------
 static f ry[N], Y[N], fy[N], gl[N], tmz[N], tv[N];              // unverbranntes Gemisch: Dichte, Anteil, Fluss; Flamme da (0..1); höchste Energie je Dichte; schnellste Welle, die eine Zelle auflösen kann
+static char hatY[MAXR];                               // Rohre, in denen gerade Gemisch steht
 static int gem;                                      // Schritte, die noch Gemisch in der Anlage sein kann
 static f r[N], m[N], e[N], u[N], p[N], dr[N], du[N], dp[N];
 static f rl[N], ul[N], pl[N], rr[N], ur[N], pr[N];
@@ -109,7 +110,8 @@ static void strecken(void) {
   nSt = 0; for (int k = 0; k < nR; k++) { int a = R[k].s, n = a + R[k].n; f x = 0;
     #pragma clang loop vectorize(enable) interleave(enable)
     for (int i = a + 1; i < n; i++) { f d = __builtin_fabsf(p[i] - p[i-1]) + 250*__builtin_fabsf(m[i] - m[i-1]) - .13f*p[i]; x += d > 0 ? d : 0; }
-    int hart = x > 0 || gem > 0; if (nSt && St[nSt-1].hart == hart && St[nSt-1].luft == !!R[k].luft) St[nSt-1].b = n; else { St[nSt].a = nSt && St[nSt-1].luft == !!R[k].luft ? St[nSt-1].b + 1 : a - 1; if (St[nSt].a < 1) St[nSt].a = 1; St[nSt].b = n; St[nSt].hart = hart; St[nSt].luft = !!R[k].luft; nSt++; } }
+    if (gem && hatY[k]) for (int i = a; i < n; i++) x += gl[i]*Y[i];
+    int hart = x > 0; if (nSt && St[nSt-1].hart == hart && St[nSt-1].luft == !!R[k].luft) St[nSt-1].b = n; else { St[nSt].a = nSt && St[nSt-1].luft == !!R[k].luft ? St[nSt-1].b + 1 : a - 1; if (St[nSt].a < 1) St[nSt].a = 1; St[nSt].b = n; St[nSt].hart = hart; St[nSt].luft = !!R[k].luft; nSt++; } }
 }
 #define ALLE(FN) for (int k = 0; k < nSt; k++) { int a = St[k].a, b = St[k].b; if (St[k].luft) { if (St[k].hart) FN(a, b, GF, 1); else FN(a, b, GF, 0); } else if (St[k].hart) FN(a, b, GA, 1); else FN(a, b, GA, 0); }
 
@@ -229,7 +231,7 @@ static void netz(void) {
   zE = nZ;
   if (fae == 0) for (int k = 0; k < 4; k++) wirbel(sek[k], .15f, .08f);
   wirbel(rohrL, .8f, .05f); wirbel(schn1, .5f, .06f); wirbel(schn2, .5f, .06f);
-  for (int k = 0; k < nR; k++) { f g = R[k].luft ? GF : GA, c = maxi(R[k].dx/dt*.93f - 180, 420), T = R[k].luft == 1 ? 900 : mini(2400, c*c/(g*RG)); for (int i = R[k].s - 1; i <= R[k].s + R[k].n; i++) { tmz[i] = RG*T/(g - 1); tv[i] = R[k].dx/dt*.96f; ldm[i] = dt/lm[i]; lnn[i] = 1/(1 + dt*lr[i]/lm[i]); ry[i] = Y[i] = fy[i] = gl[i] = 0; } } gem = 0;
+  for (int k = 0; k < nR; k++) { f g = R[k].luft ? GF : GA, c = maxi(R[k].dx/dt*.93f - 180, 420), T = R[k].luft == 1 ? 900 : mini(2400, c*c/(g*RG)); for (int i = R[k].s - 1; i <= R[k].s + R[k].n; i++) { tmz[i] = RG*T/(g - 1); tv[i] = R[k].dx/dt*.96f; ldm[i] = dt/lm[i]; lnn[i] = 1/(1 + dt*lr[i]/lm[i]); ry[i] = Y[i] = fy[i] = gl[i] = 0; } } gem = 0; for (int k = 0; k < MAXR; k++) hatY[k] = 0;
 }
 
 // ---------- Mündungen: Abstrahlung nach dem Strahler am offenen Rohrende (Reihe aus Masse und Strahlungswiderstand) ----------
@@ -408,7 +410,7 @@ static void nachbrennen(void) {
   gem--; const f qF = 2.8e6f, tau = dt/3.0e-4f;
   if ((zuendT -= dt) < 0) { zuendT = .0010f; zuendI = -1; // jede Millisekunde ein Blick, ob irgendwo ein glühender Fleck zündet
     for (int v = 0; v < 6; v++) { int k = (int)((zufall()*.5f + .5f)*nR); if (k >= nR || R[k].luft || R[k].kat) continue; int i = R[k].s + (int)((zufall()*.5f + .5f)*(R[k].n - .01f)); f T = p[i]/(r[i]*RG); if (Y[i] > .15f && zufall()*.5f + .5f < .02f + .5f*stufe(T, 700, 1150)) { zuendI = i; break; } } }
-  for (int k = 0; k < nR && !R[k].luft; k++) { int a = R[k].s, b = a + R[k].n - 1, kat = R[k].kat; f rx = dt/R[k].dx, gv = gl[a-1];
+  for (int k = 0; k < nR && !R[k].luft; k++) { int a = R[k].s, b = a + R[k].n - 1, kat = R[k].kat; if (!hatY[k] && fy[a] <= 0 && fy[b+1] >= 0) continue; f mehr = 0; f rx = dt/R[k].dx, gv = gl[a-1];
     for (int i = a; i <= b; i++) {
       ry[i] = maxi(0, ry[i] + vi[i]*(fy[i] - fy[i+1])); f y = ry[i]/r[i], galt = gl[i]; if (y > 1) { y = 1; ry[i] = r[i]; }
       if (y < .006f) { gl[i] = 0; Y[i] = y; gv = galt; continue; }
@@ -416,9 +418,11 @@ static void nachbrennen(void) {
       if (kat) { gl[i] = 0; if (T > 550) dy = y*dt*(kat == 1 ? 260 : 120); }           // enge Kanäle löschen die Flamme, das Gemisch reagiert an der heißen Wand
       else { if (gl[i] < 1) { f S = 55 + .25f*betrag(u[i]); if (gv > .5f) gl[i] += rx*maxi(S + u[i], 0); if (gl[i+1] > .5f) gl[i] += rx*maxi(S - u[i], 0); if (T > 1180 || i == zuendI) gl[i] = 1; if (gl[i] > 1) gl[i] = 1; } if (gl[i] >= 1) dy = y*tau; }
       if (dy > 0) { f h = mini(dy*r[i]*qF, maxi(0, r[i]*(tmz[i] - T*RG/.33f)*.5f)); e[i] += h; f d = h/(r[i]*qF); y -= d; ry[i] = r[i]*y; }
-      Y[i] = y; gv = galt;
-    } }
+      Y[i] = y; gv = galt; mehr += y;
+    }
+    hatY[k] = mehr > 0; }
   if (gem == 0) for (int i = 0; i <= zA; i++) ry[i] = Y[i] = gl[i] = 0;
+  if (gem == 0) for (int k = 0; k < MAXR; k++) hatY[k] = 0;
 }
 
 // ---------- ein Teilschritt ----------
@@ -481,6 +485,18 @@ static void koerperStart(void) {
   for (int k = 0; k < NM; k++) { f w = 2*PI*hz[k]*(1 + .03f*zufall())/fs, d = .028f + .012f*zufall(), a = ex(-d*w); mB1[k] = 2*a*cosinus(w); mB2[k] = -a*a; f n = w;
     f u_ = mini(1, hz[k]/1150); mG[k] = n*u_*u_*u_*mini(1, 3000/hz[k]); mS[k] = n*stufe(hz[k], 300, 2600); for (int j = 0; j < 8; j++) mW[j][k] = zufall(); }
 }
+#define NB 14
+static f bl1[2][NB], bl2[2][NB], blA[2][NB], blB[2][NB], blG[2][NB], blech[2]; // Blech der Krümmer und Töpfe: Druckstöße lassen es klingen
+static void blechStart(void) {
+  static const f hz[NB] = { 330, 480, 655, 870, 1130, 1420, 1770, 2160, 2620, 3130, 3720, 4430, 5250, 6300 }; zufallsstand = 5512391u;
+  for (int b = 0; b < 2; b++) for (int k = 0; k < NB; k++) { f w = 2*PI*hz[k]*(1 + .07f*zufall())/fs, d = .017f + .007f*zufall(), a = ex(-d*w); blA[b][k] = 2*a*cosinus(w); blB[b][k] = -a*a; blG[b][k] = (.6f + .4f*zufall())/w*(k & 1 ? 1 : -1)*hoch(hz[k]/1500, 1.5f)*mini(1, 5000/hz[k]); bl1[b][k] = bl2[b][k] = 0; }
+}
+#define P_BLECH 0.85e-5f // Annahme: bei der Serie rund 15 dB leiser als das Endrohr
+static void blechKlang(void) {
+  for (int b = 0; b < 2; b++) { Rohr *q = &R[sammler[b]]; int h = anl == 6 ? kr[b*4] : sammler[b]; q = &R[h]; f x = p[q->s + 1] + p[q->s + q->n/2] - 2*P0, l = 0;
+    for (int k = 0; k < NB; k++) { f y = x*blG[b][k] + blA[b][k]*bl1[b][k] + blB[b][k]*bl2[b][k]; l += y - 2*bl1[b][k] + bl2[b][k]; bl2[b][k] = bl1[b][k]; bl1[b][k] = y; }
+    blech[b] = l*P_BLECH*(anl == 0 ? .7f : 1); }
+}
 static void koerper(void) {
   f g = mechA*1.1e-6f; mechA = 0; f l = 0, rr_ = 0, ein_[NM]; for (int k = 0; k < NM; k++) ein_[k] = g*mG[k]*mW[0][k];
   for (int j = 0; j < 8; j++) {
@@ -497,18 +513,18 @@ static void koerper(void) {
 
 #include "hoeren.c"
 #define P_HISS 4.8e-3f
-static f strN[2][2]; static f faltK[31]; static f faltP[3][32]; static int faltI;
+static int stummB; static f strN[2][2]; static f faltK[31]; static f faltP[3][32]; static int faltI;
 static void probe(void) { // ein Abtastwert Schall an den Quellen, Schalldruck in 1 m Abstand
   for (int s = 0; s < teil; s++) { quelle[0] = quelle[1] = quelle[2] = 0; schritt(); for (int q = 0; q < 3; q++) faltP[q][faltI] = quelle[q]; faltI = (faltI + 1) & 31; }
-  koerper(); const f k0 = 1.2f/(4*PI);
+  koerper(); blechKlang(); const f k0 = 1.2f/(4*PI);
   for (int q = 0; q < 3; q++) { f y = 0; if (teil == 1) y = faltP[q][(faltI - 1) & 31]; else for (int i = 0; i < 31; i++) y += faltK[i]*faltP[q][(faltI - 1 - i) & 31]; roh[q] = y*k0; linie[q][lp_] = roh[q]; }
   // Ventilzischen über 3 kHz: läuft als Rauschen durch die Anlage, Dämpfer und Klappe schwächen es
   f zk = P_HISS*(.45f + .55f*klappe)*zischD/wurzel(teil);
   for (int b = 0; b < 2; b++) { zischE[b] += (zisch[b] - zischE[b])*.05f; zisch[b] = 0; zischL[b][zischI & 511] = zischE[b]; f w = zufall()*wurzel(zischL[b][(zischI - zischV) & 511])*zk, *q = zz[b]; q[0] += (w - q[0])*.30f; w -= q[0]; q[1] += (w - q[1])*.42f; q[2] += (q[1] - q[2])*.62f; roh[b] += q[2];
     f us = mini(uS[b], 420), u4 = us/343, D = 1.128f*wurzel(aS[b]); u4 *= u4; u4 *= u4; f c1 = mini(.9f, 2*PI*.45f*us/(D*fs)), ja = 257*D*u4*2.2f/wurzel(c1 + .02f); f *J_ = strN[b]; J_[0] += (zufall() - J_[0])*c1; J_[1] += (J_[0] - J_[1])*c1*.18f; roh[b] += (J_[0] - J_[1])*ja; // Strahllärm nach Lighthill: wächst mit der vierten Potenz der Geschwindigkeit
-    linie[b][lp_] = roh[b]; }
+    if (!stummB) roh[b] += .5f*blech[b]; linie[b][lp_] = roh[b]; }
   zischI++;
-  roh[3] = 1.1f*(mechAus[0] + mechAus[1]); linie[3][lp_] = roh[3]; kabine(); lp_ = (lp_ + 1) & (LV - 1);
+  roh[3] = 1.1f*(mechAus[0] + mechAus[1]) + (stummB ? 0 : blech[0] + blech[1]); if (ein[P_ORT] > 6.5f) roh[2] = blech[0], roh[3] = blech[1]; linie[3][lp_] = roh[3]; kabine(); lp_ = (lp_ + 1) & (LV - 1);
 }
 
 // ---------- Schnittstelle ----------
@@ -533,7 +549,7 @@ EXPORT(umbau) void umbau_(void) { // Rohrnetz neu bauen, Motor läuft weiter
 EXPORT(start) void start_(f rate, int unterteilung, f koernung) {
   fs = rate; teil = unterteilung; fein = koernung; dt = 1/(fs*teil); theta = 40; om = 0; gang = 1; zielGang = 1; tempo = 0; kaltT = 1; einL = 118; ausL = 118; klappe = 1; leerI = 14e-6f; seitStart = 0; zeit = 0; zaehler = 0;
   static const f g[8] = { 1.006f, .991f, 1.012f, .997f, .988f, 1.009f, 1.001f, .995f }; for (int j = 0; j < 8; j++) Z[j].gut = g[j]; // Streuung der Einspritzdüsen
-  ein[P_KRUEMMER] = ein[P_KRUEMMER] < .3f ? 1 : ein[P_KRUEMMER]; umbau_(); koerperStart(); kabineStart();
+  ein[P_KRUEMMER] = ein[P_KRUEMMER] < .3f ? 1 : ein[P_KRUEMMER]; umbau_(); blechStart(); koerperStart(); kabineStart();
   f s = 0; for (int i = 0; i < 31; i++) { f x = (i - 15)*.5f*.93f, h = x == 0 ? 1 : sinus(PI*x)/(PI*x), w = .42f + .5f*cosinus(PI*(i - 15)/16) + .08f*cosinus(2*PI*(i - 15)/16); faltK[i] = h*w; s += faltK[i]; } for (int i = 0; i < 31; i++) faltK[i] /= s;
 }
 EXPORT(setze) void setze_(int was, f x) { if (was == 0) theta = x; if (was == 1) om = x*PI/30; if (was == 2) tempo = x; if (was == 3) kaltT = x; if (was == 4) gang = zielGang = x; if (was == 5) { seitStart = 5; zaehler = (u32)(fs*teil); } if (was == 6) autoX = x; if (was == 7) hoerNeu = 1; }
@@ -552,6 +568,7 @@ EXPORT(rechne) int rechne_(int n) { // höchstens 128 Abtastwerte
     f alt = om < 2000 ? om : 80; umbau_(); om = alt; for (int q = 0; q < 6; q++) for (int i = 0; i < LV; i++) linie[q][i] = 0; for (int q = 0; q < 8; q++) { hz_[q] = 0; for (int i = 0; i < 8192; i++) hall[q][i] = 0; }
     for (int q = 0; q < 4; q++) zl[q] = zr2[q] = 0; for (int q = 0; q < NM; q++) mo1[q] = mo2[q] = 0; for (int q = 0; q < 26; q++) for (int o = 0; o < 2; o++) { weg[q].z[o] = 0; for (int i = 0; i < 64; i++) weg[q].alt[o][i] = 0; }
     for (int o = 0; o < 2; o++) { kx[o] = kg[o] = res1[o] = res2[o] = 0; for (int i = 0; i < 4; i++) hpA[o][i] = 0; for (int i = 0; i < 8; i++) aw[o][i] = 0; for (int i = 0; i < 3; i++) wiA[o][i] = 0; } for (int i = 0; i < 8; i++) kaLP[i] = 0; kabineStart();
+    for (int o = 0; o < 2; o++) { strN[o][0] = strN[o][1] = zischE[o] = strahlU[o] = uS[o] = flamme[o] = 0; for (int i = 0; i < 4; i++) zz[o][i] = 0; for (int i = 0; i < 512; i++) zischL[o][i] = 0; } for (int q = 0; q < 3; q++) { for (int i = 0; i < 32; i++) faltP[q][i] = 0; for (int i = 0; i < 1024; i++) hd_[q][i] = 0; } for (int i = 0; i < 4; i++) hs_[i] = 0; blechStart();
     pegel = 1; spl = 0; mechA = 0; info[31] += 1; info[19] = om*30/PI; for (int i = 0; i < 2*n; i++) aus[i] = 0; }
   info[0] = om*30/PI; info[1] = theta; info[2] = gang; info[3] = tempo; info[4] = lastM; info[5] = plP; info[6] = hatGas; info[7] = klappe; info[8] = schub; info[9] = p[R[sammler[0]].s + 2]; info[10] = p[R[sammler[1]].s + 2];
   info[11] = pegel; info[12] = kupp; info[13] = restgas; info[14] = fuell; info[15] = kaltT; info[16] = autoX; info[32] = 10*ln(maxi(spl, 1e-12f)/4e-10f)/2.302585f; info[33] = 20*ln(maxi(spitze, 1e-6f)/2.8284e-5f)/2.302585f; info[34] = uebKap; info[35] = uebDig; info[36] = innen; info[37] = strahl[0] + strahl[1]; info[38] = flamme[0]; info[39] = flamme[1]; info[40] = uS[0]; info[41] = uS[1]; for (int j = 0; j < 8; j++) info[20 + j] = Z[j].p; info[28] = nZ; info[29] = anlasser; info[30] = schaltT; info[17] = leerI*1e6f; info[18] = winkelVerst;

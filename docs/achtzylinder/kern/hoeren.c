@@ -6,8 +6,9 @@ static f linie[6][LV]; static int lp_;                     // Quellen: Endrohr r
 typedef struct { int q; f d0[2], d1[2], g0[2], g1[2], k, z[2]; f h[2][64], alt[2][64]; int an; } Weg;
 static Weg weg[28]; static int nWeg;
 static f mikX = -5.2f, mikY = .4f, mikZ = 1.2f, mikD, autoX = -60, innen; static int hoerNeu = 1;
-static f hall[8][8192], hz_[8]; static int hp_;
-static const int hl[2][8] = { { 1123, 1361, 1597, 1811, 2087, 2357, 2621, 2897 }, { 2311, 2753, 3167, 3559, 4001, 4513, 5021, 5623 } };
+static f hall[8][8192], hz_[8], hd_[3][1024], hv_[3], hs_[4]; static int hp_;
+static const int hl[4][8] = { { 3203, 3847, 4421, 5009, 5639, 6257, 6911, 7517 }, { 1123, 1361, 1597, 1811, 2087, 2357, 2621, 2897 }, { 2311, 2753, 3167, 3559, 4001, 4513, 5021, 5623 }, { 797, 1009, 1213, 1429, 1663, 1907, 2203, 2539 } };
+static const f hallT[4] = { 1.5f, .9f, 4.5f, 1.8f }, hallD[4] = { .30f, .35f, .55f, .55f }, hallG[4] = { .0065f, .030f, .070f, .20f }; // Nachhallzeit, Höhenverlust je Umlauf, Stärke
 typedef struct { f a, b, c, x, y; } Reso;
 static Reso kabR[6]; static f kaLP[8];
 static f strahl[2], strahlU[2], wiA[2][3], fahrtW;         // Abgasstrahl am Mikrofon
@@ -39,11 +40,11 @@ static void wege(int laenge) {
   if (strasse) { autoX += tempo*dtB; if (autoX > 90 && tempo > 1) { autoX = -90; neu_ = 1; } mx -= autoX; } else autoX = -60; // Mikrofon steht an der Straße, der Wagen fährt vorbei
   innen = strasse ? 0 : stufe(mx, -1.25f, -1.05f)*(1 - stufe(mx, .85f, 1.05f))*(1 - stufe(betrag(my), .62f, .78f))*stufe(mz, .35f, .5f)*(1 - stufe(mz, 1.2f, 1.35f));
   const f *qx = qX, *qy = qY, *qz = qZ;
-  f wand = raum == 2 ? 4.6f : 9.5f, rw = raum == 0 ? 0 : raum == 1 ? .72f : .93f; int spiegel = raum == 0 ? 2 : raum == 1 ? 4 : 6; nWeg = 4*spiegel;
+  f wand = raum == 2 ? 4.6f : 9.5f, rw = raum == 0 ? 0 : raum == 1 ? .72f : .93f; int spiegel = raum == 0 ? 2 : raum == 1 ? 4 : 6; const f decke = 2.7f; /* Tiefgarage: Betondecke dicht über dem Wagen */ nWeg = 4*spiegel;
   f si = sinus(mikD*PI/180), co = cosinus(mikD*PI/180); const f oa = typ == 0 ? .0875f : typ == 1 ? .085f : .07f;
   for (int q = 0; q < 4; q++) for (int s = 0; s < spiegel; s++) {
     Weg *w = &weg[q*spiegel + s]; f x = qx[q], y = qy[q], z = qz[q], g = 1, k = 1;
-    if (s == 1) { z = -z; g = .74f; k = .70f; } else if (s == 2) { y = 2*wand - y; g = rw; k = .7f; } else if (s == 3) { y = -2*wand - y; g = rw; k = .7f; } else if (s == 4) { y = 4*wand + y; g = rw*rw; k = .5f; } else if (s == 5) { y = -4*wand + y; g = rw*rw; k = .5f; }
+    if (s == 1) { z = -z; g = .74f; k = .70f; } else if (raum == 3 && s) { if (s == 2) { z = 2*decke - z; g = .93f; k = .75f; } else if (s == 3) { z = z + 2*decke; g = .74f*.93f; k = .5f; } else if (s == 4) { y = 14 - y; g = .9f; k = .7f; } else { x = -16 - x; g = .9f; k = .7f; } } else if (s == 2) { y = 2*wand - y; g = rw; k = .7f; } else if (s == 3) { y = -2*wand - y; g = rw; k = .7f; } else if (s == 4) { y = 4*wand + y; g = rw*rw; k = .5f; } else if (s == 5) { y = -4*wand + y; g = rw*rw; k = .5f; }
     f dx = x - mx, dy = y - my, dz = z - mz, d = wurzel(dx*dx + dy*dy + dz*dz); if (d < .05f) d = .05f;
     if (q < 3) { f sch = stufe(imWagen(qx[q] + (q < 2 ? .03f*qR[q][0] : .02f), qy[q] + (q < 2 ? .03f*qR[q][1] : 0), qz[q], mx, my, mz), .05f, 1.6f); k *= 1 - .86f*sch; g *= 1 - .5f*sch; }
     else { f nah = 1 - stufe(d, .9f, 2.2f); k *= mische(.32f, 1, nah); g *= mische(.42f, 1, nah); } // Motorblock: unter der Haube hell, draußen dumpf
@@ -95,12 +96,17 @@ static void hoere(int n) { // n neue Abtastwerte liegen vor lp_
   if (innen > .001f) { // erste Reflexionen an Scheiben und Dach, je Ohr verschieden
     static const int tl[2][6] = { { 61, 97, 143, 211, 287, 401 }, { 53, 109, 131, 229, 263, 433 } }; static const f tg[6] = { .34f, -.28f, .25f, -.20f, .15f, -.10f };
     for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { f s = 0; for (int k = 0; k < 6; k++) { int j = start + i - 60 - tl[o][k]; s += tg[k]*(linie[4][j & (LV-1)] + (k & 1 ? -1 : 1)*linie[5][j & (LV-1)]); } ohrL[o][i] += s*innen; } }
-  if (raum > 0 && innen < .99f) { // Nachhall von Straße oder Tunnel, für jedes Ohr anders
-    const int *L = hl[raum - 1]; f ruck = raum == 1 ? .70f : .925f, da = raum == 1 ? .35f : .55f, gl = (raum == 1 ? .012f : .035f)*(1 - innen);
-    for (int i = 0; i < n; i++) { int s = start + i; f y[8], su = 0, in = (linie[0][s & (LV-1)] + linie[1][s & (LV-1)])*.5f + linie[2][s & (LV-1)]*.3f, sx = 0, sy = 0;
-      for (int k = 0; k < 8; k++) { hz_[k] += (hall[k][(hp_ - L[k]) & 8191] - hz_[k])*da; y[k] = hz_[k]; su += y[k]; }
-      for (int k = 0; k < 8; k++) { hall[k][hp_ & 8191] = (y[k] - su*.25f)*ruck + in; if (k & 1) sx += k & 2 ? -y[k] : y[k]; else sy += k & 2 ? -y[k] : y[k]; }
-      hp_++; ohrL[0][i] += sx*gl; ohrL[1][i] += sy*gl; } }
+  if (innen < .99f) { // Nachhall des Raums. Im freien Feld: Hauswände und Waldrand in 35 bis 90 m, die man nur hört, wenn es knallt oder der Motor verstummt
+    const int *L = hl[raum]; const f da = hallD[raum], gl = hallG[raum]*(1 - innen), cs = 1 - ex(-2*PI*480/fs); f ruck[8]; for (int k = 0; k < 8; k++) ruck[k] = hoch(10, -3*L[k]/(fs*hallT[raum]));
+    static const int fern[4] = { 9820, 13370, 18210, 25330 }; static const f fg[4] = { .75f, -.55f, .60f, .42f }; static const int dl[3] = { 137, 389, 811 };
+    for (int i = 0; i < n; i++) { int s = start + i; f y[8], su = 0, in = 0, sx = 0, sy = 0;
+      if (raum) in = (linie[0][s & (LV-1)] + linie[1][s & (LV-1)])*.5f + linie[2][s & (LV-1)]*.3f + linie[3][s & (LV-1)]*.2f;
+      else { for (int k = 0; k < 4; k++) in += fg[k]*(linie[k & 1][(s - fern[k]) & (LV-1)] + .5f*linie[~k & 1][(s - fern[k] - 61) & (LV-1)]); hs_[2] += (in - hs_[2])*.33f; in = hs_[2]; }
+      for (int k = 0; k < 3; k++) { f v = hd_[k][(hp_ - dl[k]) & 1023], w = in + .62f*v; hd_[k][hp_ & 1023] = w; in = v - .62f*w; } // rauhe Wände streuen: aus einem Echo werden viele
+      for (int k = 0; k < 8; k++) { hz_[k] += (hall[k][(hp_ - L[k]) & 8191] - hz_[k])*(1 - da*.5f); y[k] = hz_[k]; su += y[k]; }
+      for (int k = 0; k < 8; k++) { hall[k][hp_ & 8191] = (y[k] - su*.25f)*ruck[k] + in; if (k & 1) sx += k & 2 ? -y[k] : y[k]; else sy += k & 2 ? -y[k] : y[k]; }
+      // Tiefe Töne aus dem Raum kommen an beiden Ohren gleich an, erst über 500 Hz werden sie verschieden
+      hp_++; f M_ = .5f*(sx + sy), S_ = .5f*(sx - sy); hs_[0] += (M_ - hs_[0])*cs; hs_[1] += (S_ - hs_[1])*cs; M_ += .41f*hs_[0]; S_ -= hs_[1]; ohrL[0][i] += (M_ + S_)*gl; ohrL[1][i] += (M_ - S_)*gl; } }
   // Umgebung: draußen ist es nie still (rund 38 dB(A), für jedes Ohr eigen)
   static f um_[2][4]; f ug = (1 - innen)*2.2e-3f + 3e-4f; for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { f w = zufall(); um_[o][0] += (w - um_[o][0])*.004f; um_[o][1] += (w - um_[o][1])*.03f; um_[o][2] += (w - um_[o][2])*.2f; ohrL[o][i] += ug*(um_[o][0]*9 + um_[o][1]*2.2f + um_[o][2]*.5f); }
   // Wind: Abgasstrahl und Fahrtwind drücken unregelmäßig auf die Kapsel
