@@ -16,7 +16,7 @@ export const BPS = 24;
 const KLEID = (p) => ({ ...p, look: 'kamera', autoX: false, expr: 'neutral', mark: 'aus', fx: 'aus', talk: false, move: '', pose: 'stand', wind: 0 }), AUTOTIEFE = { augen: .75, gross: .6, nah: .42, schulter: .55, profil: .45, halbnah: .22, haende: .5, fuesse: .5, schraeg: .3 };
 
 export class Werk {
-  constructor(r) { this.r = r; this.B = new Buehne(r); this.S = new Spiel(this.B); this.R = new Regie(this.B, this.S); this.X = new Raumfx(this.B.scene); this.T = new Ton(); this.da = new Map(); this.t = 0; this.lauf = null; this.i = 0; this.skala = 1; this.ev = []; this.alt = -1; this.halt = document.createElement('canvas'); this.halt.width = 0; this.mal = 0; }
+  constructor(r) { this.r = r; this.B = new Buehne(r); this.S = new Spiel(this.B); this.R = new Regie(this.B, this.S); this.R.form = (t) => this.verwandle(t); this.R.groesse = (w, t) => this.wuchs(w, t); this.X = new Raumfx(this.B.scene); this.T = new Ton(); this.da = new Map(); this.t = 0; this.lauf = null; this.i = 0; this.skala = 1; this.ev = []; this.alt = -1; this.halt = document.createElement('canvas'); this.halt.width = 0; this.mal = 0; }
   // ---------- Film und Szene
   get sz() { return this.film?.sz[this.i]; }
   asp() { const f = FORMATE[this.film?.fmt] || FORMATE['16:9']; return f[0] / f[1]; }
@@ -30,6 +30,8 @@ export class Werk {
   wandelZiele(c) { const Z = new Set(); for (const s of this.film?.sz || []) for (const x of s.clips) if (x.k === 'fx' && x.n === 'wandel' && x.w === c.id && x.zu) Z.add(x.zu); return [...Z].map((k) => this.formP(c, k)); }
   /** In welchem Koerper steckt w zur Zeit t? { f: Form, z: Ziel, s: Anteil } */
   formBei(w, t = this.t, i = this.i) { return formBei(this.film, i, w, t); }
+  /** Wie gross ist w zur Zeit t, verglichen mit dem Koerper, der gerade dasteht? Fuer die Kamera, die vorausplant */
+  wuchs(w, t) { const c = this.hatW && this.film?.cast.find((q) => q.id === w), d = c && this.da.get(w); if (!d?.f?.p?.height) return 1; const F = this.formBei(w, t), h = (k) => this.formP(c, k).height || 170; return (F.z === undefined ? h(F.f) : h(F.f) + (h(F.z) - h(F.f)) * F.s) / d.f.p.height; }
   verwandle(t) {
     if (!this.hatW && !this.sicht?.some((d) => d.form)) return; for (const r of this.sz.rollen) { const d = this.da.get(r.w), c = this.film.cast.find((q) => q.id === r.w); if (!d?.sicht || !c) continue; const F = this.hatW ? this.formBei(r.w, t) : { f: '' }, s = Math.round(ez(cl(F.s * 1.04 - .02)) * 240) / 240, k = F.z === undefined ? F.f : `${F.f}>${F.z}:${s}`; if ((d.form || '') === k) continue; const a = this.formP(c, F.f); if (d.wird(KLEID(F.z === undefined ? a : misch(a, this.formP(c, F.z), s)))) d.form = k; else if (!d.laedt) { d.laedt = 1; this.figur(c).then(() => { d.laedt = 0; this.neuMalen?.(); }, () => { d.laedt = 0; }); } }
   }
@@ -43,7 +45,7 @@ export class Werk {
   frisch() { const sz = this.sz, da = new Map(); this.hatW = this.film.sz.some((s) => s.clips.some((c) => c.k === 'fx' && c.n === 'wandel' && c.zu !== undefined)); for (const [k, d] of this.da) { const an = sz.rollen.some((r) => r.w === k); if (an !== d.g.visible) { d.zeig(an); d.neu = true; d.seg = null; } if (an) da.set(k, d); } sz.camTh = (t, o) => { const k = kamera(sz, t, this.wo); return k ? Math.atan2(k.p.x - o.x, k.p.z - o.z) * 180 / Math.PI : null; }; Object.defineProperty(sz, 'camTh', { enumerable: false, writable: true, configurable: true }); this.S.plane(sz, da, this.film.cast); this.S.nr = (this.S.nr || 0) + 1; this.wo.arm = (c, a, l) => this.R.arm(c, a, l); this.ev = this.S.ereignisse(); this.sicht = [...da.values()]; this.tonP = null; this.loese(); }
   /** Cuts, die erst als Absicht vorliegen, in echte Kameras verwandeln */
   loese() { const sz = this.sz; if (!sz.cuts.some((c) => !c.a)) return false; if (this.sicht.length) { this.S.stelle(0, 0, true); this.sprung = true; } let t = 0; for (const c of sz.cuts) { if (!c.a) this.R.loese(c, t, this.asp()); t += c.d; } return true; }
-  schneide(mkId) { const sz = this.sz; this.S.stelle(0, 0, true); this.sprung = true; sz.cuts = this.R.schneide(sz, this.asp(), mkId); return sz.cuts; }
+  schneide(mkId) { const sz = this.sz; this.verwandle(0); this.S.stelle(0, 0, true); this.sprung = true; sz.cuts = this.R.schneide(sz, this.asp(), mkId); return sz.cuts; }
   // ---------- Ton
   /** Tonplan der Szene oder des ganzen Films (Zeiten ab Beginn) */
   tonplan(ganz) { const F = this.film; if (!ganz) return (this.tonP ??= this.T.plan(F, this.sz, this.S, true)); const L = [], duck = [], i = this.i; let t = 0; F.sz.forEach((sz, k) => { const da = new Map(); for (const r of sz.rollen) if (this.da.has(r.w)) da.set(r.w, this.da.get(r.w)); this.S.plane(sz, da, F.cast); const P = this.T.plan(F, sz, this.S); for (const q of P) { const e = q.d ?? 0; if (q.t + e > sz.d && !q.weiter && q.d) q.d = Math.max(.05, sz.d - q.t); q.t += t; L.push(q); } for (const [a, b] of P.duck) duck.push([a + t, b + t]); t += sz.d; }); L.duck = duck; this.i = i; this.frisch(); return L; }
