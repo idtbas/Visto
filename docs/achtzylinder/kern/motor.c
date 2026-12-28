@@ -82,7 +82,7 @@ static void netz(void) {
   zE = nZ;
   if (fae == 0) for (int k = 0; k < 4; k++) wirbel(sek[k], .15f, .08f);
   wirbel(rohrL, .8f, .05f); wirbel(schn1, .5f, .06f); wirbel(schn2, .5f, .06f);
-  for (int k = 0; k < nR; k++) { f g = R[k].luft ? GF : GA, c = maxi(R[k].dx/dt*.93f - 180, 420), T = R[k].luft == 1 ? 900 : mini(2400, c*c/(g*RG)); for (int i = R[k].s - 1; i <= R[k].s + R[k].n; i++) { tmz[i] = RG*T/(g - 1); tv[i] = R[k].dx/dt*.96f; ldm[i] = dt/lm[i]; lnn[i] = 1/(1 + dt*lr[i]/lm[i]); ry[i] = Y[i] = fy[i] = gl[i] = 0; } } gem = 0; for (int k = 0; k < MAXR; k++) hatY[k] = 0;
+  for (int k = 0; k < nR; k++) { f g = R[k].luft ? GF : GA, c = maxi(R[k].dx/dt*.93f - 180, 420), T = R[k].luft == 1 ? 900 : mini(2400, c*c/(g*RG)); for (int i = R[k].s - 1; i <= R[k].s + R[k].n; i++) { tmz[i] = RG*T/(g - 1); tv[i] = R[k].dx/dt*.96f; ldm[i] = dt/lm[i]; lnn[i] = 1/(1 + dt*lr[i]/lm[i]); ry[i] = Y[i] = fy[i] = gl[i] = 0; dA_[i] = i < R[k].s || i == R[k].s + R[k].n ? 0 : 2*(Af[i+1] - Af[i])/(Af[i+1] + Af[i]); za_[i] = .12f/wurzel(maxi(A[i], 1e-5f)/PI); } } gem = 0; for (int k = 0; k < MAXR; k++) hatY[k] = 0;
 }
 
 #include "muendung.c"
@@ -125,10 +125,10 @@ INL void zylinder(int j, f dth) {
   f VA = z->V; z->V = V;
   // Ventile
   f dE = um(th - (360 - ausL)), dI = um(th - (360 + einL)), hE = hebung(dE, 132), hI = hebung(dI, 138), dmE = 0, dmI = 0, dU = 0, dmx = 0;
-  Ende Ee = ende(kr[j], 0), Ei = ende(sr[j], 1);
+  Ende Ee = ende(kr[j], 0), Ei = ende(sr[j], 1); const f Zz = dt*GA*RG*z->T/V; // der Zylinderdruck gibt schon während des Schritts nach, sonst schwingt die Luftsäule im Stand ewig weiter
   if (hE > 1e-4f) {
     f hu = .011f*hE, a1 = 2*PI*.028f*hu*.66f, a2 = 2*PI/4*.028f*.028f*.74f, ar = a1*a2/wurzel(a1*a1 + a2*a2);
-    f mo = duese(&Ee, z->p, z->T, ar, GA); const f cp = GA/(GA - 1)*RG;
+    f ZE = Ee.Z, mo; Ee.Z += Zz; mo = duese(&Ee, z->p, z->T, ar, GA); Ee.Z = ZE; const f cp = GA/(GA - 1)*RG;
     f vsp = mini(betrag(mo)/(Ee.r*ar), 750.f), ra = zufall();
     vA[j] += (ra - vA[j])*.55f; mo *= 1 + .22f*vA[j]*vsp/750.f; zisch[z->bank] += betrag(mo)*vsp*vsp;                   // Wirbel im Ventilspalt
     f h = rand_(kr[j], 0, &Ee, -mo, Ee.P + Ee.Z*mo, cp*z->T);
@@ -137,7 +137,7 @@ INL void zylinder(int j, f dth) {
   } else { f ps = Ee.P; rand_(kr[j], 0, &Ee, 0, ps, 0); }
   if (hI > 1e-4f) {
     f hu = .011f*hI, a1 = 2*PI*.03385f*hu*.66f, a2 = 2*PI/4*.03385f*.03385f*.72f, ar = a1*a2/wurzel(a1*a1 + a2*a2);
-    f mo = duese(&Ei, z->p, z->T, ar, GF); const f cp = GF/(GF - 1)*RG;                 // positiv: zurück ins Saugrohr
+    f ZE = Ei.Z, mo; Ei.Z += Zz; mo = duese(&Ei, z->p, z->T, ar, GF); Ei.Z = ZE; const f cp = GF/(GF - 1)*RG;                 // positiv: zurück ins Saugrohr
     f vsp = mini(betrag(mo)/(Ei.r*ar), 340.f); vB[j] += (zufall() - vB[j])*.5f; mo *= 1 + .06f*vB[j]*vsp/340.f*1.6f;
     f h = rand_(sr[j], 1, &Ei, -mo, Ei.P + Ei.Z*mo, cp*z->T);
     dmI = -mo; if (mo > 0) { dU -= mo*(uvonT(z->T) + RG*z->T); dmx -= mo*z->x; z->bm += dt*mo*z->x; }

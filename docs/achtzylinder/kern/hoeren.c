@@ -5,12 +5,15 @@
 #ifndef KABMOTOR
 #define KABMOTOR .45f         // wie viel Motorgeräusch durch die Spritzwand kommt
 #endif
+#ifndef NQ
+#define NQ 4                 // Schallquellen außen; danach kommen zwei Reihen für den Innenraum
+#endif
 #ifndef KASTEN
 #define KASTEN { -2.2f, -.86f, .20f }, { 2.12f, .86f, 1.22f } // Wagenkörper, hinten rechts unten bis vorn links oben
 #endif
-static f linie[6][LV]; static int lp_;                     // Quellen: Endrohr rechts (Zylinder 1-4), links (5-8), Ansaugung, Motorblock, Innenraum hinten, vorn
+static f linie[NQ + 2][LV]; static int lp_;                     // Quellen: Endrohr rechts (Zylinder 1-4), links (5-8), Ansaugung, Motorblock, Innenraum hinten, vorn
 typedef struct { int q; f d0[2], d1[2], g0[2], g1[2], k, z[2]; f h[2][64], alt[2][64]; int an; } Weg;
-static Weg weg[28]; static int nWeg;
+static Weg weg[6*NQ + 4]; static int nWeg;
 static f mikX = -5.2f, mikY = .4f, mikZ = 1.2f, mikD, autoX = -60, innen; static int hoerNeu = 1;
 static f hall[8][8192], hz_[8], hd_[3][1024], hv_[3], hs_[4]; static int hp_;
 static const int hl[4][8] = { { 3203, 3847, 4421, 5009, 5639, 6257, 6911, 7517 }, { 1123, 1361, 1597, 1811, 2087, 2357, 2621, 2897 }, { 2311, 2753, 3167, 3559, 4001, 4513, 5021, 5623 }, { 797, 1009, 1213, 1429, 1663, 1907, 2203, 2539 } };
@@ -18,7 +21,7 @@ static const f hallT[4] = { 1.5f, .9f, 4.5f, 1.8f }, hallD[4] = { .30f, .35f, .5
 typedef struct { f a, b, c, x, y; } Reso;
 static Reso kabR[6]; static f kaLP[8];
 static f strahl[2], strahlU[2], wiA[2][3], fahrtW;         // Abgasstrahl am Mikrofon
-static f roh[4];
+static f roh[NQ];
 
 static void kabineStart(void) { static const f h[6] = { 71, 118, 142, 186, 236, 305 }; for (int k = 0; k < 6; k++) { f w = 2*PI*h[k]/fs, d = ex(-w*.08f); kabR[k] = (Reso){ 2*d*cosinus(w), -d*d, w*w, 0, 0 }; } }
 
@@ -46,13 +49,13 @@ static void wege(int laenge) {
   if (strasse) { autoX += tempo*dtB; if (autoX > 90 && tempo > 1) { autoX = -90; neu_ = 1; } mx -= autoX; } else autoX = -60; // Mikrofon steht an der Straße, der Wagen fährt vorbei
   innen = strasse ? 0 : stufe(mx, -1.25f, -1.05f)*(1 - stufe(mx, .85f, 1.05f))*(1 - stufe(betrag(my), .62f, .78f))*stufe(mz, .35f, .5f)*(1 - stufe(mz, 1.2f, 1.35f));
   const f *qx = qX, *qy = qY, *qz = qZ;
-  f wand = raum == 2 ? 4.6f : 9.5f, rw = raum == 0 ? 0 : raum == 1 ? .72f : .93f; int spiegel = raum == 0 ? 2 : raum == 1 ? 4 : 6; const f decke = 2.7f; /* Tiefgarage: Betondecke dicht über dem Wagen */ nWeg = 4*spiegel;
+  f wand = raum == 2 ? 4.6f : 9.5f, rw = raum == 0 ? 0 : raum == 1 ? .72f : .93f; int spiegel = raum == 0 ? 2 : raum == 1 ? 4 : 6; const f decke = 2.7f; /* Tiefgarage: Betondecke dicht über dem Wagen */ nWeg = NQ*spiegel;
   f si = sinus(mikD*PI/180), co = cosinus(mikD*PI/180); const f oa = typ == 0 ? .0875f : typ == 1 ? .085f : .07f;
-  for (int q = 0; q < 4; q++) for (int s = 0; s < spiegel; s++) {
+  for (int q = 0; q < NQ; q++) for (int s = 0; s < spiegel; s++) {
     Weg *w = &weg[q*spiegel + s]; f x = qx[q], y = qy[q], z = qz[q], g = 1, k = 1;
     if (s == 1) { z = -z; g = .74f; k = .70f; } else if (raum == 3 && s) { if (s == 2) { z = 2*decke - z; g = .93f; k = .75f; } else if (s == 3) { z = z + 2*decke; g = .74f*.93f; k = .5f; } else if (s == 4) { y = 14 - y; g = .9f; k = .7f; } else { x = -16 - x; g = .9f; k = .7f; } } else if (s == 2) { y = 2*wand - y; g = rw; k = .7f; } else if (s == 3) { y = -2*wand - y; g = rw; k = .7f; } else if (s == 4) { y = 4*wand + y; g = rw*rw; k = .5f; } else if (s == 5) { y = -4*wand + y; g = rw*rw; k = .5f; }
     f dx = x - mx, dy = y - my, dz = z - mz, d = wurzel(dx*dx + dy*dy + dz*dz); if (d < .05f) d = .05f;
-    if (q < 3) { f sch = stufe(imWagen(qx[q] + (q < 2 ? .03f*qR[q][0] : .02f), qy[q] + (q < 2 ? .03f*qR[q][1] : 0), qz[q], mx, my, mz), .05f, 1.6f); k *= 1 - .86f*sch; g *= 1 - .5f*sch; }
+    if (q != 3) { f sch = stufe(imWagen(qx[q] + (q < 2 ? .03f*qR[q][0] : .02f), qy[q] + (q < 2 ? .03f*qR[q][1] : 0), qz[q], mx, my, mz), .05f, 1.6f); k *= 1 - .86f*sch; g *= 1 - .5f*sch; }
     else { f nah = 1 - stufe(d, .9f, 2.2f); k *= mische(.32f, 1, nah); g *= mische(.42f, 1, nah); } // Motorblock: unter der Haube hell, draußen dumpf
     k *= (1 - .97f*innen)/(1 + d*.006f); g *= 1 - innen;
     // Richtung im Kopfsystem
@@ -67,7 +70,7 @@ static void wege(int laenge) {
     }
     w->an = 1;
   }
-  for (int s = 0; s < 2; s++) { Weg *w = &weg[24 + s]; w->q = 4 + s; w->k = 1; f az = um((s ? -14 : 162) - mikD); // im Innenraum: Auspuff von hinten, Motor von vorn
+  for (int s = 0; s < 2; s++) { Weg *w = &weg[6*NQ + s]; w->q = NQ + s; w->k = 1; f az = um((s ? -14 : 162) - mikD); // im Innenraum: Auspuff von hinten, Motor von vorn
     for (int o = 0; o < 2; o++) { f sg = o ? -1 : 1, lz = 60 - sg*sinus(az*PI/180)*12*(typ == 0 ? 1 : .6f), gn = innen; if (typ == 0) ohrFilter(w->h[o], o ? -az : az, 0, .25f); if (neu_ || !w->an) { w->d0[o] = lz; w->g0[o] = gn; } else { w->d0[o] = w->d1[o]; w->g0[o] = w->g1[o]; } w->d1[o] = lz; w->g1[o] = gn; } w->an = 1; }
   // Abgasstrahl: wie schnell ist das Gas noch, wo das Mikrofon hängt?
   for (int b = 0; b < 2; b++) { f ax = mx - qx[b], ay = my - qy[b], az = mz - qz[b], x = ax*qR[b][0] + ay*qR[b][1] + az*qR[b][2], br = .045f + .11f*maxi(x, 0), q2 = (ax*ax + ay*ay + az*az - x*x)/(br*br); strahlU[b] += (uS[b]*.6f - strahlU[b])*.08f;
@@ -81,7 +84,7 @@ static void kabine(void) {
   f an = kaLP[1]*.026f + kaLP[3]*.14f + kaLP[4]*.03f, xi = grenze((mikX + 1.3f)/2.5f, 0, 1), r0 = 0; static const f ord[6] = { 1, 2, 0, 3, 1, 4 };
   for (int k = 0; k < 6; k++) { Reso *q = &kabR[k]; f y = an*q->c + q->a*q->x + q->b*q->y; q->y = q->x; q->x = y; r0 += y*(k == 2 ? grenze(mikY/.7f, -1, 1) : cosinus(PI*ord[k]*xi)); }
   f v = tempo/30, w = zufall(); wiA[0][2] += (w - wiA[0][2])*.02f; wiA[1][2] += (wiA[0][2] - wiA[1][2])*.05f; f rollen = v*v*wiA[1][2]*2.0f;
-  linie[4][lp_] = kaLP[1]*.021f + kaLP[5]*.0080f + r0 + rollen; linie[5][lp_] = kaLP[3]*.30f + kaLP[4]*.17f + r0*.8f + mechAus[0]*.008f + rollen*.7f;
+  linie[NQ][lp_] = kaLP[1]*.021f + kaLP[5]*.0080f + r0 + rollen; linie[NQ+1][lp_] = kaLP[3]*.30f + kaLP[4]*.17f + r0*.8f + mechAus[0]*.008f + rollen*.7f;
 }
 static f ohrL[2][BL + 8], tmp[64 + BL];
 INL f punkt(const f *a, const f *b) { f s = 0;
@@ -90,7 +93,7 @@ INL f punkt(const f *a, const f *b) { f s = 0;
 static void hoere(int n) { // n neue Abtastwerte liegen vor lp_
   int typ = (int)ein[P_TYP], raum = (int)ein[P_RAUM], start = lp_ - n; f in_ = 1.f/n;
   for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) ohrL[o][i] = 0;
-  for (int wi = 0; wi < 26; wi++) { if (wi >= nWeg && wi < 24) continue; Weg *w = &weg[wi]; if (wi >= 24 ? innen < .001f : innen > .999f) continue; const f *b = linie[w->q];
+  for (int wi = 0; wi < 6*NQ + 2; wi++) { if (wi >= nWeg && wi < 6*NQ) continue; Weg *w = &weg[wi]; if (wi >= 6*NQ ? innen < .001f : innen > .999f) continue; const f *b = linie[w->q];
     for (int o = 0; o < 2; o++) {
       f d = w->d0[o], dd = (w->d1[o] - d)*in_, g = w->g0[o], dg = (w->g1[o] - g)*in_, z = w->z[o], k = w->k; f *t = tmp + 63;
       for (int i = 0; i < n; i++) { d += dd; g += dg; f po = start + i - d; int j = (int)boden(po); f x = po - j, a0 = b[(j - 1) & (LV-1)], a1 = b[j & (LV-1)], a2 = b[(j + 1) & (LV-1)], a3 = b[(j + 2) & (LV-1)];
@@ -101,7 +104,7 @@ static void hoere(int n) { // n neue Abtastwerte liegen vor lp_
     } }
   if (innen > .001f) { // erste Reflexionen an Scheiben und Dach, je Ohr verschieden
     static const int tl[2][6] = { { 61, 97, 143, 211, 287, 401 }, { 53, 109, 131, 229, 263, 433 } }; static const f tg[6] = { .34f, -.28f, .25f, -.20f, .15f, -.10f };
-    for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { f s = 0; for (int k = 0; k < 6; k++) { int j = start + i - 60 - tl[o][k]; s += tg[k]*(linie[4][j & (LV-1)] + (k & 1 ? -1 : 1)*linie[5][j & (LV-1)]); } ohrL[o][i] += s*innen; } }
+    for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { f s = 0; for (int k = 0; k < 6; k++) { int j = start + i - 60 - tl[o][k]; s += tg[k]*(linie[NQ][j & (LV-1)] + (k & 1 ? -1 : 1)*linie[NQ+1][j & (LV-1)]); } ohrL[o][i] += s*innen; } }
   if (innen < .99f) { // Nachhall des Raums. Im freien Feld: Hauswände und Waldrand in 35 bis 90 m, die man nur hört, wenn es knallt oder der Motor verstummt
     const int *L = hl[raum]; const f da = hallD[raum], gl = hallG[raum]*(1 - innen), cs = 1 - ex(-2*PI*480/fs); f ruck[8]; for (int k = 0; k < 8; k++) ruck[k] = hoch(10, -3*L[k]/(fs*hallT[raum]));
     static const int fern[4] = { 9820, 13370, 18210, 25330 }; static const f fg[4] = { .75f, -.55f, .60f, .42f }; static const int dl[3] = { 137, 389, 811 };

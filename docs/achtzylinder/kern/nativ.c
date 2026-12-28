@@ -12,7 +12,11 @@
 int main(int ac, char **av) { // nativ ausgabe.f32 teil koernung sekunden protokollabstand  < Befehle: "zeit nr wert" (nr>=100: setze)
   FILE *o = fopen(av[1], "wb"); int t = atoi(av[2]); f k = atof(av[3]); double sek = atof(av[4]), prot = atof(av[5]); setbuf(stdout, 0); static double bz[20000], bw[20000]; static int bn[20000]; int nb = 0;
   while (scanf("%lf %d %lf", &bz[nb], &bn[nb], &bw[nb]) == 3) nb++;
-  ein[P_KAT] = 1; ein[P_WOLLE] = .10f; ein[P_KRUEMMER] = 1; ein[P_WEITE] = 1; ein[P_AN] = 1; ein[P_MX] = -5.2f; ein[P_MY] = .4f; ein[P_MZ] = .62f; ein[P_TYP] = 1; ein[P_AUTO] = 1; ein[P_GAIN] = 130; ein[P_DREH] = 0; ein[P_WIRBEL] = 3; int ib = 0; while (ib < nb && bz[ib] < 0) { if (bn[ib] < 100) ein[bn[ib]] = bw[ib]; ib++; }
+  ein[P_KAT] = 1; ein[P_WOLLE] = .10f; ein[P_KRUEMMER] = 1; ein[P_WEITE] = 1; ein[P_AN] = 1; ein[P_MX] = -5.2f; ein[P_MY] = .4f; ein[P_MZ] = .62f; ein[P_TYP] = 1; ein[P_AUTO] = 1; ein[P_GAIN] = 130; ein[P_DREH] = 0; ein[P_WIRBEL] = 3; int ib = 0;
+#ifdef TDI
+  if (getenv("NEBEN")) nurNeben = 1;
+#endif
+  while (ib < nb && bz[ib] < 0) { if (bn[ib] < 100) ein[bn[ib]] = bw[ib]; ib++; }
   start_(48000, t, k); if (getenv("SAAT")) zufallsstand = 7919u*atoi(getenv("SAAT")) + 1; clock_t c0 = clock(); double pz = 0, ms = 0; int pn_ = 0; double pm = 0; f pmax = 0;
   for (double z = 0; z < sek; z += 128/48000.) {
     while (ib < nb && bz[ib] <= z) { if (bn[ib] >= 100) setze_(bn[ib] - 100, bw[ib]); else { ein[bn[ib]] = bw[ib]; if (bn[ib] == P_KURBEL || bn[ib] == P_WOLLE || bn[ib] == P_KAT || bn[ib] == P_ANLAGE || bn[ib] == P_FAECHER || bn[ib] == P_WEITE || bn[ib] == P_KRUEMMER) umbau_(); } ib++; }

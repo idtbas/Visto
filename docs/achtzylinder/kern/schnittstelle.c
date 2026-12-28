@@ -11,8 +11,8 @@ EXPORT(rechne) int rechne_(int n) { // höchstens 128 Abtastwerte
     aus[2*i] = a; aus[2*i+1] = b; sum += a + b;
   }
   f s = sum + plP + p[R[sammler[0]].s] + p[R[sammler[1]].s] + om; if (!(s < 1e8f && s > -1e8f)) { // Notanker, sollte nie greifen; wird gezählt und angezeigt
-    f alt = om < 2000 ? om : 80; umbau_(); om = alt; for (int q = 0; q < 6; q++) for (int i = 0; i < LV; i++) linie[q][i] = 0; for (int q = 0; q < 8; q++) { hz_[q] = 0; for (int i = 0; i < 8192; i++) hall[q][i] = 0; }
-    for (int q = 0; q < 4; q++) zl[q] = zr2[q] = 0; for (int q = 0; q < NM; q++) mo1[q] = mo2[q] = 0; for (int q = 0; q < 26; q++) for (int o = 0; o < 2; o++) { weg[q].z[o] = 0; for (int i = 0; i < 64; i++) weg[q].alt[o][i] = 0; }
+    f alt = om < 2000 ? om : 80; umbau_(); om = alt; for (int q = 0; q < NQ + 2; q++) for (int i = 0; i < LV; i++) linie[q][i] = 0; for (int q = 0; q < 8; q++) { hz_[q] = 0; for (int i = 0; i < 8192; i++) hall[q][i] = 0; }
+    for (int q = 0; q < 4; q++) zl[q] = zr2[q] = 0; for (int q = 0; q < NM; q++) mo1[q] = mo2[q] = 0; for (int q = 0; q < 6*NQ + 2; q++) for (int o = 0; o < 2; o++) { weg[q].z[o] = 0; for (int i = 0; i < 64; i++) weg[q].alt[o][i] = 0; }
     for (int o = 0; o < 2; o++) { kx[o] = kg[o] = res1[o] = res2[o] = 0; for (int i = 0; i < 4; i++) hpA[o][i] = 0; for (int i = 0; i < 8; i++) aw[o][i] = 0; for (int i = 0; i < 3; i++) wiA[o][i] = 0; } for (int i = 0; i < 8; i++) kaLP[i] = 0; kabineStart();
     stillen();
     pegel = 1; spl = 0; mechA = 0; info[31] += 1; info[19] = om*30/PI; for (int i = 0; i < 2*n; i++) aus[i] = 0; }

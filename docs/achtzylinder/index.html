@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Motoren zum Anhören</title>
-<meta name="claude:search" content="Klangsimulation zweier Motoren: sportlicher V8 und Audi A6 4F 3.0 TDI. Der Ton entsteht live aus der berechneten Gasströmung in Zylindern, Rohren, Dämpfern, Lader und Ansaugung. Man gibt Gas, fährt, setzt das Mikrofon frei um und in das Auto, hört über Kunstkopf, Studiomikrofone oder Handy, bringt es zum Übersteuern, baut Auspuffanlage, Krümmer und Kurbelwelle um, klemmt Zündkerzen oder Injektoren ab, löst Fehlzündungen aus und ändert die Voreinspritzung. Draufsicht und Seitenansicht des Wagens mit Rohren.">
+<meta name="claude:search" content="Klangsimulation zweier Motoren: sportlicher V8 und Audi A6 4F 3.0 TDI. Der Ton entsteht live aus der berechneten Gasströmung in Zylindern, Rohren, Dämpfern, Lader und Ansaugung. Man gibt Gas, fährt, setzt das Mikrofon frei um und in das Auto, hört über Kunstkopf, Studiomikrofone oder Handy, bringt es zum Übersteuern, baut Auspuffanlage, Krümmer und Kurbelwelle um, klemmt Zündkerzen oder Injektoren ab, löst Fehlzündungen aus und ändert die Voreinspritzung. Beim Diesel laufen Klimakompressor, Lüfter, Pumpen, Anlasser und Luftfederung hörbar mit.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="css/app.css">
 <link rel="modulepreload" href="js/klang.js">
@@ -52,6 +52,10 @@
       <h2>Drehzahlbegrenzer</h2><div class="wahl v8" id="hart"></div><p id="hartText" class="v8"></p>
       <label class="regler"><span>Greift bei <output></output></span><input type="range" id="grenze" min="2000" max="8600" step="50"></label>
       <div class="v8"><h2>Kurbelwelle</h2><div class="wahl" id="kurbel"></div><p id="kurbelText"></p></div>
+      <div class="tdi"><h2>Drumherum</h2>
+        <label class="schalter"><input type="checkbox" id="klima"> Klimaanlage</label><p>Der Kompressor bremst den Motor, vorn laufen die Lüfter an, innen rauscht das Gebläse.</p>
+        <label class="schalter"><input type="checkbox" id="luft"> Luftfederung pumpt</label><p>Ein kleiner Kompressor am Heck brummt. Beim Ausschalten bläst er ab.</p>
+        <label class="schalter"><input type="checkbox" id="brennen"> Partikelfilter freibrennen</label><p>Späte Einspritzungen heizen den Filter. Leerlauf um 1000/min, dumpferer Klang.</p></div>
       <div class="tdi"><h2>Gerade eben</h2><dl id="laderText"></dl></div>
       <button class="kn" id="serie">Alles zurück auf Serie</button>
     </div>

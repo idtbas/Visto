@@ -1,4 +1,4 @@
-// Prüft den Rechenkern ohne Browser: Drehmoment, Leerlauf, Schub, Mikrofonpegel, Übersteuern, linkes und rechtes Ohr. Aufruf: node pruefen/motor.mjs [1|2|3]
+// Prüft den Rechenkern ohne Browser: Drehmoment, Leerlauf, Schub, Mikrofonpegel, Übersteuern, linkes und rechtes Ohr. Aufruf: node pruefen/motor.mjs [1|2|3|4]
 import { readFile } from 'node:fs/promises'; import { NR } from '../js/klang.js';
 const datei = await readFile(new URL('../kern/motor.wasm', import.meta.url)), diesel = await readFile(new URL('../kern/tdi.wasm', import.meta.url)), GRUND = { an: 1, wolle: .10, kruemmer: 1, kat: 1, knall: .35, wirbel: 3, zeit: 1, mx: -4.3, my: .4, mz: 1.15, auto: 1, pegel: 125, typ: 0 };
 let fehler = 0; const pruefe = (n, ok, w) => { console.log(ok ? 'ok  ' : 'FEHL', n, w); if (!ok) fehler++; };
@@ -7,7 +7,7 @@ async function motor(ein, n, warm = true, kern = datei) {
   if (warm) { x.setze(5, 0); x.setze(3, 0); x.setze(1, n); } const aus = new Float32Array(b, x.aus(), 256), info = new Float32Array(b, x.info(), 64);
   return { setz, info, lauf(sek, tu) { for (let i = 0; i < sek*375; i++) { x.rechne(128); tu?.(info, aus, i/375); } }, x };
 }
-const teil_ = process.argv[2]; // 1: V8 Grundprüfungen, 2: V8 Abgasanlagen, Fehlzündungen und Räume, 3: Diesel, leer: alles
+const teil_ = process.argv[2]; // 1: V8 Grundprüfungen, 2: V8 Abgasanlagen, Fehlzündungen und Räume, 3: Diesel, 4: Klimaanlage, Lüfter und alles andere rund um den Diesel, leer: alles
 const mittel = async (ein, n, sek, wert, ab = 1) => { const m = await motor(ein, n); let s = 0, k = 0; m.lauf(sek, (i, a, t) => { if (t > ab) { s += wert(i, a); k++; } }); return s/k; };
 if (!teil_ || teil_ === '1') {
 // Vollgas auf dem Prüfstand; Werksangaben des Vorbilds: 430 Nm bei 5500, 309 kW bei 7800
@@ -40,5 +40,18 @@ if (!teil_ || teil_ === '3') { // Vorbild A6 3.0 TDI: 450 Nm von 1400 bis 3250/m
   { const lauf = async kerzen => { const m = await D({ kerzen }, 760); let a = 1e9, b = 0; m.lauf(5, (i, _, t) => { if (t > 2.5) { a = Math.min(a, i[0]); b = Math.max(b, i[0]); } }); return b - a; }, a = await lauf(0), b = await lauf(4); pruefe('Abgesteckter Injektor: läuft unrund', b > a*1.3, `Drehzahl schwankt um ${a.toFixed(0)}, dann ${b.toFixed(0)}/min`); }
   const P = []; for (let anlage = 0; anlage < 4; anlage++) { const m = await D({ modus: 2, pruefN: 3500, gas: 1, anlage }, 3500); let L = 0, k = 0; m.lauf(1.8, (i, _, t) => { if (t > 1) { L += i[32]; k++; } }); P.push(L/k); if (m.info[31]) fehler++; } pruefe('Diesel Anlagen: Serie am leisesten', P[0] < P[1] && P[1] < P[2], P.map(x => x.toFixed(0)).join(' / ') + ' dB(A)');
   { const m = await D({ modus: 2, pruefN: 4000, gas: 1 }, 4000); m.lauf(.5); const t = performance.now(); m.lauf(2); console.log('     Rechenzeit Diesel', ((performance.now() - t)/20).toFixed(0), '% eines Kerns'); }
+}
+if (!teil_ || teil_ === '4') { // alles, was am Diesel außer der Verbrennung noch Geräusche macht
+  const D = (ein, n, warm = true) => motor({ grenze: 4700, knall: 0, ...ein }, n, warm, diesel), VORN = { mx: 3, my: 0, mz: 1, dreh: 180 }, INNEN = { mx: .15, my: .35, mz: 1.1, dreh: 0 };
+  const pegel = async (ein, n, von, bis, vor) => { const m = await D(ein, n); vor?.(m); let L = 0, k = 0, N = 0; m.lauf(bis, (i, _, t) => { if (t > von) { L += 10**(i[32]/10); N += i[0]; k++; } }); return { L: 10*Math.log10(L/k), n: N/k, m }; };
+  await Promise.all([
+    (async () => { const a = await pegel(INNEN, 760, 5, 8), b = await pegel({ ...INNEN, klima: 1 }, 760, 5, 8); pruefe('Klimaanlage: Lüfter laufen, Leerlauf hält', b.m.info[50] > 800 && b.n > 700 && b.n < 860, `${b.n.toFixed(0)}/min, Lüfter ${b.m.info[50].toFixed(0)}/min, innen ${a.L.toFixed(0)} auf ${b.L.toFixed(0)} dB(A)`); })(),
+    (async () => { const a = await pegel({}, 760, 6, 9), b = await pegel({ brennen: 1 }, 760, 6, 9); pruefe('Freibrennen hebt den Leerlauf', b.n > a.n + 120 && b.n < 1150, `${a.n.toFixed(0)} auf ${b.n.toFixed(0)}/min, Abgas ${(b.m.info[48] - 273).toFixed(0)} °C`); })(),
+    (async () => { const H = { an: 0, mx: -3.2, my: .3, mz: .8 }, a = await pegel(H, 0, 2, 3), b = await pegel({ ...H, luft: 1 }, 0, 2, 3); pruefe('Luftfederung pumpt bei stehendem Motor', b.L > a.L + 6 && b.m.info[0] < 1, `${a.L.toFixed(0)} auf ${b.L.toFixed(0)} dB(A) am Heck`); })(),
+    (async () => { const m = await D(VORN, 0, false); let an = 0, L = 0; m.lauf(2.6, (i, _, t) => { if (!L && i[0] > 60) an = an || t; if (i[0] > 60 && i[0] < 330) L = Math.max(L, i[32]); }); pruefe('Anlasser dreht hörbar durch', an > .1 && an < 1.3 && L > 60 && L < 85, `nach ${an.toFixed(2)} s, ${L.toFixed(0)} dB(A) vorn`); })(),
+    (async () => { const m = await D({ mx: 1, my: -1.4, mz: .4 }, 800); m.lauf(2); m.setz({ an: 0 }); const o = []; let s = 0, k = 0, n1 = 0; m.lauf(12, (i, _, t) => { if (t > 3 && !n1) n1 = i[0] + 1e-9; if (t > 9) { s += 10**(i[32]/10); k++; } }); const L = 10*Math.log10(s/k); pruefe('Nach dem Abstellen wird es still', m.info[0] < 1 && L < 46, `${L.toFixed(0)} dB(A), nur noch Knistern`); })(),
+    (async () => { for (const [name, kern, n] of [['V8', datei, 900], ['Diesel', diesel, 760]]) { const m = await motor({ mx: 2.6, my: -.4, mz: .7, ...(kern === diesel ? { grenze: 4700, knall: 0 } : {}) }, n, true, kern); m.lauf(1.5); m.setz({ an: 0, auto: 0, pegel: 60 }); let s = 0, k = 0; m.lauf(9, (i, _, t) => { if (t > 7.5) { s += 10**(i[32]/10); k++; } }); pruefe(name + ': kein Dauerton im Stand', 10*Math.log10(s/k) < 45, `${(10*Math.log10(s/k)).toFixed(0)} dB(A)`); } })(),
+    (async () => { const b = await pegel({ strasse: 1, mx: 0, my: -7.5, mz: 1.2, dreh: 90, modus: 1, gas: .12 }, 1400, .5, 6, m => { m.x.setze(6, -12); m.x.setze(2, 14); m.x.setze(4, 4); }); pruefe('Vorbeifahrt bei 50 km/h', b.L > 50 && b.L < 72, `${b.L.toFixed(0)} dB(A) im Mittel in 7,5 m`); })(),
+  ]);
 }
 process.exit(fehler ? 1 : 0);

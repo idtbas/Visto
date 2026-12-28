@@ -1,7 +1,7 @@
 // Verbindung zum Tonfaden. Nummern der Einstellungen wie in kern/motor.c und kern/tdi.c
 const QUELLE = [() => import('./kern.js'), () => import('./kern_tdi.js')], kerne = [];
 export const lade = async m => kerne[m] ??= Uint8Array.from(atob((await QUELLE[m]()).KERN), c => c.charCodeAt(0)); // jeder Motor hat seinen eigenen Rechenkern
-export const NR = { gas: 0, bremse: 1, an: 2, modus: 3, gang: 4, ort: 5, raum: 6, kurbel: 7, klappe: 8, wolle: 9, kat: 10, kruemmer: 11, knall: 12, pruefN: 14, zeit: 15, x: 18, wirbel: 20, mx: 21, my: 22, mz: 23, dreh: 24, typ: 25, auto: 26, pegel: 27, strasse: 28, anlage: 29, faecher: 30, weite: 31, kerzen: 32, ausfall: 33, grenze: 34, hart: 35, vor: 36 };
+export const NR = { gas: 0, bremse: 1, an: 2, modus: 3, gang: 4, ort: 5, raum: 6, kurbel: 7, klappe: 8, wolle: 9, kat: 10, kruemmer: 11, knall: 12, pruefN: 14, zeit: 15, x: 18, wirbel: 20, mx: 21, my: 22, mz: 23, dreh: 24, typ: 25, auto: 26, pegel: 27, strasse: 28, anlage: 29, faecher: 30, weite: 31, kerzen: 32, ausfall: 33, grenze: 34, hart: 35, vor: 36, klima: 37, luft: 38, brennen: 39 };
 // Feinheit: Rechenschritte je Tonwert, Körnung der Zellen, Aufwand gegenüber der dritten Stufe
 export const STUFEN = [[1, 2.2, .64], [1, 1.5, .78], [1, 1, 1], [2, 1.5, 2.4], [2, 1, 3.3], [3, 1.15, 6.2], [4, 1.1, 10.9]];
 const BAUEN = new Set(['kurbel', 'wolle', 'kat', 'kruemmer', 'anlage', 'faecher', 'weite']);

@@ -16,6 +16,7 @@ static int gem;                                      // Schritte, die noch Gemis
 static f r[N], m[N], e[N], u[N], p[N], dr[N], du[N], dp[N];
 static f rl[N], ul[N], pl[N], rr[N], ur[N], pr[N];
 static f fm[N], fi[N], fe[N];                         // Flüsse mal Fläche an der linken Seite der Zelle
+static f dA_[N], za_[N];                              // Flächenänderung je Zelle; Zähigkeit der Luft an der Rohrwand (Kirchhoff, unterer Wert)
 static f A[N], Af[N], vi[N], hb[N];                   // Fläche, Seitenfläche, dt/Volumen, dt/(2 dx)
 static f rq[N], rlin[N], hk[N], Tw[N];                // Reibung quadratisch und linear, Wärmeübergang, Wandtemperatur
 static f lu[N], lw[N], lpc[N], lk[N], lr[N], lm[N], ldm[N], lnn[N];   // Dämpferwand: Anteil, Geschwindigkeit, Druck in der Packung
@@ -58,7 +59,7 @@ INL void steigung(int a, int b, const f g, const int stoss_) {
     f a1 = x1*x1 + 4e-4f, b1 = y1*y1 + 4e-4f, a2 = x2*x2 + 25.f, b2 = y2*y2 + 25.f, a3 = x3*x3 + 4e6f, b3 = y3*y3 + 4e6f, d1 = a1 + b1, d2 = a2 + b2, d3 = a3 + b3, d12 = d1*d2, dq = R0*Q0, v = 1/(d12*d3*dq), v3 = v*dq, iq = v*d12*d3;
     f kk = 2.5f - 2.5f*__builtin_fabsf(x3 + y3)*iq*R0; kk = !stoss_ ? 1 : kk > 1 ? 1 : kk < 0 ? 0 : kk;
     f sr = (a1*y1 + b1*x1)*v3*d2*d3*kk, su = (a2*y2 + b2*x2)*v3*d1*d3*kk, sp = (a3*y3 + b3*x3)*v3*d12*kk, h = hb[i];
-    f rn = R0 - h*(U0*sr + R0*su), un = U0 - h*(U0*su + sp*iq*Q0), pn = Q0 - h*(U0*sp + g*Q0*su);
+    f sf = su + U0*dA_[i], rn = R0 - h*(U0*sr + R0*sf), un = U0 - h*(U0*su + sp*iq*Q0), pn = Q0 - h*(U0*sp + g*Q0*sf);
     const f rk = .15f*R0, pk = .15f*Q0; f c1 = rn - .5f*sr, c2 = rn + .5f*sr, e1 = pn - .5f*sp, e2 = pn + .5f*sp; // auch an Explosionsfronten bleiben Dichte und Druck positiv
     ul[i] = un - .5f*su; ur[i] = un + .5f*su;
     if (stoss_) { rl[i] = c1 > rk ? c1 : rk; rr[i] = c2 > rk ? c2 : rk; pl[i] = e1 > pk ? e1 : pk; pr[i] = e2 > pk ? e2 : pk; } else { rl[i] = c1; rr[i] = c2; pl[i] = e1; pr[i] = e2; }
@@ -87,14 +88,14 @@ INL void neu(int a, int b, const f g, const int stoss_) {
   for (int i = a; i <= b; i++) {
     f v = vi[i], au = __builtin_fabsf(u[i]), R0 = r[i];
     f r1 = R0 - v*(fm[i+1] - fm[i]);
-    f m1 = m[i] - v*(fi[i+1] - fi[i] - p[i]*(Af[i+1] - Af[i]));
+    f m1 = m[i] - v*(fi[i+1] - fi[i] - .5f*(pl[i] + pr[i])*(Af[i+1] - Af[i]));
     f e1 = e[i] - v*(fe[i+1] - fe[i]);
     // Dämpferwand: ein Teil des Gases drückt durch die Löcher in die Wolle und zurück
     f w = (lw[i] + (p[i] - P0 - lpc[i])*ldm[i])*lnn[i];
     lw[i] = w; lpc[i] += dt*lu[i]*w; f ab = dt*lk[i]*w;
     r1 -= ab*R0; m1 -= ab*m[i]; e1 -= ab*(e[i] + p[i]); r1 = r1 > .03f ? r1 : .03f;
     // Reibung und Wärme an der Wand
-    f d = 1 + dt*(rq[i]*au + rlin[i]), iv = 1/(d*R0*r1), ir = iv*d*R0; m1 *= iv*R0*r1;
+    f d = 1 + dt*(rq[i]*au + rlin[i] + za_[i]), iv = 1/(d*R0*r1), ir = iv*d*R0; m1 *= iv*R0*r1;
     e1 -= dt*hk[i]*cp*(au + 3)*(p[i]*irg - Tw[i]*R0);
     f v1 = m1*ir, ei = e1 - .5f*m1*v1; ei = ei > 6e3f ? ei : 6e3f; f em = r1*tmz[i]; ei = ei < em ? ei : em; // Sicherung: Vakuum und Gas, das für die Zellen zu heiß wäre
     if (!stoss_) { r[i] = r1; m[i] = r1*v1; e[i] = ei + .5f*r1*v1*v1; continue; }
