@@ -1,0 +1,31 @@
+EIGA ATELIER
+Anime-Filme und Visual Novels auf deinem PC
+
+Starten
+  Eiga.exe öffnen. Beim ersten Start fragt Windows vielleicht nach, weil das Programm keine
+  gekaufte Signatur hat: "Weitere Informationen", dann "Trotzdem ausführen".
+
+Mit Claude verbinden
+  Einstellungen öffnen, bei "Claude" auf "Verbinden". Danach die Claude-App einmal ganz
+  beenden und neu öffnen. Ab dann kannst du Claude einfach sagen, was du sehen willst:
+  "Schreib eine Kurzgeschichte über zwei Astronomen und verfilme sie."
+
+Bildstufe
+  Steht in den Einstellungen und passt sich deiner Karte von selbst an. Ultra ist für starke Grafikkarten gedacht. Ruckelt es, nimm eine
+  Stufe weniger. Exportierte Filme rechnen immer in Ruhe und werden dadurch nie ruckelig.
+
+"3D in 2D"
+  Lässt Filme wie von Hand gezeichnet aussehen: als Fernsehserie, gemalt, auf Folie, als
+  Aquarell, Skizze oder Manga. Geht für den ganzen Film oder nur für eine Szene.
+
+Tasten
+  F11 Vollbild, Strg+Umschalt+R Studio neu laden
+
+Deine Sachen
+  Geschichten und Filme liegen im Ordner "Eiga" in deinem Benutzerordner.
+  Beim Deinstallieren bleiben sie dort liegen.
+
+Wenn etwas nicht klappt
+  Schwarzes Bild oder Absturz: Eiga.exe mit dem Zusatz --software starten. Dann rechnet der
+  Prozessor statt der Grafikkarte. Das ist langsam, zeigt aber, ob es am Grafiktreiber liegt.
+  Protokoll: %APPDATA%\Eiga Atelier\protokoll.txt

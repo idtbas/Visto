@@ -1,0 +1,10 @@
+node_modules/
+app/
+raus/
+dl/
+daten/
+img/
+daten.tar
+daten.tar.xz
+schrift/*.woff2
+test/win/
