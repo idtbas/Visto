@@ -50,7 +50,7 @@ export class Motor {
     this.eingriff = 1; this.asr = 1; this.kalt = 0; this.pAus = 1.05; this.zuend = 0; this.druck = new Float64Array(6); this.aussetz = 0;
   }
   reibung(w) { const n = Math.abs(w)*30/PI; return (13 + .0031*n + 4.2e-7*n*n)*(1 + 1.6*this.kalt); }
-  voll(n) { return interp(M.voll, n); }
+  voll(n) { return interp(M.voll, n)*(this.staerke || 1); }
   // indiziertes Moment ↔ Saugrohrdruck (Mittelwerte)
   pFuer(Tind, s = 0) { const a = mF*(1-s) + mS*s; return (Tind - mA*this.pAus - mR)/(a + mE); }
   steuer(w, wunsch, dt, leerZiel) {
@@ -67,14 +67,16 @@ export class Motor {
     if (n > M.nMax) this.begr = true; else if (n < M.nMax - 90) this.begr = false;
     const Tmax = this.voll(n); T = Math.min(T, Tmax);
     // Luftpfad: Saugrohr schnell, Ladedruck mit Turboloch
-    let ps = this.pFuer(T + Tr); if (this.cut) ps = .28; ps = Math.min(2.6, Math.max(.22, ps));
+    let ps = this.pFuer(T + Tr); if (this.cut) ps = .28; ps = Math.min(3.4, Math.max(.16, ps)); // p zählt nur die Frischladung, ohne Restgas
+    // Leerlauf: Unter der kleinsten sinnvollen Füllung wird das Moment über späte Zündung geregelt
+    this.spL = this.cut || ps > .25 ? 1 : Math.max(mS/mF, Math.min(1, (T + Tr - mE*ps - mA*this.pAus - mR)/(mF*ps)));
     const ziel = Math.max(0, ps - .98), bmax = Math.max(0, this.pFuer(Tmax + Tr) - .98);
     const tauL = ziel > this.lade ? .10 + 520/Math.max(700, n) : .16;
     this.lade += dt/tauL*(Math.min(ziel*1.02, bmax) - this.lade);
     const pz = Math.min(ps, .98 + Math.max(0, this.lade)), tm = .022 + 45/Math.max(500, n);
     this.p += dt/tm*(pz - this.p);
     this.pAus += dt/.08*(1.03 + .42*Math.max(0, this.p - 1) + 2.2e-9*n*n*this.p - this.pAus);
-    this.soll = Math.min(this.eingriff, this.asr);
+    this.soll = Math.min(this.eingriff, this.asr, this.spL);
   }
   // Moment an der Kurbelwelle in diesem Augenblick
   moment(w, dt) {

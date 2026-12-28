@@ -38,7 +38,7 @@ export class Glied {
     const v = Math.abs(w)*this.r, b = this.belag, s = 1 - Math.exp(-v/.12);
     let m = (.118 + .012*b)*(1 - s) + s*((.132 - .034*b) + (.0012 - .0016*b)*Math.min(v, 12));
     m *= 1 - 2.2e-4*(this.T - 80); if (this.T > 260) m *= Math.max(.35, 1 - (this.T - 260)/300);
-    return m;
+    return m*(this.guete ?? 1);
   }
   kapazitaet(w) {
     const F = Math.max(0, this.V > this.VkIst ? (this.V - this.VkIst)*this.Eh*this.Ak : 0);

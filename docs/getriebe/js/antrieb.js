@@ -1,7 +1,7 @@
 // Gesamtmodell: Motor → Wandler → Radsätze und Schaltglieder → Achsen → Räder → Fahrzeug, plus Wärme und Energiebilanz.
 import { K, NK, F, NF, SATZ, GANG, J, WANDLER, AUTO, MOTOR, TEMP } from './daten.js';
 import { Kern, inverse } from './kern.js';
-import { Wandler } from './wandler.js';
+import { Wandler, groesse } from './wandler.js';
 import { Motor } from './motor.js';
 import { Hydraulik, nu, rho } from './hydraulik.js';
 import { Steuerung } from './steuerung.js';
@@ -64,6 +64,12 @@ export class Antrieb {
   }
   allrad(an) { this.auto.allrad = an; const zu = this.kern.zust; this.kern.setze(massen(), starrzeilen(an), this.R); this.kern.zust.set(zu); this.kern.richte(this.v); }
   temperatur(T) { this.Toel = T; for (const g of this.hyd.g) g.T = T; this.Tmot = Math.max(T, -20); }
+  // Umbau im Betrieb: { m, iA, staerke, wandler, tempo, belag }
+  umbau(u) {
+    if (u.m) AUTO.m = u.m; if (u.staerke) this.motor.staerke = u.staerke; if (u.tempo) this.tcu.tempo = u.tempo; if (u.wandler) groesse(u.wandler);
+    if (u.belag) for (const g of this.hyd.g) g.guete = u.belag;
+    if (u.iA && u.iA !== AUTO.iA) { AUTO.iA = u.iA; this.v[K.AB] = this.v[K.DH]*u.iA; this.allrad(this.auto.allrad); }
+  }
   drehzahl(k) { return this.v[k]*30/Math.PI; }
 
   schritt() {

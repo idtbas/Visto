@@ -1,0 +1,7 @@
+// Werkstatt-Umbauten: jeder muss 0–100 km/h in der erwarteten Richtung verändern
+import { Antrieb } from '../js/antrieb.js';
+const serie = { m:1750, iA:2.848, staerke:1, wandler:1.24, tempo:1, belag:1 };
+const lauf = u => { const a = new Antrieb(), T = []; a.umbau({ ...serie, ...u }); for (let i = 0; i < 6000; i++) a.schritt(); a.tcu.waehle('D'); a.bremse = .3; for (let i = 0; i < 4000; i++) a.schritt(); a.bremse = 0; a.gas = 1; const t = a.t; a.hook = (e, s) => e === 'fertig' && T.push(s.nach + ':' + Math.round(s.t*1000) + (s.zwang ? '!' : '')); while (a.auto.v < 27.78 && a.t - t < 25) a.schritt(); return { t:a.t - t, nan:!isFinite(a.v[0]), T:T.join(' '), Tk:Math.max(...a.hyd.g.map(g => g.T)) }; };
+const F = [['Serie', {}, 0], ['+800 kg', { m:2550 }, 1], ['+40 % Moment', { staerke:1.4 }, -1], ['−40 % Moment', { staerke:.6 }, 1], ['Achse 3,6', { iA:3.6 }, 0], ['Achse 2,2', { iA:2.2 }, 1], ['Wandler klein', { wandler:1.05 }, 0], ['Wandler groß', { wandler:1.4 }, 0], ['Schaltzeit ×3', { tempo:3 }, 1], ['Schaltzeit ×0,4', { tempo:.4 }, 0], ['Belag 50 %', { belag:.5 }, 0]];
+let s0, schlecht = 0; for (const [n, u, r] of F) { const e = lauf(u); s0 ??= e.t; const ok = !e.nan && e.t < 25 && (!r || Math.sign(e.t - s0) === r); if (!ok) schlecht++; console.log(ok ? 'gut     ' : 'SCHLECHT', n.padEnd(16), e.t.toFixed(2) + ' s', '| heißestes Glied', e.Tk.toFixed(0) + ' °C |', e.T); }
+process.exit(schlecht ? 1 : 0);

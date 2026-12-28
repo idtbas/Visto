@@ -27,7 +27,7 @@ function reduziert(zu, frei, mitMotor) {
 }
 const glatt = x => { x = Math.min(1, Math.max(0, x)); return x*x*x*(10 + x*(-15 + 6*x)); };
 const dglatt = x => x <= 0 || x >= 1 ? 0 : 30*x*x*(1 - x)*(1 - x);
-const HOCH = { D:[[0,1500],[.15,1650],[.3,2050],[.45,2700],[.6,3500],[.8,5000],[.95,6350],[1,6500]], S:[[0,2300],[.15,2700],[.3,3500],[.5,4800],[.75,6200],[1,6600]] };
+const HOCH = { D:[[0,1500],[.15,1650],[.3,2050],[.45,2700],[.6,3500],[.8,5000],[.95,6400],[1,6600]], S:[[0,2300],[.15,2700],[.3,3500],[.5,4800],[.75,6200],[1,6650]] };
 const RUNTER = { D:[[0,1020],[.15,1080],[.3,1300],[.45,1650],[.6,2150],[.8,2900],[.92,3600],[1,4250]], S:[[0,1450],[.15,1700],[.3,2200],[.5,2900],[.75,3700],[1,4300]] };
 
 export class Steuerung {
@@ -80,7 +80,7 @@ export class Steuerung {
     const p = this.x.gas, sport = this.wahl === 'S' || this.manuell;
     this.s = { von, nach:z, geht:geht[0], kommt:kommt[0], zu:a.filter(x => b.includes(x)), hoch, zug, garage, t:0, ph:'fuellen', tp:0, Vb:0,
       art: garage ? 'K' : (hoch === zug ? 'K' : 'G'), w0:this.wIn, I:0, T1:0,
-      tm:(sport ? .055 : .10 - .035*p), td:(garage ? .32 : (sport ? .16 : .34 - .14*p) + (hoch ? 0 : .02)), dT0:this.x.TabF };
+      tm:(sport ? .055 : .10 - .035*p)*(garage ? 1 : this.tempo ?? 1), td:(garage ? .32 : ((sport ? .16 : .34 - .14*p) + (hoch ? 0 : .02))*(this.tempo ?? 1)), dT0:this.x.TabF };
     this.x.hook?.('schaltung', this.s);
   }
   einfach(a, b) { return GANG[a].filter(x => !GANG[b].includes(x)).length === 1; }
@@ -154,7 +154,7 @@ export class Steuerung {
       }
       const rest = Math.abs(gK.slip);
       if (rest < (s.art === 'G' ? 5 : 2.2) && s.tp > .02 || (s.art === 'G' && (wi - wN)*Math.sign(wN - s.w0) > 0 && s.tp > .02)) { phase('schluss'); s.Tz = Math.max(s.T1, 0); s.Tg = s.T1; }
-      if (s.tp > 1.6) { phase('schluss'); s.Tz = Math.max(TonNeu, 100); s.Tg = 0; }
+      if (s.tp > Math.max(1.6, s.td*2.5)) { phase('schluss'); s.Tz = Math.max(TonNeu, 100); s.Tg = 0; }
     }
     else if (s.ph === 'schluss') {
       const d = s.art === 'G' ? .055 : .05, u = Math.min(1, s.tp/d), Tn = TonNeu*1.35 + 25;
@@ -177,10 +177,17 @@ export class Steuerung {
     if (this.manuell) { if (g > 1 && n < 850) this.schalte(g - 1); else if (g < 8 && n > 6750) this.schalte(g + 1); return; }
     // geglättetes Pedal verhindert Hin-und-her-Schalten
     this.pf = (this.pf ?? p) + dt/(p > (this.pf ?? 0) ? .06 : .7)*(p - (this.pf ?? p));
+    // Vorhalt: bis das Glied gefüllt ist, dreht der Motor weiter – im 1. Gang bei Volllast um mehrere hundert 1/min
+    this.dn = (this.dn ?? 0) + dt/.05*((n - (this.nAlt ?? n))/dt*(this.gAlt === g ? 1 : 0) - (this.dn ?? 0)); this.nAlt = n; this.gAlt = g;
+    const vorh = Math.max(0, Math.min(900, this.dn*.15));
     const m = this.wahl, pf = this.pf, berg = Math.max(0, this.x.auto.steig)*2600, no = interp(HOCH[m], pf) + berg, nu = interp(RUNTER[m], pf) + berg*.45 + (br > .15 && m === 'S' ? 500 : 0);
     if (this.sperre > 0 || p - pf > .06) return;                      // Pedal ist noch in Bewegung
     if (n < nu && g > 1) { let z = g - 1; while (z > 1 && IG[z]*wab*RPM < nu && IG[z-1]*wab*RPM < Math.min(6300, no*.97)) z--; if (IG[z]*wab*RPM < 6450) { this.schalte(z); return; } }
-    if (n > no && g < 8 && this.x.auto.v > 2) {
+    // Bergerkennung: Zugkraft im Nachbargang vorausrechnen (Längsbeschleunigung und Steigung misst auch ein echtes Steuergerät)
+    const st = this.x.auto.steig, F = q => this.Tan*IG[q]*AUTO.iA*.92/AUTO.r, am = this.am = (this.am ?? 0) + dt/.25*(this.x.auto.a - (this.am ?? 0));
+    if (st > .04 && p > .1 && g < 8 && n < 5900 && am > .25 && am + (F(g+1) - F(g))/AUTO.m < .2) return;
+    if (st > .04 && p > .3 && g > 1 && am < -.12 && IG[g-1]*wab*RPM < 5200) { this.schalte(g - 1); return; }
+    if (n + vorh > no && g < 8 && this.x.auto.v > 2) {
       const nn = IG[g+1]*wab*RPM; if (nn < nu*1.06) return;
       if (p < .02 && this.x.auto.steig < -.04) return;                 // bergab die Motorbremse behalten
       if (this.pf - p > .25 && this.x.auto.a > -1) { this.schalte(g + 1); return; }

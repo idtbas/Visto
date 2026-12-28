@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Automatikgetriebe</title>
+<meta name="claude:search" content="Physikalische Simulation eines Achtgang-Automatikgetriebes mit 3D-Schnittmodell. Motor, Drehmomentwandler, vier Planetensätze, fünf Schaltglieder, Hydraulik und Fahrzeug werden live gerechnet. Mit Fahrversuchen, Schaltschrieb, Drehzahlplan, Kupplungen von Hand und Fehlerbildern.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="app">
+  <section id="buehne" aria-label="Schnittmodell des Getriebes">
+    <canvas id="modell" aria-label="Drehbares 3D-Schnittmodell. Ein Finger dreht, zwei Finger zoomen und verschieben."></canvas>
+    <svg id="striche" aria-hidden="true"></svg>
+    <div id="namen" aria-hidden="true"></div>
+    <nav id="oben">
+      <button class="kn" data-auf="versuche" aria-expanded="false">Versuche</button>
+      <button class="kn" data-auf="werkstatt" aria-expanded="false">Werkstatt</button>
+      <button class="kn" data-auf="ansicht" aria-expanded="false">Ansicht</button>
+      <button class="kn" data-auf="bedingungen" aria-expanded="false">Bedingungen</button>
+      <button class="kn" id="ton" aria-pressed="false">Ton</button>
+      <button class="kn nurklein" id="messen" aria-pressed="false">Messwerte</button>
+    </nav>
+    <div id="geschehen" aria-live="polite"><strong></strong><span></span></div>
+    <div id="ergebnis" hidden></div>
+    <div id="teil" hidden></div>
+
+    <div class="karte" id="versuche" hidden></div>
+    <div class="karte" id="werkstatt" hidden>
+      <h2>Umbauen</h2>
+      <p>Wirkt sofort, auch während der Fahrt. Danach denselben Versuch noch einmal fahren und vergleichen.</p>
+      <div id="umbau"></div>
+      <button class="kn" id="serie">Zurück auf Serie</button>
+      <h2>Fehler einbauen</h2>
+      <div id="fehler"></div>
+    </div>
+    <div class="karte" id="ansicht" hidden>
+      <h2>Darstellung</h2>
+      <div class="wahl" data-wahl="modus"><button data-w="material">Werkstoff</button><button data-w="wellen">Wellen</button><button data-w="kraft">Kraftfluss</button><button data-w="warm">Wärme</button></div>
+      <p id="modusText"></p>
+      <h2>Blick auf</h2>
+      <div class="wahl umbruch" data-wahl="blick"><button data-w="ganz">Alles</button><button data-w="wandler">Wandler</button><button data-w="saetze">Radsätze</button><button data-w="glieder">Kupplungen C, D, E</button><button data-w="bremsen">Bremsen A, B</button><button data-w="steuer">Steuerung</button></div>
+      <label class="regler"><span>Schnittöffnung <output id="schnittW"></output></span><input type="range" id="schnitt" min="0" max="180" step="2" value="118"></label>
+      <label class="regler"><span>Drehung im Bild <output id="drehW"></output></span><input type="range" id="dreh" min="0" max="3" step="1" value="1"></label>
+      <label class="schalter"><input type="checkbox" id="namenAn" checked> Bauteile beschriften</label>
+      <label class="schalter"><input type="checkbox" id="dunkel"> Dunkle Darstellung</label>
+    </div>
+    <div class="karte" id="bedingungen" hidden>
+      <h2>Fahrbahn</h2>
+      <div class="wahl" data-wahl="mue"><button data-w="1">Trocken</button><button data-w=".65">Nass</button><button data-w=".28">Schnee</button><button data-w=".1">Eis</button></div>
+      <label class="regler"><span>Steigung <output id="steigW"></output></span><input type="range" id="steig" min="-15" max="30" step="1" value="0"></label>
+      <label class="regler"><span>Getriebeöl <output id="oelW"></output></span><input type="range" id="oel" min="-25" max="140" step="5" value="80"></label>
+      <label class="schalter"><input type="checkbox" id="allrad" checked> Allradantrieb</label>
+      <label class="schalter"><input type="checkbox" id="asr" checked> Antriebsschlupfregelung</label>
+      <h2>Zum Modell</h2>
+      <p>Übersetzungen, Radsatzschema, Wandlergleichungen und Fahrzeugdaten stammen aus Veröffentlichungen. Lamellenzahlen, Drücke, Massen und die Anordnung im Gehäuse sind eigene Auslegung. Spalte und Kolbenwege sind im Bild vergrößert.</p>
+    </div>
+  </section>
+
+  <section id="tafel" aria-label="Messwerte">
+    <div id="reiter" role="tablist">
+      <button role="tab" data-r="schaltung" aria-selected="true">Schaltung</button><button role="tab" data-r="plan">Drehzahlen</button><button role="tab" data-r="glied">Kupplungen</button><button role="tab" data-r="leistung">Leistung</button><button role="tab" data-r="motor">Motor</button>
+    </div>
+    <div class="blatt" data-b="schaltung">
+      <div class="kopfzeile"><div class="wahl klein" data-wahl="schrieb"><button data-w="live">Live</button><button data-w="letzte">Letzte Schaltung</button></div><span id="schriebText"></span></div>
+      <div class="bild" id="schriebB"><canvas id="cSchrieb" role="img" aria-label="Messschrieb mit Drehzahlen, Öldrücken, Abtriebsmoment und Beschleunigung"></canvas><div class="tip" hidden></div></div>
+      <table id="schaltTab" hidden><tbody></tbody></table>
+    </div>
+    <div class="blatt" data-b="plan" hidden>
+      <p>Jeder Radsatz ist ein Hebel: Sonne (S), Planetenträger (P) und Hohlrad (H) liegen immer auf einer Geraden. Hält eine Bremse ein Glied fest, ergibt sich die Übersetzung von selbst.</p>
+      <div class="zwei"><div class="bild" id="planB"><canvas id="cPlan" role="img" aria-label="Drehzahlplan der vier Planetensätze"></canvas></div>
+      <table id="wellenTab"><tbody></tbody></table></div>
+    </div>
+    <div class="blatt" data-b="glied" hidden>
+      <label class="schalter"><input type="checkbox" id="hand"> Kupplungen von Hand schalten</label>
+      <p id="handText">Je drei der fünf Glieder sind zu. Beim Schalten löst eines das andere ab.</p>
+      <div id="glieder"></div>
+    </div>
+    <div class="blatt" data-b="leistung" hidden>
+      <div id="bilanz"></div>
+      <div id="wandlerK"><h2>Drehmomentwandler</h2>
+      <div class="bild" id="wandlerB"><canvas id="cWandler" role="img" aria-label="Kennlinie des Drehmomentwandlers mit Betriebspunkt"></canvas></div>
+      <p id="wandlerText"></p></div>
+    </div>
+    <div class="blatt" data-b="motor" hidden>
+      <div class="bild" id="motorB"><canvas id="cMotor" role="img" aria-label="Zylinderdruck, Kurbelwellenmoment und Drehschwingung über zwei Umdrehungen"></canvas></div>
+      <p id="motorText"></p>
+    </div>
+  </section>
+
+  <section id="fahren" aria-label="Fahren">
+    <button class="pedal" id="bremse" role="slider" aria-label="Bremse" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><span>Bremse</span></button>
+    <div id="waehlen">
+      <div class="wahl" data-wahl="hebel"><button data-w="P">P</button><button data-w="R">R</button><button data-w="N">N</button><button data-w="D">D</button><button data-w="S">S</button></div>
+      <div class="wahl" id="tippen"><button id="runter" aria-label="Herunterschalten">−</button><button id="halten" aria-pressed="false">Tempo halten</button><button id="hoch" aria-label="Hochschalten">+</button></div>
+    </div>
+    <div id="uhr"><div id="gang"><b>P</b></div><div id="tempo"><b>0</b><span>km/h</span></div><div id="dreh1"><span><b id="nZahl">0</b> 1/min</span><div id="nBand"><i></i></div></div></div>
+    <div id="druecke" aria-label="Öldruck der Schaltglieder"></div>
+    <div id="zeit"><span id="zeitText">Zeit</span><div class="wahl" data-wahl="zeit"><button data-w="auto">Auto</button><button data-w="1">1:1</button><button data-w="10">1:10</button><button data-w="100">1:100</button></div></div>
+    <button class="pedal" id="gas" role="slider" aria-label="Gas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><span>Gas</span></button>
+  </section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -10,14 +10,14 @@ export const F = { A:0, B:1, C:2, D:3, E:4, WK:5, FREI:6, PARK:7, BV:8, BH:9, SP
 export const NF = 11;
 
 export const WELLEN = [
-  { k:K.AN,   id:'an',   name:'Antriebswelle, Steg 2' },
+  { k:K.AN,   id:'an',   name:'Antriebswelle, Träger 2' },
   { k:K.S12,  id:'s12',  name:'Sonnen 1 und 2' },
   { k:K.R1,   id:'r1',   name:'Hohlrad 1' },
-  { k:K.C1R4, id:'c1r4', name:'Steg 1, Hohlrad 4' },
+  { k:K.C1R4, id:'c1r4', name:'Träger 1, Hohlrad 4' },
   { k:K.R2S3, id:'r2s3', name:'Hohlrad 2, Sonne 3' },
-  { k:K.C3,   id:'c3',   name:'Steg 3' },
+  { k:K.C3,   id:'c3',   name:'Träger 3' },
   { k:K.R3S4, id:'r3s4', name:'Hohlrad 3, Sonne 4' },
-  { k:K.AB,   id:'ab',   name:'Steg 4, Abtrieb' },
+  { k:K.AB,   id:'ab',   name:'Träger 4, Abtrieb' },
 ];
 
 // Radsätze. Zähnezahlen Sonne/Hohlrad: Schema des 8HP [V], Planeten folgen daraus [R].
