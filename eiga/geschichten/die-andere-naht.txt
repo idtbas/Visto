@@ -66,10 +66,10 @@ Noah (schock, gross): Die Knöpfe gehen nicht auf.
 -> stecken
 
 # stecken
-Noah (ernst, aermel, halbnah): Sieben Zentimeter zu viel am Arm. Sechs am Bund.
-Noah (laecheln, haende): Drei Nadeln, ein Gürtel. Ich habe schon Könige enger gemacht.
+Noah (ernst, aermel, nah): Sieben Zentimeter zu viel am Arm. Sechs am Bund.
+Noah (laecheln, bund, halbnah): Drei Nadeln, ein Gürtel. Ich habe schon Könige enger gemacht.
 (totale) Zum ersten Mal in meinem Leben war ich mein eigener Kunde.
-@ Valentin tisch
+@ Valentin mitte
 Valentin (froh, ton tuer, halbnah): Noah? Ich habe Nudeln! Und einen Riss im …
 Valentin (staunen, nah): … Oh. Verzeihung. Ich suche den Schneider.
 Noah (angst, gross): Steht vor dir.
@@ -101,7 +101,7 @@ Noah (seufzen, halbnah): Mist.
 Valentin (ernst, nah): Tut es weh?
 Noah (denkt, blick unten, nah): Tut es weh? Komisch. Das hatte ich mich selbst noch gar nicht gefragt.
 Noah (laecheln, halbnah): Nein. Es ist wie … ein Mantel, der zu warm aussieht und genau richtig ist.
-Valentin (verlegen, haar, nah): Darf ich etwas Dummes sagen?
+Valentin (verlegen, blick weg, nah): Darf ich etwas Dummes sagen?
 Noah (frech, nah): Seit elf Jahren.
 Valentin (laecheln, gross): Du sitzt da genau wie immer. Ellenbogen auf dem Knie, Nudel am Kinn.
 (gross Noah, staunen) Ich wischte mir das Kinn ab. Es war ein anderes Kinn. Aber dieselbe Nudel.
@@ -144,19 +144,19 @@ Helena (lachen, halbnah): Das, junge Dame, ist die erste richtige Antwort heute.
 @ zimmer, tag, klar, musik romanze, luft staub, alle weg
 (ort tisch) Stoff verzeiht nichts. Aber er hört zu.
 @ Noah mitte
-Noah (ernst, haende): Schulter: vier schmaler. Taille: höher. Ärmel: neu denken.
-(haende Noah) Elf Jahre lang habe ich gelernt, was ein Kleidungsstück verschweigen soll.
+Noah (ernst, bund, halbnah): Schulter: vier schmaler. Taille: höher. Ärmel: neu denken.
+(profil Noah) Elf Jahre lang habe ich gelernt, was ein Kleidungsstück verschweigen soll.
 Noah (denkt, blick unten, nah): Heute soll es zum ersten Mal etwas sagen.
-@ Noah wird kostuem, Noah spiegel
+@ Noah wird kostuem, Noah spiegel, Noah laecheln
 (spiegel Noah, glanz, ton auftritt) Der letzte Stich saß.
 Noah (staunen, spiegel, betrachten): …
 Noah (laecheln, gross): Hallo, Noa.
 Noah (weinen, laecheln, gross): Warum sieht das aus wie eine Heimkehr?
-@ Valentin tisch
+@ Valentin mitte
 Valentin (froh, ton tuer, halbnah): Der Vorhang klemmt, die Souffleuse streikt, und ich …
 Valentin (staunen, gross, zeichen herz): … habe meinen Text vergessen.
 Noah (frech, nah): Du hast in diesem Stück gar keinen Text. Du bist der Baum.
-Valentin (verlegen, haar, nah): Dann hat der Baum ihn vergessen.
+Valentin (verlegen, blick weg, nah): Dann hat der Baum ihn vergessen.
 ? Er sah mich an wie jemand, der etwas sagen will.
 - „Sag schon.“ -> sagschon | vertrauen +1
 - „Hilf mir mit dem Vorhang.“ -> vorhang
@@ -182,6 +182,7 @@ Noah (denkt, gross): Ich kenne jedes Wort. Ich habe das Stück achtzigmal vom N�
 - Valentin, du schaffst das. -> baum | vertrauen +1
 
 # buehne
+@ gold, luft funken
 Noah (entschlossen, gehen, ruecken): Licht auf mich. Den Rest mache ich.
 (totale Noah, ton gong, glanz) Das Licht war warm und kannte mich nicht. Es war mir egal.
 Noah (ruft, zeigen, frosch): „Fragt mich nicht, wer ich gestern war! Fragt, wer heute vor euch steht!“
@@ -192,6 +193,7 @@ Noah (weinen, froh, gross): …
 -> mitternacht
 
 # baum
+@ gold, luft funken
 Noah (laecheln, hand, zweier): Schau mich an. Du hast Königen in den Hut geweint. Das hier ist nur Text.
 Valentin (entschlossen, nah): Bleibst du in der Gasse?
 Noah (nicken, gross): Ich halte die Nadel. Du hältst den Satz.

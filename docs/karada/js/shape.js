@@ -259,7 +259,7 @@ export function skullMap(pre, hv) {
 }
 
 /** Gesicht formen: head-relativ. e: Mimikgewichte */
-export function sculptHead(pre, p, faceW, e, v) {
+export function sculptHead(pre, p, faceW, e, v) { if (p.base === 'm' && e && e.MTH_Joy > 0 && e.MTH_Fun > 0) e = { ...e, MTH_Fun: e.MTH_Fun * Math.max(0, 1 - e.MTH_Joy * 1.5) }; /* beide zusammen ziehen den Mund der Maenner zum Balken */
   const { d, hn, eye, nose, mouth } = pre, h = d.head, G = h.G, q = (k) => p[k] / 100;
   v.set(h.P); const E = [...eye], rest = (pre.fr ??= new Float32Array(hn * 3));
   h.presets.forEach((s, i) => { const w = faceW[i + 1] || 0; if (w > .001) { for (let k = 0; k < v.length; k++) v[k] += s.d[k] * w; for (let k = 0; k < 3; k++) E[k] += s.eye[k] * w; } });

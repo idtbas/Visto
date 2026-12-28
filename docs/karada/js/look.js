@@ -456,7 +456,7 @@ void main(){
   #endif
   if(uBk>2.5){ gl_FragColor=vec4(vec3(vZone.w>.5?smoothstep(.055,-.005,vZone.z)*.8:0.),1.); return; }
   #endif
-  vec3 tn=mix(uShTint,uTint,lit); if(haut>.5){ tn=mix(tn,vec3(dot(tn,vec3(.40,.45,.15)))*vec3(1.,.985,.97),.42)*(1.+.08*(1.-lit)); c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(1.10,.98,.88),.16*(1.-lit)); } // Haut bleibt in farbigem Licht Haut
+  vec3 tn=mix(uShTint,uTint,lit); if(haut>.5){ tn=mix(tn,vec3(dot(tn,vec3(.40,.45,.15)))*vec3(1.,.985,.97),.42)*(1.+.08*(1.-lit)); c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(1.10,.98,.88),.16*(1.-lit)); float kalt=clamp((uShTint.z-uShTint.x)/max(uShTint.z,.01)*2.2,0.,1.)*(1.-line); vec3 g=vec3(.35,.5,.15); vec3 ton=base*dot(c,g)/max(dot(base,g),.01); c=mix(c,ton*mix(1.,1.24,1.-lit),kalt*.66); } // Haut bleibt in farbigem Licht Haut
   vec3 A=c*tn; A+=base*rl*.20*uRim*rimk; A=mix(A,A*.55+vec3(.52,.66,.82)*.62*(.45+.55*base),rb*.50*uRim*rimk);
   #ifdef HAIR
     A=mix(A,min(base*1.45+.22,1.),spec*mix(.25,1.,lit)*.85);
@@ -490,7 +490,7 @@ void main(){
   #endif
   O=mix(O,vec3(1.),w); }
   #ifdef WELT
-  { vec3 im=mix(uImS,vec3(dot(uImS,vec3(.3,.5,.2))),sss*.7); im=mix(im,vec3(1.),(1.-lit)*.36); O*=mix(im,vec3(1.),welt(vW,normalize(vN))); } // Haut bleibt im Schatten warm
+  { vec3 im=mix(uImS,vec3(dot(uImS,vec3(.3,.5,.2))),sss*.7); im=mix(im,vec3(1.),(1.-lit)*.36); float hell=welt(vW,normalize(vN)); O*=mix(im,vec3(1.),hell); } // Haut bleibt im Schatten warm
   #endif
   gl_FragColor=vec4(O,1.);
 }`;
