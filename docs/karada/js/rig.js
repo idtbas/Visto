@@ -94,7 +94,7 @@ export class Rig {
   }
   reach(r, w, idle) {
     const f = this.f, P = poseBy(this.pose), own = r.own || P.b; this.trag = 0; this.beid = 0; if (!f.phys.caps?.length) return; if (!own) this.clear(idle === null); const list = [];
-    if (!r.own && P.step) for (const [i, s] of ['left', 'right'].entries()) { const d = P.step[i ? 'r' : 'l'], pl = P.step.pl; if (d) this.limb('leg', s, this.spot([...d, 1], V()), V(i ? -pl[0] : pl[0], pl[1], pl[2]).applyQuaternion(f.bones[0].getWorldQuaternion(b3)), w * (1 - (r.w || 0))); }
+    if (!r.own && P.step) for (const [i, s] of ['left', 'right'].entries()) { const zu = f.base === 'f' && this.pose === 'hocke', d0 = P.step[i ? 'r' : 'l'], d = zu && d0 ? [d0[0], d0[1] * .46, ...d0.slice(2)] : d0, pl = zu ? [.05, P.step.pl[1], P.step.pl[2]] : P.step.pl; if (d) this.limb('leg', s, this.spot([...d, 1], V()), V(i ? -pl[0] : pl[0], pl[1], pl[2]).applyQuaternion(f.bones[0].getWorldQuaternion(b3)), w * (1 - (r.w || 0))); }
     if (!own) this.apart(); // erst die Beine, dann die Haende: sie liegen darauf
     const from = (R, hip, k) => { if (k < .002) return; for (const [i, s] of ['left', 'right'].entries()) { const key = i ? 'r' : 'l', d = R?.[key] || (hip?.[i] ? ['huefte', i ? -1 : 1] : null); if (!d) continue; const pl = R?.[i ? 'pr' : 'pl'] || (R?.pl ? [-R.pl[0], R.pl[1], R.pl[2]] : null) || [i ? -1 : 1, .05, -.42]; list.push({ s, i, d, pl: i && !R?.pr && R?.pl ? [-R.pl[0], R.pl[1], R.pl[2]] : pl, k, R: R || {} }); } };
     if (!r.own) { from(P.reach, P.hip, w * (1 - (r.w || 0))); if (this.play) from(r.reach, r.hip, w * (r.reach?.w ?? r.w ?? 1)); }

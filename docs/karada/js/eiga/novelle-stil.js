@@ -1,6 +1,6 @@
 // Aussehen des Visual-Novel-Spielers. Als Text, damit die einzelne HTML-Datei zum Weitergeben dasselbe benutzt.
 export const NV_CSS = `
-.nv{--akz:#ff4b33;--gr:1;position:absolute;inset:0;overflow:hidden;background:#0c0a11;color:#f7f3ec;font:500 16px/1.5 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI",system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:default}
+.nv{--akz:#ff4b33;--gr:1;position:absolute;inset:0;overflow:hidden;overflow:clip;background:#0c0a11;color:#f7f3ec;font:500 16px/1.5 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI",system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:default}
 .nv *{box-sizing:border-box}.nv button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}.nv button:focus-visible,.nv input:focus-visible{outline:2px solid var(--akz);outline-offset:3px;border-radius:4px}
 .nv-b{position:absolute;overflow:hidden;isolation:isolate;left:var(--bx,0);top:var(--by,0);width:var(--bw,100%);height:var(--bh,100%)}.nv-b.stoss{animation:nvstoss .42s cubic-bezier(.3,1.4,.4,1)}.nv-b.beben{animation:nvbeben .5s linear}
 .nv-l{position:absolute;inset:0;background:center/100% 100% no-repeat;opacity:0;will-change:opacity,transform}.nv-l.an{opacity:1}.nv-l.fahrt{animation:nvfahrt 16s cubic-bezier(.2,.5,.3,1) both}

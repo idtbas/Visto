@@ -169,7 +169,7 @@ uniform float uGloss,uLines,uBone,uVein,uPat; uniform vec3 uPatC;
 uniform sampler2D uMap; uniform vec3 uPony,uVorn; uniform float uGloss,uBlush,uMark,uLipA,uLidA,uLidV; uniform vec3 uBlushCol,uLip,uMarkC,uLid; uniform vec4 uFU;
 #endif
 #ifdef HAIR
-uniform sampler2D uMap,uCap; uniform vec3 uTip,uTipSh,uAcc,uAccS; uniform float uTipA,uGloss,uCapId,uAccN,uHide,uStrA,uZug; uniform vec3 uStr,uStrS; varying float vMat; varying float vHy; uniform vec2 uHR;
+uniform sampler2D uMap,uCap; uniform vec3 uTip,uTipSh,uAcc,uAccS; uniform float uTipA,uGloss,uCapId,uAccN,uHide,uStrA,uZug,uAns; uniform vec3 uStr,uStrS; varying float vMat; varying float vHy; uniform vec2 uHR;
 #endif
 #ifdef CLOTH
 uniform float uKind,uFold,uPat,uNeck; uniform vec3 uRand; uniform vec4 uSheet; uniform vec3 uCol2,uCol2S,uCol3,uCol3S,uTie;
@@ -395,7 +395,7 @@ void main(){
       sh2=sh1*.84; spec=pow(max(dot(N,H),0.),40.)*.12; } }
   #endif
   #ifdef HAIR
-    float cap=step(abs(vMat-uCapId),.1); float s=texture2D(uMap,vec2(vUv.x*1.,vUv.y)).r; vec4 cp=texture2D(uCap,vUv); if(cap>.5){ if(cp.a<.5)discard; s=dot(cp.rgb,vec3(.33)); }
+    float cap=step(abs(vMat-uCapId),.1); float s=texture2D(uMap,vec2(vUv.x*1.,vUv.y)).r; vec4 cp=texture2D(uCap,vUv); if(cap>.5){ if(uAns>.5){ /* Scheitelfrisuren: weicher Haaransatz statt Zacken */ vec4 cw=texture2D(uCap,vUv,5.); float fein=(sin(vUv.x*620.)*.5+sin(vUv.x*1430.)*.5)*smoothstep(.0022,.0007,fwidth(vUv.x)); if(cw.a<.52+fein*.05)discard; s=cp.a>.5?dot(cp.rgb,vec3(.33)):.55; s*=smoothstep(.45,.80,cw.a)*.25+.75; } else { if(cp.a<.5)discard; s=dot(cp.rgb,vec3(.33)); } }
     if(uZug>.5&&vMat<.9){ /* straff nach hinten gekaemmt: feine Linien laufen zum Zopfansatz */ vec2 z=vec2(length(vec2(vRest.x,vRest.z+.02)),vRest.y-.205); float w=atan(vRest.x,-vRest.z-.0)*7.+vRest.y*(vRest.x>0.?-9.:9.); float a=fract(sin(floor(w*2.6)*12.99)*437.5),l=abs(fract(w*2.6)-.5); s=mix(s,.30+.70*a,.55*smoothstep(.06,-.02,vRest.z)); s-=smoothstep(.42,.5,l)*.35*smoothstep(.06,-.02,vRest.z); }
     float acc=0.; vec3 ac=vec3(1.); if(abs(vMat-uHide)<.1)discard; if(abs(vMat-uAccN)<.1){acc=1.;ac=uAcc;}
     float tp=smoothstep(uHR.y,uHR.x,vHy)*uTipA; vec3 cb=mix(uColor,uTip,clamp(tp*1.25,0.,1.)),cs=mix(uShade,uTipSh,clamp(tp*1.25,0.,1.));
