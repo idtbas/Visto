@@ -17,7 +17,11 @@ export class Klang {
     const C = window.AudioContext || window.webkitAudioContext; this.ctx = new C({ sampleRate: 48000, latencyHint: 'interactive' }); const bereit = this.ctx.resume();
     if (!this.stufe) await this.messen();
     await this.ctx.audioWorklet.addModule(new URL('./werk.js', import.meta.url)); await bereit;
-    this.k = new AudioWorkletNode(this.ctx, 'achtzylinder', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { kern: bytes, ein: this.feld(), teil: this.stufe[0], koernung: this.stufe[1] } });
+    this.knoten();
+  }
+  knoten() { // auch zum Wechsel der Rechengenauigkeit: neuer Kern, alter hört auf
+    if (this.k) { this.k.port.postMessage({ ende: 1 }); this.k.port.onmessage = null; this.k.disconnect(); }
+    this.k = new AudioWorkletNode(this.ctx, 'achtzylinder', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { kern: bytes, ein: this.feld(), teil: this.fein ? 2 : this.stufe[0], koernung: this.fein ? 1.4 : this.stufe[1] } });
     this.k.port.onmessage = ({ data: d }) => { if (d.rohre) this.rohre = d.rohre; else this.beiBild?.(d); };
     this.k.onprocessorerror = () => this.beiFehler?.('Der Rechenkern ist stehen geblieben.');
     this.k.connect(this.ctx.destination);
@@ -26,6 +30,7 @@ export class Klang {
     const e = [], u = []; for (const k in neu) { if (this.w[k] === neu[k]) continue; this.w[k] = neu[k]; if (k in NR) (BAUEN.has(k) ? u : e).push([NR[k], +neu[k]]); }
     if (e.length) this.k?.port.postMessage({ ein: e }); if (u.length) this.k?.port.postMessage({ umbau: [...BAUEN].map(k => [NR[k], +this.w[k]]) });
   }
+  springe(neu, direkt = []) { const e = []; for (const k in neu) if (k in NR) { this.w[k] = neu[k]; e.push([NR[k], +neu[k]]); } this.k?.port.postMessage({ sprung: { ein: e, setze: direkt } }); }
   direkt(paare) { this.k?.port.postMessage({ setze: paare }); }
   schlafen(ja) { if (this.ctx) ja ? this.ctx.suspend() : this.ctx.resume(); }
 }

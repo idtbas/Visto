@@ -69,7 +69,7 @@ INL void fluss(int a, int b, const f g) {
   }
 }
 INL void neu(int a, int b, const f g) {
-  const f cp = g/(g - 1)*RG;
+  const f cp = g/(g - 1)*RG, tm = RG*2300/(g - 1);
   #pragma clang loop vectorize(enable) interleave(enable)
   for (int i = a; i <= b; i++) {
     f v = vi[i], au = betrag(u[i]);
@@ -83,7 +83,7 @@ INL void neu(int a, int b, const f g) {
     // Reibung und Wärme an der Wand
     m1 /= 1 + dt*(rq[i]*au + rlin[i]);
     e1 -= dt*hk[i]*cp*r[i]*(au + 3)*(p[i]/(RG*r[i]) - Tw[i]);
-    r1 = r1 > .03f ? r1 : .03f; f v1 = m1/r1; v1 = v1 > 800 ? 800 : v1 < -800 ? -800 : v1; f ki = .5f*r1*v1*v1, ei = e1 - .5f*m1*m1/r1; ei = ei > 6e3f ? ei : 6e3f; // Sicherung gegen Unterschreiten des Vakuums
+    r1 = r1 > .03f ? r1 : .03f; f v1 = m1/r1; v1 = v1 > 800 ? 800 : v1 < -800 ? -800 : v1; f ki = .5f*r1*v1*v1, ei = e1 - .5f*m1*m1/r1; ei = ei > 6e3f ? ei : 6e3f; f em = r1*tm; ei = ei < em ? ei : em; // Sicherung: Vakuum und Gas über 2300 K, dort wären die Zellen zu kurz für die Schallgeschwindigkeit
     r[i] = r1; m[i] = r1*v1; e[i] = ei + ki;
   }
 }
@@ -153,6 +153,7 @@ typedef struct { int i; f a, b, k, D, c; } Wirbel;  // Verwirbelung: Zelle, Filt
 static Wirbel W[40]; static int nW;
 static void wirbel(int ro, f x, f k) { Rohr *q = &R[ro]; int i = q->s + (int)(x*(q->n - 1)); W[nW++] = (Wirbel){ i, 0, 0, k, 2*wurzel(A[i]/PI), 0 }; }
 static f vA[8], vB[8]; // Rauschen der Ventilspalte
+static f zisch[2], zischE[2], zischL[2][512], zz[2][4]; static int zischI; // Schallleistung der Ventilspalte je Bank für den Weg oberhalb der Gitterauflösung
 
 static void netz(void) {
   f kl = ein[P_KRUEMMER]; if (kl < .3f) kl = 1;
@@ -213,8 +214,8 @@ static void beginnBrand(Zyl *z) {
   z->brennt = 0; z->fr = frisch;
   int aus = schub || ein[P_AN] < .5f || zaehler < (u32)(fs*teil*.35f);
   if (zuendAus > 0 && (zufall()*.5f + .5f) < zuendAus) aus = 1;
-  f knall = ein[P_KNALL] > .5f && schub && om > 230 && om < 620;
-  if (knall) aus = (zufall() < -.1f);
+  f kn = ein[P_KNALL]; int knall = kn > .02f && schub && om > 230 && om < 620;
+  if (knall) aus = zufall()*.5f + .5f > .60f*kn;
   if (aus) return;
   f s = .95f + 1.6f*stufe(rest, .05f, .30f); // Streuung wächst mit dem Restgas
   f spaet = winkelVerst + (knall ? 34 : 0);
@@ -240,7 +241,7 @@ INL void zylinder(int j, f dth) {
     f hu = .011f*hE, a1 = 2*PI*.028f*hu*.66f, a2 = 2*PI/4*.028f*.028f*.74f, ar = a1*a2/wurzel(a1*a1 + a2*a2);
     f mo = duese(&Ee, z->p, z->T, ar, GA); const f cp = GA/(GA - 1)*RG;
     f vsp = mini(betrag(mo)/(Ee.r*ar), 750.f), ra = zufall();
-    vA[j] += (ra - vA[j])*.55f; mo *= 1 + .11f*ein[P_WIRBEL]*vA[j]*vsp/750.f*1.6f;                   // Wirbel im Ventilspalt
+    vA[j] += (ra - vA[j])*.55f; mo *= 1 + .22f*vA[j]*vsp/750.f; zisch[z->bank] += betrag(mo)*vsp*vsp;                   // Wirbel im Ventilspalt
     f h = rand_(kr[j], 0, &Ee, -mo, Ee.P + Ee.Z*mo, cp*z->T);
     dmE = mo; if (mo > 0) { dU -= mo*(uvonT(z->T) + RG*z->T); dmx -= mo*z->x; } else { f Tr = h/cp; dU -= mo*(uvonT(Tr) + RG*Tr); dmx -= mo; }
   } else { f ps = Ee.P; rand_(kr[j], 0, &Ee, 0, ps, 0); }
@@ -400,7 +401,8 @@ static void schritt(void) {
   // Nachbrennen im Sammler (Schubknallen)
   for (int b = 0; b < 2; b++) if (fettZ[b] > 0 || fett[b] > 0) {
     if (fettZ[b] > 0) { knallT[b] -= dt; if (knallT[b] <= 0) { fett[b] += fettZ[b]*(.25f + .35f*(zufall()*.5f + .5f)); fettZ[b] = 0; knallT[b] = .012f + .03f*(zufall()*.5f + .5f); knallE[b] = .0006f + .0012f*(zufall()*.5f + .5f); } }
-    f q = fett[b]*dt/knallE[b]; fett[b] -= q; if (fett[b] < .5f) fett[b] = 0; int n = R[sammler[b]].n; for (int k = 0; k < n; k++) { int i = R[sammler[b]].s + k; e[i] += q/(n*dt/vi[i]); } }
+    f q = fett[b]*dt/knallE[b]; fett[b] -= fett[b]*dt*60; if (fett[b] < .5f) fett[b] = 0; int n = R[sammler[b]].n; // Gemisch verbrennt nur, wo das Gas noch unter Flammentemperatur liegt
+    for (int k = 0; k < n; k++) { int i = R[sammler[b]].s + k; f V = dt/vi[i], T = p[i]/(r[i]*RG), h = maxi(0, mini(q/n, .25f*V*r[i]*RG*3.03f*(2000 - T))); e[i] += h/V; fett[b] -= h; } }
   kurbel();
 }
 
@@ -428,12 +430,17 @@ static void koerper(void) {
 }
 
 #include "hoeren.c"
+#define P_HISS 4.8e-3f
 static f faltK[31]; static f faltP[3][32]; static int faltI;
 static void probe(void) { // ein Abtastwert Schall an den Quellen, Schalldruck in 1 m Abstand
   for (int s = 0; s < teil; s++) { quelle[0] = quelle[1] = quelle[2] = 0; schritt(); for (int q = 0; q < 3; q++) faltP[q][faltI] = quelle[q]; faltI = (faltI + 1) & 31; }
   koerper(); const f k0 = 1.2f/(4*PI);
   for (int q = 0; q < 3; q++) { f y = 0; if (teil == 1) y = faltP[q][(faltI - 1) & 31]; else for (int i = 0; i < 31; i++) y += faltK[i]*faltP[q][(faltI - 1 - i) & 31]; roh[q] = y*k0; linie[q][lp_] = roh[q]; }
-  roh[3] = .5f*(mechAus[0] + mechAus[1]); linie[3][lp_] = roh[3]; kabine(); lp_ = (lp_ + 1) & (LV - 1);
+  // Ventilzischen über 3 kHz: läuft als Rauschen durch die Anlage, Dämpfer und Klappe schwächen es
+  f zk = P_HISS*(.45f + .55f*klappe)*ex(-3.2f*ein[P_WOLLE])*(ein[P_KAT] > .5f ? 1 : 1.5f)/wurzel(teil);
+  for (int b = 0; b < 2; b++) { zischE[b] += (zisch[b] - zischE[b])*.05f; zisch[b] = 0; zischL[b][zischI & 511] = zischE[b]; f w = zufall()*wurzel(zischL[b][(zischI - 330) & 511])*zk, *q = zz[b]; q[0] += (w - q[0])*.30f; w -= q[0]; q[1] += (w - q[1])*.42f; q[2] += (q[1] - q[2])*.62f; roh[b] += q[2]; linie[b][lp_] = roh[b]; }
+  zischI++;
+  roh[3] = 1.1f*(mechAus[0] + mechAus[1]); linie[3][lp_] = roh[3]; kabine(); lp_ = (lp_ + 1) & (LV - 1);
 }
 
 // ---------- Schnittstelle ----------

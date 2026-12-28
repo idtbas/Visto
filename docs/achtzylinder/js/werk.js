@@ -9,6 +9,7 @@ class Achtzylinder extends AudioWorkletProcessor {
     this.port.onmessage = ({ data: d }) => {
       if (d.ein) for (const [i, w] of d.ein) this.ein[i] = w;
       if (d.umbau) { this.umbau = d.umbau; this.ziel = 0; }
+      if (d.sprung) { this.sprung = d.sprung; this.ziel = 0; } // Ortswechsel: kurz ausblenden, umsetzen, einblenden
       if (d.setze) for (const [i, w] of d.setze) x.setze(i, w);
       if (d.ende) this.lebt = false;
     };
@@ -16,6 +17,7 @@ class Achtzylinder extends AudioWorkletProcessor {
   process(_, [aus]) {
     const L = aus[0], R = aus[1] || L, n = L.length;
     if (this.umbau && this.blende < .01) { for (const [i, w] of this.umbau) this.ein[i] = w; this.x.umbau(); this.umbau = null; this.pause = 14; }
+    if (this.sprung && this.blende < .02) { for (const [i, w] of this.sprung.ein) this.ein[i] = w; for (const [i, w] of this.sprung.setze) this.x.setze(i, w); this.x.setze(7, 1); this.sprung = null; this.pause = 3; }
     const z = this.x.rechne(n), a = this.aus; let b = this.blende; if (this.pause > 0) { this.pause--; if (!this.pause) this.ziel = 1; }
     for (let i = 0; i < n; i++) { b += (this.ziel - b)*.0025; L[i] = a[2*i]*b; R[i] = a[2*i + 1]*b; }
     this.blende = b;

@@ -1,29 +1,31 @@
 import { Klang } from './klang.js';
 import { Bild } from './bild.js';
 const $ = id => document.getElementById(id), zahl = (x, n = 0) => (+x).toFixed(n).replace('.', ',').replace('-', '−'), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
-const SERIE = { kurbel: 0, klappe: 0, wolle: .16, kruemmer: 1, knall: .35, kat: 1, x: 0 };
-const KERNW = { gas: 0, bremse: 0, an: 0, modus: 0, gang: 0, ort: 0, raum: 0, pruefN: 3500, zeit: 1, wirbel: 1.3, mx: -5.3, my: .4, mz: 1.6, dreh: 0, typ: 0, auto: 1, pegel: 125, strasse: 0, ...SERIE };
+const SERIE = { kurbel: 0, klappe: 0, wolle: .10, kruemmer: 1, knall: .35, kat: 1, x: 0 };
+const KERNW = { gas: 0, bremse: 0, an: 0, modus: 0, gang: 0, ort: 0, raum: 0, pruefN: 3500, zeit: 1, wirbel: 3, mx: -4.3, my: .4, mz: 1.15, dreh: 0, typ: 0, auto: 1, pegel: 125, strasse: 0, ...SERIE };
 let alt = {}; try { alt = JSON.parse(localStorage.getItem('achtzylinder')) || {}; } catch {}
 const hot = await Promise.race([new Promise(f => window.claude?.hot?.ready ? window.claude.hot.ready(f) : f(window.claude?.hot?.data)), new Promise(f => setTimeout(f, 1200))]) || {};
-const S = Object.assign({ ...KERNW, zoom: 'wagen', reiter: 'mikro' }, alt, hot.S, { gas: 0, bremse: 0, an: 0, zeit: 1 });
+const FASSUNG = 2, gilt = x => x?.fassung === FASSUNG ? x : {}; // ältere gemerkte Einstellungen passen nicht zum neuen Kern
+const S = Object.assign({ ...KERNW, zoom: 'wagen', reiter: 'mikro', fein: 0 }, gilt(alt), gilt(hot.S), { fassung: FASSUNG }, { gas: 0, bremse: 0, an: 0, zeit: 1 });
 const merke = () => { try { localStorage.setItem('achtzylinder', JSON.stringify(S)); } catch {} }; window.claude?.hot?.snapshot?.(() => ({ S }));
-const klang = new Klang(Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]]))), bild = new Bild($('bild'), S); window.__v8 = { S, klang, bild };
+const klang = new Klang(Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]]))), bild = new Bild($('bild'), S); klang.fein = S.fein; window.__v8 = { S, klang, bild };
 function setze(neu) { Object.assign(S, neu); klang.setze(Object.fromEntries(Object.entries(neu).filter(([k]) => k in KERNW))); bild.neu = true; zeige(); merke(); }
 
 // ---------- Auswahlen ----------
 const PLAETZE = [
-  ['Hinter dem Wagen', { mx: -5.3, my: .4, mz: 1.6, dreh: 0 }, 'wagen'], ['Neben dem Endrohr', { mx: -2.42, my: .72, mz: .40, dreh: 0 }, 'nah'], ['Im Abgasstrahl', { mx: -2.75, my: .55, mz: .32, dreh: 0 }, 'nah'], ['Fahrersitz', { mx: .2, my: .35, mz: 1.1, dreh: 0 }, 'wagen'],
+  ['Hinter dem Wagen', { mx: -4.3, my: .4, mz: 1.15, dreh: 0 }, 'wagen'], ['Neben dem Endrohr', { mx: -2.42, my: .72, mz: .40, dreh: 0 }, 'nah'], ['Im Abgasstrahl', { mx: -2.75, my: .55, mz: .32, dreh: 0 }, 'nah'], ['Fahrersitz', { mx: .2, my: .35, mz: 1.1, dreh: 0 }, 'wagen'],
   ['Über dem Motor', { mx: 1.35, my: .1, mz: 1.15, dreh: 0 }, 'wagen'], ['An der Ansaugung', { mx: 2.45, my: .62, mz: .60, dreh: 180 }, 'nah'], ['Neben dem Wagen', { mx: -.5, my: 3.2, mz: 1.6, dreh: -90 }, 'wagen'], ['Am Straßenrand', { mx: 0, my: -4, mz: 1.6, dreh: 90, strasse: 1, modus: 1 }, 'weit'] ];
 const wahl = (id, namen, werte, tun, ist) => { const e = $(id); e.innerHTML = namen.map((n, i) => `<button data-i="${i}">${n}</button>`).join(''); e.onclick = ev => { const b = ev.target.closest('button'); if (b) tun(werte[b.dataset.i]); }; return () => e.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', ist(werte[i]))); };
 const einfach = (id, k, namen, werte, extra) => wahl(id, namen, werte, v => setze({ [k]: v, ...extra?.(v) }), v => S[k] === v);
 const gleich = p => Object.entries(p).every(([k, v]) => k === 'modus' || Math.abs(S[k] - v) < .005) && S.strasse === (p.strasse || 0);
 const zeigen = [
   einfach('zoom', 'zoom', ['Nah', 'Wagen', 'Weit'], ['nah', 'wagen', 'weit']),
-  wahl('plaetze', PLAETZE.map(p => p[0]), PLAETZE, ([, p, z]) => { setze({ strasse: 0, zoom: z, ...p, ...(p.strasse && S.raum === 2 ? { my: -3 } : {}) }); if (p.strasse) klang.direkt([[6, -45], [2, 14], [4, 2]]); }, p => gleich(p[1])),
+  wahl('plaetze', PLAETZE.map(p => p[0]), PLAETZE, ([, p, z]) => { const neu = { strasse: 0, ...p, ...(p.strasse && S.raum === 2 ? { my: -3 } : {}) }; klang.springe(neu, p.strasse && !S.strasse ? [[6, -45], [2, 14], [4, 2]] : []); setze({ zoom: z, ...neu }); }, p => gleich(p[1])),
   einfach('typ', 'typ', ['Kunstkopf', 'Studiomikrofone', 'Handy'], [0, 1, 2]), einfach('auto', 'auto', ['Automatisch', 'Von Hand'], [1, 0]),
   einfach('kurbel', 'kurbel', ['Kreuz (90°)', 'Flach (180°)'], [0, 1]), einfach('klappe', 'klappe', ['Nach Kennfeld', 'Auf', 'Zu'], [0, 1, 2]),
   einfach('raum', 'raum', ['Freies Feld', 'Häuserschlucht', 'Tunnel'], [0, 1, 2], v => ({ my: klemm(S.my, v === 2 ? -4.4 : v ? -9.3 : -15, v === 2 ? 4.4 : v ? 9.3 : 15) })),
   einfach('zeit', 'zeit', ['Echtzeit', '1/10', '1/50', '1/200'], [1, .1, .02, .005]),
+  wahl('fein', ['Normal', 'Fein'], [0, 1], v => { if (v === S.fein) return; S.fein = klang.fein = v; if (laeuft) klang.knoten(); setze({}); }, v => S.fein === v),
   wahl('modus', ['Stand', 'Fahren', 'Prüfstand'], [0, 1, 2], v => setze({ modus: v, gang: 0, ...(v !== 1 && S.strasse ? { strasse: 0 } : {}) }), v => S.modus === v),
   einfach('gaenge', 'gang', ['Auto', '1', '2', '3', '4', '5', '6'], [0, 1, 2, 3, 4, 5, 6]) ];
 const regler = [['wolle', v => zahl(v/.6*100) + ' %'], ['kruemmer', v => zahl(v*100) + ' %'], ['knall', v => zahl(v*100) + ' %'], ['pegel', v => zahl(v) + ' dB'], ['pruefN', v => zahl(v) + '/min']];
@@ -74,6 +76,7 @@ function zeige() {
   for (const [k, , , , , st] of MASSE) { const i = $('i-' + k); if (document.activeElement !== i) i.value = k === 'dreh' ? zahl(S[k]) + '°' : zahl(S[k], 2) + ' m'; }
   for (const [k, t] of regler) { const e = $(k); if (+e.value !== S[k]) e.value = S[k]; e.closest('label').querySelector('output').textContent = t(S[k]); } $('kat').checked = !!S.kat; $('x').checked = !!S.x;
   $('typText').textContent = TYP[S.typ]; $('raumText').textContent = RAUM[S.raum]; $('pegelR').hidden = !!S.auto; $('pegelText').textContent = S.auto ? 'Der Pegel wird wie von einem Tontechniker nachgeführt. Die Kapsel selbst kann trotzdem überfordert werden.' : 'Alles über diesem Pegel wird abgeschnitten. Niedriger stellen übersteuert, höher stellen macht leiser.';
+  const last = klang.last ? Math.round(klang.last*(S.fein ? 250 : 100)) : 0; $('feinText').textContent = (S.fein ? 'Mehr und kleinere Rechenzellen, die höchsten Töne kommen direkter aus der Strömung.' : 'Reicht für fast alles.') + (last ? ` Dieses Gerät ist damit zu etwa ${last} % eines Rechenkerns beschäftigt.` : '') + (last > 60 ? ' Das kann knacken.' : '');
   $('kurbelText').textContent = S.kurbel ? 'Beide Bänke zünden streng abwechselnd: heller, gleichmäßiger Schrei.' : 'Jede Bank zündet ungleichmäßig, daraus entsteht das Blubbern.'; $('gaenge').hidden = S.modus !== 1; $('pruefR').hidden = S.modus !== 2;
   $('start').setAttribute('aria-pressed', !!S.an); $('start').firstElementChild.textContent = S.an ? 'Motor abstellen' : 'Motor starten'; if (laeuft) $('stand').textContent = S.an ? (S.modus === 1 ? 'Automatik fährt mit dem Gaspedal' : 'Läuft') : 'Zündung aus';
 }
