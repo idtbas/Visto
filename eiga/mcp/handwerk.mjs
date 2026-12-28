@@ -41,8 +41,8 @@ Verwandlung (Gender Bender, Körpertausch, Magie)
 - Innere Stimme und Name: denkt für das alte Ich, die Form darf einen eigenen Namen und eine eigene Stimme tragen. Der Moment, in dem jemand den neuen Namen selbst sagt, ist ein Höhepunkt.
 - Wird ein Mann zur Frau, gib ihr ein eigenes Auftreten statt eines verkleinerten Mannes: form Ren frau = frau, stil elegant|romantisch|geheimnisvoll|sportlich|glamour|verspielt. Frisur, Gesichtsform und Schminke kommen fertig, Augen- und Haarfarbe bleiben als Beweis, dass es dieselbe Person ist. Erst mit den alten Sachen (zu groß), später eine zweite Form mit „neue kleidung“ für den ersten Auftritt, bei dem alles sitzt.
 - Enden: zurück, bleiben, beides können. Keines ist das falsche.
-- Ton: neugierig, komisch, zärtlich, manchmal unheimlich. Nie anzüglich: Figuren sind erwachsen und bekleidet, der Blick gilt Gesicht, Händen, Haaren, Größe und Haltung.
-- In alle Richtungen denkbar: Mann zu Frau, Frau zu Mann, Körpertausch zu zweit (jede Figur bekommt eine Form, die wie die andere aussieht: form Ren tausch = wie Aki), stark zu zart, klein zu riesig, alt zu jung (erwachsen).
+- Ton: neugierig, komisch, zärtlich, manchmal unheimlich. Nie anzüglich: Alle Figuren sind erwachsen und bekleidet, der Blick gilt Gesicht, Händen, Haaren, Größe und Haltung.
+- In alle Richtungen denkbar: Mann zu Frau, Frau zu Mann, Körpertausch zu zweit (@ Ren und Aki tauschen die Körper), Seelentausch (@ Ren und Aki tauschen die Seelen), stark zu zart, klein zu riesig, alt zu jung (erwachsen).
 
 Prüfen
 - bilder_machen, dann ansehen in Bögen zu 40. Achte auf: verdeckte Gesichter, dreimal dieselbe Einstellung, falsches Gefühl, leere Bühne, wer fehlt.
@@ -66,6 +66,14 @@ Wörter, die nur im Film wirken (in der Klammer einer Zeile)
 - Gesten laufen als echte Bewegung. (Jun joggen) läuft wirklich durchs Bild, die Kamera folgt.
 - Kommt jemand dazu (@ Jun rechts) oder geht (@ Jun weg), läuft die Figur von selbst herein und hinaus. Wechselt jemand den Platz (@ Mira bank), geht sie hin und setzt sich.
 - Stufen einer Verwandlung (30% frau, 70% frau, frau) werden fließende Übergänge, die auf jeder Stufe stehen bleiben.
+
+Verwandlung, Körpertausch, Seelentausch
+- „@ Ren wird frau, genetisch“ dreht an dieser Stelle eine fertige Szene von 15 bis 25 Sekunden: Vorahnung, Hände, Gesicht, der ganze Körper im Herzschlag, erste Bewegung im neuen Körper. Schreib die Zeilen davor (was stimmt nicht?) und danach (wer bin ich?), nicht die Verwandlung selbst. Ohne Art läuft beim ersten Mal die kurze Fassung.
+- genetisch: unheimlich und körperlich, für den ersten Schock. magisch: hell und elegant, für gewollte Verwandlungen. spiegel und schlaf: still, für die Entdeckung; sie spielen im Zimmer und gehören an den Anfang einer Szene (davor @ zimmer).
+- „@ Ren und Aki tauschen die Körper“: beide verwandeln sich gleichzeitig ineinander und behalten ihre Kleidung, das ist Komik. „… tauschen die Seelen“: nichts ist zu sehen, bis der erste redet, das ist Verwirrung. Danach meint jeder Name die Person, nicht den Körper.
+- Für einen einzelnen Wunsch („lass Ren sich verwandeln“) braucht es keine Geschichte: verwandlung_drehen macht die Szene in einem Aufruf, auch mitten in einem Film (szene und bei) und mit eigenen Sätzen (worte). Es zeigt dir gleich 20 Bilder des Ablaufs.
+- Prüfe die Bilder: Stimmen die eigenen Sätze zur Größe und zum Geschlecht? Passt die Art zum Ton? Sonst noch einmal mit anderer Art, die alte Szene mit film_aendern {"szene":3,"szene_weg":true} entfernen.
+- Je Film eine große Verwandlung in voller Länge, jede weitere kurz. Danach Alltag zeigen: Türklinke zu hoch, Schuhe zu groß, eine Stimme, die niemand erwartet.
 
 Echte Physik (im Bild und im Film)
 - kisten, domino, baelle, buecher, papier, splitter (Glas), truemmer: * totale Jun, fx kisten. Die Teile fallen, stoßen und rollen wirklich, auch gegen die Figuren.

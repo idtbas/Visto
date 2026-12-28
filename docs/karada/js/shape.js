@@ -253,8 +253,10 @@ function skull(pre, hv) {
   put(hv, h.I, h.groups[0][0], h.groups[0][0] + h.groups[0][1], 0, 0, 0); put(d.body.P, d.body.I, 0, d.body.I.length, ...hj, (i) => pre.R.head[i] > .9 && d.body.P[i * 3 + 1] - hj[1] > .03); return M;
 }
 /** liefert (x, y, z der Grundfrisur) -> [Kopfhaut vorher, Kopfhaut jetzt] in dieser Richtung */
-export function skullMap(pre, hv) {
-  const { n, m, c } = SK, A = (pre.sk0 ??= skull(pre, pre.d.head.P)), B = skull(pre, hv), get = (M, x, y, z) => { const l = Math.hypot(x, y, z) || 1, a = (Math.atan2(x, z) / Math.PI / 2 + .5) * n, b = clamp(Math.acos(clamp(y / l, -1, 1)) / Math.PI * m, 0, m - 1.001), i = Math.floor(a), j = b | 0, u = a - i, w = b - j, i0 = i % n, i1 = (i + 1) % n, k = j * n; return (M[k + i0] * (1 - u) + M[k + i1] * u) * (1 - w) + (M[k + n + i0] * (1 - u) + M[k + n + i1] * u) * w; };
+export const grundSchaedel = (pre) => (pre.sk0 ??= skull(pre, pre.d.head.P));
+/** fremd: Schaedel, auf dem die Frisur entworfen wurde, falls es nicht der eigene ist */
+export function skullMap(pre, hv, fremd) {
+  const { n, m, c } = SK, A = fremd || grundSchaedel(pre), B = skull(pre, hv), get = (M, x, y, z) => { const l = Math.hypot(x, y, z) || 1, a = (Math.atan2(x, z) / Math.PI / 2 + .5) * n, b = clamp(Math.acos(clamp(y / l, -1, 1)) / Math.PI * m, 0, m - 1.001), i = Math.floor(a), j = b | 0, u = a - i, w = b - j, i0 = i % n, i1 = (i + 1) % n, k = j * n; return (M[k + i0] * (1 - u) + M[k + i1] * u) * (1 - w) + (M[k + n + i0] * (1 - u) + M[k + n + i1] * u) * w; };
   return { c, was: (x, y, z) => get(A, x, y, z), now: (x, y, z) => get(B, x, y, z) };
 }
 

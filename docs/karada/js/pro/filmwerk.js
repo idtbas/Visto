@@ -3,6 +3,8 @@ import { Lager, sauber, kopie, laenge } from '../eiga/modell.js';
 import { rechne } from '../eiga/ausgabe.js';
 import { DISP, TEXT, MIN } from '../eiga/titel.js';
 import { verfilme, alsText, augenblicke, aendere, dauerF } from './drehbuch.js';
+import { verwandle } from './einbau.js';
+import { neuFilm, neuSzene } from '../eiga/modell.js';
 
 const pause = (ms = 0) => new Promise((r) => setTimeout(r, ms)), k = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 /** Film nach Kennung oder Name. Ohne Angabe der zuletzt bearbeitete */
@@ -25,6 +27,11 @@ export const TUN = {
   },
   async film_text({ film, szene }) { const F = await findeFilm(film); return { ...kurz(F), text: alsText(F, szene || (F.sz.length > 6 ? undefined : 0)) }; },
   async film_aendern({ film, A }) { const F0 = await findeFilm(film), F = sauber(kopie(F0)), B = aendere(F, A), n = sauber(F), alt = (await Lager.film(F.id))?.img || ''; n.t = Date.now(); if (F0.gebaut) n.gebaut = F0.gebaut; await Lager.sichern(n, alt); return { ...kurz(n), B }; },
+  /** Verwandlung oder Tausch als fertig inszenierte Szene. Ohne Film entsteht ein neuer mit den genannten Figuren */
+  async film_verwandeln({ film, neu, o }, { W, leseNovelle, frisch }) {
+    let F0 = null, F; if (neu) { /* auch nur „dach, abend“ genuegt: Wer mitspielt, steht ja schon im Auftrag */ let Z = String(neu.zeilen).split('\n').map((z) => z.trim()).filter(Boolean); Z = Z.map((z) => (/^(@|figur |form |titel|\*)/i.test(z) ? z : '@ ' + z)); for (const n of [o.mit, o.figur]) if (n && !Z.some((z) => z.toLowerCase().replace(/\s+/g, ' ').startsWith('figur ' + String(n).trim().toLowerCase()))) Z.unshift(`figur ${String(n).trim().replace(/^./, (c) => c.toUpperCase())} = ${String(n).trim().toLowerCase()}`); const N = leseNovelle(Z.join('\n') + '\n* ort'); if (N.fehler.length) throw Error(N.fehler.map((q) => q.t).join('\n')); const cast = N.cast.map((c) => ({ id: c.id, name: c.name, c: c.c, p: kopie(c.p), st: { ...c.st } })); F = neuFilm({ name: neu.name, cast, sz: [neuSzene(Object.fromEntries(['set', 'zeit', 'wetter', 'look', 'luft', 'wind'].map((q) => [q, N.P[0]?.B?.[q]]).filter(([, v]) => v !== undefined)))], ...(neu.zeichnung ? { zeichnung: neu.zeichnung } : {}) }); } else { F0 = await findeFilm(film); F = sauber(kopie(F0)); }
+    const R = verwandle(F, o), n = sauber(F); n.t = Date.now(); if (F0?.gebaut) n.gebaut = F0.gebaut; let alt = F0 ? (await Lager.film(n.id))?.img || '' : ''; if (!F0) { try { await schriften(n); await W.lade(n); alt = await titelbild(W, n); if (alt) n.img = alt; } finally { frisch(); } } await Lager.sichern(n, alt); return { ...kurz(n), R, text: alsText(n, R.i + 1) };
+  },
   /** Bogen mit Augenblicken des Films */
   async film_bogen({ film, szene, bei, ab = 0, spalten = 4, breite = 1560, max = 24 }, { W, frisch, neuCv, alsJpg, umbruch, SANS, klarFarbe, stand }) {
     const F = sauber(kopie(await findeFilm(film))); frisch(); await schriften(F); const alle = augenblicke(F, szene, bei), L = alle.slice(ab, ab + max); if (!L.length) throw Error('Zu diesem Zeitpunkt gibt es kein Bild'); if (L.length === 1) spalten = 1; else if (L.length < 5) spalten = 2; else if (L.length < 10) spalten = 3; if (spalten < 3) breite = 1280;

@@ -28,6 +28,7 @@ export const HANDS = {
   kralle: { label: 'Kralle', f: hand([.3, .55, .55, .55, .55], 9) },
   rock: { label: 'Rock', f: { ...hand([.9, 0, 1, 1, 0]), IndexProximal: [0, -8, 0], LittleProximal: [0, 14, 0] } },
   sanft: { label: 'Sanft', f: hand([.30, .10, .18, .26, .34], 3) },
+  ...(globalThis.EIGA_PRO ? { prise: { label: 'Pinzette', f: { ...hand([.62, .56, .62, .66, .70], 1), ThumbProximal: [0, 24, -10] } }, weich: { label: 'Weich', f: hand([.18, .04, .07, .10, .15], 5) } } : {}),
 };
 
 export const GROUPS_P = [['ruhe', 'Stehen'], ['gefuehl', 'Ausdruck'], ['kampf', 'Kampf'], ['boden', 'Boden & Luft']];

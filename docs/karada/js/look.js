@@ -16,10 +16,11 @@ export const U = { // gemeinsam fuer alle Materialien
   uFA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFL: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFT: { value: new THREE.Vector4() }, uFK: { value: new THREE.Vector2(.01, .5) }, // Muskelspiel
   uBendA: { value: new THREE.Vector4() }, uBendB: { value: new THREE.Vector4() }, // Beugung fuer die Falten: Ellenbogen und Knie (links, rechts), gehobene Arme und gebeugte Huefte
   uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, uWaveK: { value: 0 }, // Verwandlung: Hoehe der Welle, Staerke, Bereich unten und oben; K: 0 alles, 1 nur Kleidung, 2 nur Haare
+  ...(GROSS ? { uMo: { value: 0 }, uWA: { value: new THREE.Vector4() }, uWB: { value: new THREE.Vector4() }, uWC: { value: new THREE.Vector3(1, 1, 1) }, uKH: { value: new THREE.Vector4(0, 0, 0, 0) }, uKHy: { value: new THREE.Vector2() } /* Kopfhaut in Haarfarbe, solange die neue Frisur waechst: Farbe, Staerke; Hoehe und Tiefe des Kopfgelenks */, uWK: { value: 0 } /* Verwandlungswelle: Weg ueber den Koerper; Stand, Breite, Staerke, Muster; Farbe; Kopf */, uBett: { value: new THREE.Vector4(0, 0, 0, 0) } /* unter der Bettdecke wird nichts gezeichnet: x von, x bis, ab z, ab Hoehe */, uFront: { value: new THREE.Vector4(0, 0, 0, 0) } /* Lichtkante beim Kleiderwechsel: Hoehe, Seite (1 darunter, -1 darueber sichtbar), Leuchten */ } : {}), // fliessende Verwandlung: Anteil der zweiten Figur in den Bildern
   uPick: { value: new THREE.Vector4(0, 0, 0, 0) }, // Hervorhebung: Weltposition + Staerke
 };
 /** Werte, die zu genau einer Figur gehoeren. Stehen mehrere Figuren im Bild (Filmstudio), bekommt jede weitere ihren eigenen Satz */
-const JE = ['uTopOn', 'uTA', 'uTB', 'uBotOn', 'uBA', 'uShoe', 'uNeck', 'uRand', 'uPony', 'uVorn', 'uNA', 'uJ', 'uHem', 'uWind', 'uFA', 'uFL', 'uFT', 'uFK', 'uBendA', 'uBendB', 'uWave', 'uWaveK', 'uPick', 'uTint', 'uShTint', 'uRim', 'uHell', 'uGL', 'uLight', 'uRimDir', 'uShOn'], kopie = (v) => (Array.isArray(v) ? v.map(kopie) : v?.clone ? v.clone() : v);
+const JE = [...(GROSS ? ['uMo', 'uKH', 'uKHy', 'uFront', 'uBett', 'uWA', 'uWB', 'uWC', 'uWK'] : []), 'uTopOn', 'uTA', 'uTB', 'uBotOn', 'uBA', 'uShoe', 'uNeck', 'uRand', 'uPony', 'uVorn', 'uNA', 'uJ', 'uHem', 'uWind', 'uFA', 'uFL', 'uFT', 'uFK', 'uBendA', 'uBendB', 'uWave', 'uWaveK', 'uPick', 'uTint', 'uShTint', 'uRim', 'uHell', 'uGL', 'uLight', 'uRimDir', 'uShOn'], kopie = (v) => (Array.isArray(v) ? v.map(kopie) : v?.clone ? v.clone() : v);
 export const eigen = (mehr) => ({ ...U, ...Object.fromEntries(JE.map((k) => [k, { value: kopie(U[k].value) }])), ...(mehr === true ? {} : mehr) });
 let satz = U; /** Neue Materialien gehoeren ab jetzt zu diesem Satz; liefert den vorigen */ export const setU = (u) => { const a = satz; satz = u; return a; };
 
@@ -46,6 +47,12 @@ CUTGLSL
 #ifdef HAIR
 attribute float mat; varying float vMat; varying float vHy;
 #endif
+#ifdef MORPH
+uniform float uMo;
+#if defined(FACE)||defined(PUSH)
+attribute vec2 uvb; varying vec2 vUa,vUb;
+#endif
+#endif
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
 #ifdef SKIN
 attribute float naht; varying float vNaht;
@@ -56,6 +63,9 @@ attribute vec2 buv; uniform vec2 uOff;
 #endif
 void main(){
   vUv=uv; vZone=zone; vDef=def;
+  #if defined(MORPH)&&(defined(FACE)||defined(PUSH))
+  vUa=uv; vUb=uvb; vUv=mix(uv,uvb,uMo);
+  #endif
   #ifdef STUECK
   vTeil=teil;
   #endif
@@ -142,6 +152,9 @@ const FRAG = /* glsl */`
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
 uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx,uHell,uZ2; uniform vec4 uPick,uWave,uGL; uniform float uWaveK;
 uniform sampler2D uShMap; uniform mat4 uShMat;
+#ifdef FRONT
+uniform vec4 uFront,uBett; float kante(vec3 p,float t){ return p.y-uFront.x+.012*sin(p.x*37.+t*5.)+.008*sin(p.z*61.-t*6.)+.006*sin(p.x*97.+p.z*31.-t*9.); }
+#endif
 #ifdef BAKE
 uniform float uBk,uBs; // 0 fertiges Bild, 1 Grundfarbe, 2 Schattenfarbe, 3 Linienstaerke
 #endif
@@ -170,11 +183,22 @@ uniform vec3 uCol2,uCol2S,uCol3,uCol3S; uniform float uGlow;
 #ifdef SKIN
 varying float vNaht;
 uniform sampler2D uMap,uMus,uAna,uVeinT;
+#ifdef MORPH
+uniform sampler2D uMapB,uMusB,uAnaB; uniform float uMo; uniform vec4 uKH; uniform vec2 uKHy;
+#define MIX3(a,b) (uMo>.001?mix(texture2D(a,vUv).rgb,texture2D(b,vUv).rgb,uMo):texture2D(a,vUv).rgb)
+#else
+#define MIX3(a,b) texture2D(a,vUv).rgb
+#endif
+
 // Relief in fester Groesse auf der Haut weichzeichnen, egal wie nah die Kamera ist
 vec3 weich(sampler2D t,vec2 u,float l){ vec2 r=vec2(.45,.25)*exp2(l)/1024.; return (texture2DLodEXT(t,u+r,l).rgb+texture2DLodEXT(t,u-r,l).rgb)*.5; }
 uniform float uGloss,uLines,uBone,uVein,uPat; uniform vec3 uPatC;
 #endif
 #ifdef FACE
+
+#ifdef MORPH
+uniform sampler2D uMapB; uniform float uMo; varying vec2 vUa,vUb;
+#endif
 uniform sampler2D uMap; uniform vec3 uPony,uVorn; uniform float uGloss,uBlush,uMark,uLipA,uLidA,uLidV; uniform vec3 uBlushCol,uLip,uMarkC,uLid; uniform vec4 uFU;
 #endif
 #ifdef HAIR
@@ -266,7 +290,34 @@ float marks(float k,vec2 u){ // u: x ab Mitte, y in Gesichtshoehen (0 Auge, 1 Mu
   else { o=min(seg(p,vec2(.128,.060),vec2(.120,.225),.0062),seg(p,vec2(.156,.062),vec2(.150,.165),.0044)); } // Traenenlinien
   return smoothstep(.0014,-.0006,o); }
 #endif
+#ifdef GLUT
+uniform vec4 uWA,uWB; uniform vec3 uWC; uniform float uWK;
+vec3 hz3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
+/** Zellen: x Abstand zur Mitte, y Abstand zur Wand, z Zufallszahl der Zelle */
+vec3 zellen(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,n=0.; for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){ vec3 g=vec3(x,y,z),h=hz3(i+g+17.); vec3 q=g+.12+h*.76-f; float d=dot(q,q); if(d<a){b=a;a=d;n=h.x;}else if(d<b)b=d; } return vec3(sqrt(a),sqrt(b)-sqrt(a),n); }
+/** Leuchten der Verwandlungswelle auf Haut und Stoff: wo der Koerper sich gerade wandelt */
+vec3 glut(vec3 O){
+  #ifdef FACE
+  float fi=uWK;
+  #else
+  float arm=smoothstep(.0,.12,vZone.y),fi=uWA.x+uWA.y*clamp(vZone.y/2.4,0.,1.25)+uWA.z*(1.-clamp(mix(vZone.x,3.,arm)/2.85,0.,1.))+uWA.w*clamp(vZone.z/2.2,0.,1.);
+  #endif
+  float t=(uWB.x-fi)/max(.01,uWB.y),g=0.,weiss=0.; if(t<-.1||t>1.25)return O;
+  if(uWB.w>.5){ vec3 z=zellen(vRest*46.),y=zellen(vRest*23.+3.); float tc=t+(y.z-.5)*.36,an=smoothstep(.02,.14,tc)*(1.-smoothstep(.34,.86,tc)); float wand=smoothstep(.20,.03,z.y),kern=smoothstep(.30,.10,z.x)*step(.35,z.z); g=an*(.16+wand*.80+kern*.55); weiss=an*(wand*.35+kern*.4)+exp(-pow((tc-.12)/.05,2.))*.5; g+=exp(-pow((tc-.12)/.06,2.))*.6; }
+  else { vec3 z=zellen(vRest*46.+vec3(0.,-uTime*.6,0.)); float l=exp(-pow((t-.30)/.10,2.)),s=smoothstep(.0,.30,t)*(1.-smoothstep(.30,1.05,t)); float st=smoothstep(.16,.04,z.x)*step(.62,z.z)*(.5+.5*sin(uTime*9.+z.z*60.)); g=l*.75+s*.30+st*s*1.3; weiss=l*.55+st*s; }
+  #ifdef CLOTH
+  g*=.80; weiss*=.8;
+  #endif
+  #ifdef FACE
+  g*=.55; weiss*=.45;
+  #endif
+  g=min(g*uWB.z,1.); return mix(O,mix(uWC,vec3(1.),clamp(weiss*uWB.z,0.,.85)),g*.82)+uWC*g*.10; }
+#endif
 void main(){
+  #ifdef FRONT
+  if(uFront.y*uFront.y>.25&&kante(vW,uTime)*uFront.y>0.)discard;
+  if(uBett.y>uBett.x&&vW.z>uBett.z&&vW.x>uBett.x&&vW.x<uBett.y&&vW.y>uBett.w)discard;
+  #endif
   vec3 V=normalize(uCam-vW),N=normalize(vN); if(!gl_FrontFacing)N=-N;
   #ifdef OUTLINE
     #if defined(CLOTH)
@@ -292,17 +343,33 @@ void main(){
   vec3 H=normalize(L+V); vec3 emi=vec3(0.);
   #ifdef SKIN
     float ct=uTopOn>.5?cutTop(vZone,vRest.z):-1.,cb=uBotOn>.5?cutBot(vZone):-1.; if(ct>.018||cb>.018)discard; if(uShoe>.5&&vZone.z>uShoe)discard;
-    vec3 d=texture2D(uMap,vUv).rgb*1.02; vec3 m=texture2D(uMus,vUv).rgb; float lo=log2(max(1.,max(length(dFdx(vUv)),length(dFdy(vUv)))*1024.)); vec3 mw=weich(uMus,vUv,max(1.2,lo)); vec2 g=(mw.rg-.50196)*1.8; // Relief weicher abtasten: ruhige, gezeichnete Schattenkanten
-    vec3 an=texture2D(uAna,vUv).rgb; vec3 aw=weich(uAna,vUv,max(2.3,lo)); g=g*vDef*1.15+(aw.rg-.50196)*3.*uBone; float vn=0.; if(uVein>.01){ const float px=1./1024.; vn=texture2D(uVeinT,vUv).r; g-=vec2(texture2D(uVeinT,vUv+vec2(px,0.)).r-texture2D(uVeinT,vUv-vec2(px,0.)).r,texture2D(uVeinT,vUv+vec2(0.,px)).r-texture2D(uVeinT,vUv-vec2(0.,px)).r)*uVein*.85; }
+    vec3 d=MIX3(uMap,uMapB)*1.02; vec3 m=MIX3(uMus,uMusB); float lo=log2(max(1.,max(length(dFdx(vUv)),length(dFdy(vUv)))*1024.)); vec3 mw=weich(uMus,vUv,max(1.2,lo));
+    #ifdef MORPH
+    if(uMo>.001)mw=mix(mw,weich(uMusB,vUv,max(1.2,lo)),uMo);
+    #endif
+    vec2 g=(mw.rg-.50196)*1.8; // Relief weicher abtasten: ruhige, gezeichnete Schattenkanten
+    vec3 an=MIX3(uAna,uAnaB); vec3 aw=weich(uAna,vUv,max(2.3,lo));
+    #ifdef MORPH
+    if(uMo>.001)aw=mix(aw,weich(uAnaB,vUv,max(2.3,lo)),uMo);
+    #endif
+    g=g*vDef*1.15+(aw.rg-.50196)*3.*uBone; float vn=0.; if(uVein>.01){ const float px=1./1024.; vn=texture2D(uVeinT,vUv).r; g-=vec2(texture2D(uVeinT,vUv+vec2(px,0.)).r-texture2D(uVeinT,vUv-vec2(px,0.)).r,texture2D(uVeinT,vUv+vec2(0.,px)).r-texture2D(uVeinT,vUv-vec2(0.,px)).r)*uVein*.85; }
     g*=smoothstep(0.,.6,vNaht); N=bump(N,vW,vUv,g); float val=max(m.b*clamp(vDef*1.5,0.,1.),0.);
     d=mix(vec3(1.),d,.80); base*=d; sh1*=mix(vec3(1.),d,.6); sh2*=mix(vec3(1.),d,.5);
     ao=max(mw.b*clamp(vDef*1.5,0.,1.),0.)*.20*vDef+aw.b*uBone*.055; line=max(smoothstep(.42,.92,val)*uLines*.50,smoothstep(.55,1.,an.b)*uLines*uBone*.34); sss=1.; base*=mix(vec3(1.),vec3(.93,.95,1.),vn*uVein*.7);
+    #ifdef MORPH
+    float kh=0.; if(abs(uKH.w)>.001){ kh=smoothstep(.030,.050,vRest.y-uKHy.x)*(uKH.w<0.?max(smoothstep(.012,-.022,vRest.z-uKHy.y),smoothstep(.115,.140,vRest.y-uKHy.x)):uKH.w); float str=.93+.07*sin(vUv.x*900.+sin(vUv.y*40.)*2.); base=mix(base,uKH.rgb*str,kh); sh1=mix(sh1,uKH.rgb*.74*str,kh); sh2=mix(sh2,uKH.rgb*.60*str,kh); line*=1.-kh; }
+    #endif
     if(uPat>.5){ float k=pattern(uPat,vZone,vRest); base=mix(base,base*uPatC*1.12,k); sh1=mix(sh1,sh1*uPatC,k); sh2=mix(sh2,sh2*uPatC,k); }
     float cc=max(ct,cb); ao+=smoothstep(-.016,-.001,cc)*.24;
     spec=smoothstep(.0,1.,pow(max(dot(N,H),0.),36.))*uGloss*.50; soft*=1.15; fuell=.72; haut=1.;
   #endif
   #ifdef FACE
-    vec3 d=texture2D(uMap,vUv).rgb*1.02; base*=d; sh1*=mix(vec3(1.),d,.85); sh2*=mix(vec3(1.),d,.7); sss=1.;
+    #ifdef MORPH
+    vec3 d=(uMo>.001?mix(texture2D(uMap,vUa).rgb,texture2D(uMapB,vUb).rgb,uMo):texture2D(uMap,vUa).rgb)*1.02;
+    #else
+    vec3 d=texture2D(uMap,vUv).rgb*1.02;
+    #endif
+    base*=d; sh1*=mix(vec3(1.),d,.85); sh2*=mix(vec3(1.),d,.7); sss=1.;
     vec2 b=vec2(abs(vUv.x-.5)-.165,vUv.y-.655); float bl=exp(-dot(b*vec2(1.,1.35),b*vec2(1.,1.35))/.0042)*uBlush; bl+=exp(-dot(vec2(vUv.x-.5,vUv.y-.665)*vec2(.8,2.4),vec2(vUv.x-.5,vUv.y-.665)*vec2(.8,2.4))/.0030)*uBlush*.28;
     base=mix(base,base*uBlushCol,clamp(bl,0.,1.)); sh1=mix(sh1,sh1*uBlushCol,clamp(bl,0.,1.)*.7);
     { // kleine Schraffur auf der Wange bei starker Roete
@@ -504,6 +571,9 @@ void main(){
   O=mix(O,uStyle>1.5?vec3(1.):min(base*1.12+.10,1.),uGlow>1.5?step(.5,vUv.x)*step(vUv.x,1.5):uGlow);
   #endif
   if(uPick.w>0.){ float r=distance(vW,uPick.xyz); float k=smoothstep(.17,.0,r)*uPick.w; O=mix(O,vec3(1.,.30,.20),k*.45); }
+  #ifdef FRONT
+  if(uFront.y*uFront.y>.25&&uStyle<1.5)O=mix(O,vec3(1.,.985,.95),exp(-abs(kante(vW,uTime))*30.)*uFront.z);
+  #endif
   if(uWave.y>0.){ float w=wave(vW,uWave,uTime);
   #if defined(FACE)||defined(SKIN)
   w*=step(uWaveK,.5);
@@ -516,17 +586,34 @@ void main(){
   #ifdef WELT
   { vec3 im=mix(uImS,vec3(dot(uImS,vec3(.3,.5,.2))),sss*.7); im=mix(im,vec3(1.),(1.-lit)*.36); float hell=welt(vW,normalize(vN)); O*=mix(im,vec3(1.),hell); } // Haut bleibt im Schatten warm
   #endif
+  #ifdef GLUT
+  if(uWB.z>.004){
+    #if defined(SKIN)&&defined(MORPH)
+    O=mix(glut(O),O,kh);
+    #else
+    O=glut(O);
+    #endif
+  }
+  #endif
   gl_FragColor=vec4(O,1.);
 }`;
 
 const EYEF = /* glsl */`
 #include <common>
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
+#ifdef MORPH
+uniform sampler2D uMapB; uniform float uMo; varying vec2 vUa,vUb;
+#endif
 uniform sampler2D uMap; uniform vec3 uColor,uTint,uShTint,uCam,uLight; uniform float uAlpha,uStyle,uMode,uShOn,uPx,uTime,uWaveK; uniform vec4 uWave;
 ${WAVE}
 ${WELT}
 void main(){
-  vec4 t=texture2D(uMap,vUv); vec3 c=t.rgb*uColor; float a=t.a*uAlpha;
+  #ifdef MORPH
+  vec4 t=uMo>.001?mix(texture2D(uMap,vUa),texture2D(uMapB,vUb),uMo):texture2D(uMap,vUa);
+  #else
+  vec4 t=texture2D(uMap,vUv);
+  #endif
+  vec3 c=t.rgb*uColor; float a=t.a*uAlpha;
   if(uMode>.5&&uMode<1.5){ a=uAlpha; c=t.rgb*vec3(1.,.985,.985); }        // Augenweiss
   if(uMode>3.5){ a=1.; c=t.rgb; }                                 // Mund
   if(a<.02)discard;
@@ -553,18 +640,18 @@ const bakeFrag = frag.replace('cutTop(vZone,vRest.z)>.004)discard;', 'cutTop(vZo
 export const bakeMat = (src, mode = 0, soft = 1) => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: bakeFrag, defines: { ...src.defines, BAKE: 1 }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { ...src.uniforms, uOff: { value: new THREE.Vector2() }, uBk: { value: mode }, uBs: { value: soft } }, extensions: { derivatives: true, shaderTextureLOD: true } });
 
 export function toon(kind, uniforms = {}, o = {}) {
-  const defines = { [kind]: 1, ...(satz.uSM ? { WELT: 1 } : {}), ...(o.defines || {}) };
+  const M = GROSS && /SKIN|FACE/.test(kind), defines = { [kind]: 1, ...(M ? { MORPH: 1 } : {}), ...(GROSS && !/FACE|HAIR/.test(kind) ? { FRONT: 1 } : {}), ...(GROSS && !/HAIR|GEAR/.test(kind) ? { GLUT: 1 } : {}), ...(satz.uSM ? { WELT: 1 } : {}), ...(o.defines || {}) }; if (M) uniforms = { uMapB: null, ...(kind === 'SKIN' ? { uMusB: null, uAnaB: null } : {}), ...uniforms };
   return new THREE.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag, defines, side: o.side ?? THREE.FrontSide,
     uniforms: { ...satz, ...own({ uColor: V3(1, 1, 1), uShade: V3(.8, .7, .7), uShade2: V3(.6, .5, .5), uLine: V3(.2, .1, .1), uPush: 0, ...uniforms }) }, extensions: { derivatives: true, shaderTextureLOD: true }, ...(o.mat || {}),
   });
 }
 export function outline(kind, src, width = 1, extra = {}) {
-  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, defines: { [kind]: 1, OUTLINE: 1, OUTLINE_W: width.toFixed(2), ...(src.defines.WELT ? { WELT: 1 } : {}), ...extra }, side: THREE.BackSide, uniforms: { ...src.uniforms }, extensions: { derivatives: true, shaderTextureLOD: true } });
+  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, defines: { [kind]: 1, OUTLINE: 1, OUTLINE_W: width.toFixed(2), ...(src.defines.MORPH ? { MORPH: 1 } : {}), ...(src.defines.FRONT ? { FRONT: 1 } : {}), ...(src.defines.WELT ? { WELT: 1 } : {}), ...extra }, side: THREE.BackSide, uniforms: { ...src.uniforms }, extensions: { derivatives: true, shaderTextureLOD: true } });
 }
 export function eyeMat(map, mode, o = {}) {
-  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: EYEF, defines: { PUSH: 1, ...(satz.uSM ? { WELT: 1 } : {}) }, transparent: mode !== 1 && mode !== 4, depthWrite: mode === 1 || mode === 4, side: THREE.DoubleSide,
-    uniforms: { ...satz, ...own({ uMap: map, uMode: mode, uAlpha: 1, uColor: V3(1, 1, 1), uPush: 0, ...o }) } });
+  return new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: EYEF, defines: { PUSH: 1, ...(GROSS ? { MORPH: 1 } : {}), ...(satz.uSM ? { WELT: 1 } : {}) }, transparent: mode !== 1 && mode !== 4, depthWrite: mode === 1 || mode === 4, side: THREE.DoubleSide,
+    uniforms: { ...satz, ...own({ uMap: map, ...(GROSS ? { uMapB: map } : {}), uMode: mode, uAlpha: 1, uColor: V3(1, 1, 1), uPush: 0, ...o }) } });
 }
 export const depthMat = () => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: DEPTHF, side: THREE.DoubleSide, uniforms: { ...satz, uPush: { value: 0 } } });
 

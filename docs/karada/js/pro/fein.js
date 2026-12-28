@@ -65,7 +65,7 @@ export class Fein {
       const uv = N.linear(b.U, 2), naht = N.linear(pre.naht, 1), paare = [...h.RB].map((a, i) => [pre.w.id[a], hw.id[h.RF[i]]]);
       return { N, H, hw, at: { uv: att(uv, 2), skinIndex: new THREE.Uint8BufferAttribute(J, 4), skinWeight: new THREE.Uint8BufferAttribute(W, 4, true), flx: att(N.linear(pre.flx, 4), 4), soft: att(N.linear(pre.soft, 3), 3), naht: att(naht, 1) }, hat: { uv: att(H.linear(h.U, 2), 2), skinIndex: new THREE.Uint8BufferAttribute(hJ, 4), skinWeight: new THREE.Uint8BufferAttribute(hW, 4, true) }, ring: Netz.naht(N, H, paare) };
     })()); this.c = c; const { N, H } = c; this.I = att(N.I, 1); this.zone = att(N.weich(f.zone, 4, pre.w), 4); this.haut = this.netz({ ...c.at, zone: this.zone, def: att(new Float32Array(N.nv), 1, 1) }, N.nv); this.haut.setIndex(this.I); this.huelle = {};
-    const hz = H.linear(f.hg.attributes.zone.array, 4); this.kopf = this.netz({ ...c.hat, zone: att(hz, 4), sph: att(new Float32Array(H.nv * 3), 3, 1) }, H.nv); this.kopf.setIndex(att(H.I, 1)); this.disp = d.head.fein?.[st] || null;
+    const hz = H.linear(f.hg.attributes.zone.array, 4); this.kopf = this.netz({ ...c.hat, zone: att(hz, 4), sph: att(new Float32Array(H.nv * 3), 3, 1), uvb: att(c.hat.uv.array.slice(), 2, 1) }, H.nv); this.kopf.setIndex(att(H.I, 1)); this.disp = d.head.fein?.[st] || null;
   }
   netz(at, n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', att(new Float32Array(n * 3), 3, 1)); g.setAttribute('normal', att(new Float32Array(n * 3), 3, 1)); for (const k in at) g.setAttribute(k, at[k]); return g; }
   /** Teil des Kopfs (Gesicht, Lider, Wimpern ...) */

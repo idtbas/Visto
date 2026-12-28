@@ -34,13 +34,13 @@ export class Rig {
     if (p?.clip) { const s = p.clip.sample(p.t, G); r = { ...r, ...s, w: 1, own: 1 }; if (s.end && p.run) { p.run = false; this.onend?.(); } } else {
       this.base.forEach((q, i) => G[i].copy(q));
       if (p) {
-        const mv = move(p.name, p.t, p.loop), B = this.f.pre.B; const w = mv.w, k = this.amp, bs = this.f.d.bones;
+        let mv = move(p.name, p.t, p.loop); const B = this.f.pre.B; if (p.sitzt) { /* im Sitzen spielt nur der Oberkoerper: Beine und Sitzhaltung bleiben, die freie Hand liegt weiter auf */ const q = {}; for (const n in mv.q) if (!/hips|Leg|Foot|Toes/.test(n) && !(/Arm|Hand/.test(n) && !mv.reach?.[n[0]])) q[n] = mv.q[n]; mv = { ...mv, q, steh: null, y: 0, m: null, free: 0, pitch: 0, roll: 0, sitzt: 1 }; } const w = mv.w, k = this.amp, bs = this.f.d.bones;
         for (const n in mv.q) if (B[n] !== undefined) { const e = mv.q[n]; quat(k === 1 ? e : e.map((v, i) => { const s = this.stand(n, i); return s + (v - s) * k; }), b1); G[B[n]].slerp(b1, w); }
         if (this.f.grip) { // mit Waffe: Schwertarm weiter vom Koerper weg, beim Chibi (grosser Kopf) noch etwas mehr
           const a = ARMIERT[p.name], k = mv.arm ?? (a ? (a[0] + a[1] * this.f.p.chibi / 100) * w : 0); if (k > 0) for (const [n, e] of WEIT) G[B[n]].slerp(quat(e, b1), k);
         }
         if (mv.hl) for (let i = 0; i < bs.length; i++) if (isFinger(bs[i])) G[i].slerp(quat(fingerRot(bs[i], mv.hl, mv.hr), b1), w);
-        const h = this.f.height / 1.72; r = { ...r, ...mv, y: (P.y || 0) * (1 - w) + (mv.y || 0) * h * (mv.once ? 1 : 1), free: (mv.free || 0), m: P.m || [0, 0], yaw: mv.yaw || 0 };
+        const h = this.f.height / 1.72; r = { ...r, ...mv, y: (P.y || 0) * (1 - w) + (mv.y || 0) * h * (mv.once ? 1 : 1), free: (mv.free || 0), m: mv.m ? (P.m || [0, 0]).map((v, i) => v + mv.m[i] * h * w) : P.m || [0, 0], yaw: mv.yaw || 0 };
         if (mv.end) { this.setMove(null); this.onend?.(); }
       }
     }
@@ -95,9 +95,10 @@ export class Rig {
   reach(r, w, idle) {
     const f = this.f, P = poseBy(this.pose), own = r.own || P.b; this.trag = 0; this.beid = 0; if (!f.phys.caps?.length) return; if (!own) this.clear(idle === null); const list = [];
     if (!r.own && P.step) for (const [i, s] of ['left', 'right'].entries()) { const zu = f.base === 'f' && this.pose === 'hocke', d0 = P.step[i ? 'r' : 'l'], d = zu && d0 ? [d0[0], d0[1] * .46, ...d0.slice(2)] : d0, pl = zu ? [.05, P.step.pl[1], P.step.pl[2]] : P.step.pl; if (d) this.limb('leg', s, this.spot([...d, 1], V()), V(i ? -pl[0] : pl[0], pl[1], pl[2]).applyQuaternion(f.bones[0].getWorldQuaternion(b3)), w * (1 - (r.w || 0))); }
+    if (!r.own && this.play && r.steh) this.steh(r.steh, w * (r.w ?? 1));
     if (!own) this.apart(); // erst die Beine, dann die Haende: sie liegen darauf
-    const from = (R, hip, k) => { if (k < .002) return; for (const [i, s] of ['left', 'right'].entries()) { const key = i ? 'r' : 'l', d = R?.[key] || (hip?.[i] ? ['huefte', i ? -1 : 1] : null); if (!d) continue; const pl = R?.[i ? 'pr' : 'pl'] || (R?.pl ? [-R.pl[0], R.pl[1], R.pl[2]] : null) || [i ? -1 : 1, .05, -.42]; list.push({ s, i, d, pl: i && !R?.pr && R?.pl ? [-R.pl[0], R.pl[1], R.pl[2]] : pl, k, R: R || {} }); } };
-    if (!r.own) { from(P.reach, P.hip, w * (1 - (r.w || 0))); if (this.play) from(r.reach, r.hip, w * (r.reach?.w ?? r.w ?? 1)); }
+    const from = (R, hip, k) => { if (k < .002) return; for (const [i, s] of ['left', 'right'].entries()) { const key = i ? 'r' : 'l', d = R?.[key] || (hip?.[i] ? ['huefte', i ? -1 : 1] : null); if (!d) continue; const pl = R?.[i ? 'pr' : 'pl'] || (R?.pl ? [-R.pl[0], R.pl[1], R.pl[2]] : null) || [i ? -1 : 1, .05, -.42]; list.push({ s, i, d, pl: i && !R?.pr && R?.pl ? [-R.pl[0], R.pl[1], R.pl[2]] : pl, k, R: R || {} }); if (R) list[list.length - 1].k *= (i ? R.wr : R.wl) ?? 1; } };
+    if (!r.own) { if (r.sitzt && P.reach) from({ ...P.reach, wl: r.reach?.l ? 1 - r.w * (r.reach.wl ?? 1) : 1, wr: r.reach?.r ? 1 - r.w * (r.reach.wr ?? 1) : 1 }, null, w); else from(P.reach, P.hip, w * (1 - (r.w || 0))); if (this.play) from(r.reach, r.hip, w * (r.reach?.w ?? r.w ?? 1)); }
     // Mit Schwert oder Stab: statt auf Bein, Huefte oder Kopf zu greifen, liegt die Waffe laessig ueber der Schulter
     if (f.grip) for (const e of list) { const herz = e.R.tip; if (herz && !e.i) Object.assign(e, { d: ['huefte', 1], R: {}, pl: [1, .05, -.42] }); else if (e.i && (herz || /UpperLeg$|^huefte$/.test(e.d[0]))) e.waffe = 1; }
     if (f.grip && !r.own && P.waffe) list.push({ s: 'right', i: 1, d: ['huefte', -1], pl: [-1, .05, -.42], R: {}, k: w * (1 - (r.w || 0)), waffe: 1 }); // Bizeps: links zeigen, rechts die Waffe
@@ -111,10 +112,10 @@ export class Rig {
       else if (b === 'huefte') { e.on = [['rumpf', ''], ['bein', s]]; const g = f.p.waistw !== 'ohne', r = f.p.waistw === 'rock'; e.h = .029 + (r ? .013 : g ? .007 : 0); e.fw = mir([-.30, r ? -.30 : -.62, .72], i).applyQuaternion(bq('hips')); if (r) e.t.addScaledVector(V(0, 1, 0).applyQuaternion(bq('hips')), .030 * f.scale); } // ueber dem Rockbund
       else if (a === 'arm') { e.on = [['arm', i ? 'left' : 'right']]; e.late = 1; }
       else if (a) { e.on = [['rumpf', '']]; e.h = .030; e.fw = V(...a).applyQuaternion(bq(b)); }
-      else if (R.or) this.frei(e, b, mir, bq, hs);
+      else if (R.or || R.orl && !i || R.orr && i) this.frei(e, b, mir, bq, hs);
       if (e.h) { A.on(...e.on); A.lift(e.t, e.h * hs); }
       this.limb('arm', s, e.t, e.p, k); if (a && R.raus) this.bauch(e); if (f.grip && s === 'right') e.on = e.pn = null;
-      if (e.pn) { A.turn(s, k, e.fw, e.pn); if (e.z && k > .5) this.kuppe(e); } else if (e.on && !e.late) A.hand(s, k, e.fw);
+      if (e.pn) { if (R.orl || R.orr || R.dreh) this.elle(s, k, e.fw, e.pn); A.turn(s, k, e.fw, e.pn); if (e.z && k > .5) this.kuppe(e); } else if (e.on && !e.late) A.hand(s, k, e.fw);
     }
     for (const { s, k, on, late } of list) if (on && late) { A.on(...on); A.hand(s, k); } // erst wenn beide Arme stehen
   }
@@ -164,11 +165,25 @@ export class Rig {
   }
   /** Hand mit fester Richtung. tip: Ziel ist die Fingerkuppe ueber der Frisur; zu kurze Arme (Chibi) nehmen das Ersatzziel alt */
   frei(e, b, mir, bq, hs) {
-    const f = this.f, { s, i, R, t } = e, o = R.or, A = this.auf; A.on(); const dir = (q) => { e.fw = mir(o, i).normalize().applyQuaternion(q); e.pn = mir(o.slice(3), i).normalize().applyQuaternion(q); }; dir(bq(b));
+    const f = this.f, { s, i, R, t } = e, o = (i ? R.orr : R.orl) || R.or, A = this.auf; A.on(); const dir = (q) => { e.fw = mir(o, i).normalize().applyQuaternion(q); e.pn = mir(o.slice(3), i).normalize().applyQuaternion(q); }; dir(bq(R.an || b || 'upperChest'));
     if (R.vor && !i) t.addScaledVector(e.pn, -R.vor * hs * f.scale);
+    if (R.kuppe?.[i]) { e.z = t.clone(); t.addScaledVector(e.fw, -A.len(s) * f.scale * .97); return; } /* Ziel ist die Fingerspitze */
     if (!R.tip) return; t.addScaledVector(V(0, 1, 0).applyQuaternion(bq(b)), this.krone() * f.scale); const L = -A.len(s) * f.scale * .97, [U, F, H] = LIMB.arm.map((n) => f.pre.B[s + n] * 3), J = f.J, ln = (x, y) => Math.hypot(J[x] - J[y], J[x + 1] - J[y + 1], J[x + 2] - J[y + 2]);
     if (R.alt && this.bone(s + 'UpperArm').getWorldPosition(V()).distanceTo(V().copy(t).addScaledVector(e.fw, L)) > (ln(U, F) + ln(F, H)) * f.scale * .97) { const [n, x, y, z] = R.alt; this.spot([n, i ? -x : x, y, z], t); dir(bq(n)); e.p.set(i ? -1 : 1, -.5, .1).applyQuaternion(f.root.getWorldQuaternion(b3)); }
     e.z = t.clone(); t.addScaledVector(e.fw, L);
+  }
+  /** Unterarm dreht mit: die Haelfte der Handdrehung kommt aus Elle und Speiche, sonst wuerde nur das Handgelenk verdreht */
+  elle(s, k, fw, pn) {
+    const f = this.f, ha = this.bone(s + 'Hand'), el = this.bone(s + 'LowerArm'), vor = ha.quaternion.clone(); this.auf.turn(s, 1, fw, pn); const h = ha.quaternion.clone(); ha.quaternion.copy(vor); const ax = a1.copy(ha.position).normalize(), p = h.x * ax.x + h.y * ax.y + h.z * ax.z; let a = 2 * Math.atan2(p, h.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; a = clamp(a, -2.6, 2.6) * .5 * k; if (Math.abs(a) < .05) { ha.updateMatrixWorld(true); return; } el.quaternion.multiply(b1.setFromAxisAngle(ax, a)); el.updateMatrixWorld(true); void f;
+  }
+  /** Die Fuesse bleiben am Boden, wo die Grundhaltung sie hinstellt; der Koerper bewegt sich darueber. tief: Becken sinkt (Meter bei 1,72 m), l und r: Schritt [seitlich, hoch, vor], fl und fr: Fuss gedreht (Grad Neigung, Grad Ausdrehung) */
+  steh(S, w) {
+    if (w < .002) return; const f = this.f, J = f.J, B = f.pre.B, s = f.scale, H = f.height / 1.72 / s, P = poseBy(this.pose), m = P.m || [0, 0], at = (n) => { const o = B[n] * 3; return V(J[o], J[o + 1], J[o + 2]); }, rq = f.root.getWorldQuaternion(Q()), rp = f.root.getWorldPosition(V()); f.bones[0].updateMatrixWorld(true);
+    for (const [i, n] of ['left', 'right'].entries()) {
+      const q = this.base[B.hips].clone(), h = at('hips'), p = h.clone(); p.x += m[0] / s; p.z += m[1] / s; p.y += this.lift; let a = h; for (const g of ['UpperLeg', 'LowerLeg', 'Foot']) { const b = at(n + g); p.add(b.clone().sub(a).applyQuaternion(q)); q.multiply(this.base[B[n + g]]); a = b; }
+      const d = S[i ? 'r' : 'l'] || [0, 0, 0], F = S[i ? 'fr' : 'fl'] || [0, 0]; p.x += d[0] * H; p.y += (d[1] + (S.tief || 0)) * H; p.z += d[2] * H; p.multiplyScalar(s).applyQuaternion(rq).add(rp); const pol = V((i ? -1 : 1) * (S.knie ?? .16), 0, 1).applyQuaternion(rq); this.limb('leg', n, p, pol, w);
+      const fu = this.bone(n + 'Foot'), qw = rq.clone().multiply(q.premultiply(b1.setFromAxisAngle(AY, (i ? -1 : 1) * (F[1] || 0) * D))).multiply(b2.setFromAxisAngle(AX, (F[0] || 0) * D)); fu.quaternion.slerp(fu.parent.getWorldQuaternion(b3).invert().multiply(qw), w); fu.updateMatrixWorld(true);
+    }
   }
   /** nachstellen, bis die Mittelfingerkuppe das Ziel trifft */
   kuppe({ s, k, t, z, p, fw, pn }) { const D3 = this.bone(s + 'MiddleDistal'), m = V(); for (let j = 0; j < 2; j++) { D3.updateWorldMatrix(true, false); m.copy(this.auf.tip[s + 'Middle']).applyMatrix4(D3.matrixWorld); t.add(z).sub(m); this.limb('arm', s, t, p, k); this.auf.turn(s, k, fw, pn); } }

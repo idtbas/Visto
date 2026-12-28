@@ -80,6 +80,9 @@ export const loadHair = (n) => once('hair' + n, async () => {
 /** genaehtes Kleidungsstueck (nur Windows-Programm) */
 export const ladeStueck = (b, n, m) => once('kleid' + b + n, async () => { const g = reader(await fetchBin(b + '_k_' + n), m.buf); return Object.fromEntries('PJWBGSNIDAF'.split('').map((k) => [k, g(k)])); });
 
+/** Zuordnung der Punkte zwischen Frau und Mann (nur Windows-Programm) */
+export const ladePaar = () => once('paar', async () => { const j = await (await fetch(here + 'paar2.json')).json(); return Object.fromEntries(Object.entries(j).map(([k, v]) => { const s = atob(v), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return [k, new Uint16Array(a.buffer)]; })); });
+
 export function loadTex(name, repeat = false) {
   const key = 'tex' + name;
   if (cache.has(key)) { const t = cache.get(key); if (repeat && t.wrapS !== THREE.RepeatWrapping) { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (t.image) t.needsUpdate = true; } return t; }

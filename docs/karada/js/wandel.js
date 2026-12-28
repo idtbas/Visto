@@ -49,6 +49,11 @@ export function alsFrau(p, stil) {
 }
 /** Kurzform fuer Editor und Studio: 'gegen', 'gegen.elegant', mit + am Ende gleich in eigener Garderobe */
 export function gegenForm(p, k = 'gegen') { const m = /^gegen(?:\.(\w+))?(\+)?$/.exec(k) || [], q = gegenstueck(p, m[1]); return m[2] ? garderobe(q, p) : q; }
+/** Koerpertausch: Koerper, Gesicht, Haar und Stimme von q, aber die Kleidung bleibt an p: der Aermel ist ploetzlich zu lang oder zu kurz */
+export function imKoerper(p, q) {
+  const o = { ...q, name: p.name }; for (const k of KLEID) { if (/^(pat|cPat|cAcc)$/.test(k)) continue; if (k in p) o[k] = p[k]; else delete o[k]; } if (o.base === 'f' && (o.top === 'ohne' || !TOPS[o.top])) { o.top = 'shirt'; o.cTop = '#f6f5f1'; o.cTop2 = '#b9bdc6'; }
+  o.weit = p.top === 'anzug' ? 0 : p.base !== q.base ? (q.base === 'f' ? 55 : -30) : Math.round(cl(((p.height || 170) - (q.height || 170)) * 2.2, -30, 50)); return o;
+}
 /** traegt b dieselbe Kleidung wie a? */
 const gleichAn = (a, b) => ['top', 'bottom', 'waistw', 'over', 'cTop', 'cBottom'].every((k) => a[k] === b[k]);
 /** Stufe t (0 bis 1) auf dem Weg von a nach b */
@@ -61,6 +66,11 @@ export function misch(a, b, t) {
   const la = LANG[a.hair] ?? 1, lb = LANG[b.hair] ?? 1; if (a.hair !== b.hair) { if (la === lb) { o.hair = vor ? a.hair : b.hair; o.hairL = vor ? a.hairL : b.hairL; } else { const k = la < lb ? a : b, l = la < lb ? b : a, u = la < lb ? t : 1 - t, weit = Math.abs(la - lb) > 1; if (u < (weit ? .28 : .45)) { o.hair = k.hair; o.hairL = mix(k.hairL, 70, u / (weit ? .28 : .45)); } else if (weit && u < .55) { o.hair = 'stufen'; o.hairL = mix(-20, 90, (u - .28) / .27); } else { o.hair = l.hair; o.hairL = mix(-92, l.hairL, ss(weit ? .5 : .4, 1, u)); } o.hairL = Math.round(o.hairL); } }
   else o.hairL = Math.round(mix(a.hairL, b.hairL, ss(.1, 1, t)));
   return o;
+}
+/** Windows-Programm: Werte fuer die fliessende Verwandlung. Die Form selbst rechnet pro/morph.js, hier wandern Farben, Schminke, Haut und Haarwerte. g: Koerper, s: Gesicht, h: Haare (je 0 bis 1). Die Kleidung bleibt die alte */
+export function fliess(a, b, g, s = g, h = g) {
+  const o = { ...a }, quer = a.base !== b.base; for (const k of ZAHL) { if (IMMER.has(k) || k === 'weit' || KLEID.includes(k)) continue; const d = byId[k].def, x = a[k] ?? d, y = b[k] ?? d, q = byId[k].group; if (/^(wing|lidA|lipA)$/.test(k)) { o[k] = quer ? (b.base === 'f' ? mix(0, y, ss(.45, 1, s)) : mix(x, 0, ss(0, .5, s))) : mix(x, y, s); continue; } o[k] = mix(x, y, q === 'gesicht' || q === 'augen' ? s : q === 'haare' ? h : g); }
+  for (const k in o) if (FARBE.test(k) && !KLEID.includes(k) && b[k] !== undefined) o[k] = farbe(a[k], b[k], /Eye/.test(k) ? s : /Hair|Tip|Streak/.test(k) ? h : g); o.cBraue = farbe(a.cHair, b.cHair, s); for (const k of ['cLip', 'cLid']) if (b.base === 'f' && quer) o[k] = b[k]; o.fmark = s < .5 ? a.fmark : b.fmark; o.irisType = s < .5 ? a.irisType : b.irisType; if (b.stil || a.stil) o.stil = b.stil || a.stil; if (quer && b.base === 'f' && (a.top === 'ohne' || !TOPS[a.top])) { o.top = 'shirt'; o.cTop = '#f6f5f1'; o.cTop2 = '#b9bdc6'; } return o;
 }
 /** Zwischenstufen in Worten, fuer Knoepfe und Pruefberichte */
 export const STUFE = (t) => (t <= .02 ? 'Vorher' : t < .3 ? 'Es beginnt' : t < .45 ? 'Der Körper gibt nach' : t < .6 ? 'Dazwischen' : t < .85 ? 'Fast da' : t < .98 ? 'Letzte Züge' : 'Verwandelt');

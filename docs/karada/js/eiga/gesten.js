@@ -1,6 +1,7 @@
 // Filmgesten: kleine und grosse Handlungen fuer die Zeitleiste, dazu die Koerpersprache beim Sprechen.
 import { MOVES, seq, pose, fade, arms } from '../motion.js';
 import { POSES } from '../pose.js';
+import { KUNST } from '../pro/spielkunst.js';
 const S = Math.sin, P = Math.PI, TAU = P * 2, cl = (x) => Math.max(0, Math.min(1, x)), ez = (x) => { x = cl(x); return x * x * (3 - 2 * x); }, zk = (x) => ez(cl(x) ** .6), mix = (a, b, t) => a + (b - a) * t, m3 = (a, b, t) => [0, 1, 2].map((i) => mix(a[i], b[i], t));
 
 // ---------- Zusatzposen, die nur der Film braucht
@@ -10,6 +11,10 @@ Object.assign(POSES, {
   wache: { label: 'Kampfbereit', g: 'film', hl: 'kralle', hr: 'faust', c: { hips: [10, 26, 0], spine: [8, -6, 0], chest: [4, -8, 0], neck: [-6, -6, 0], head: [-8, -6, 0] }, l: { Shoulder: [0, -6, 0], UpperArm: [-34, -22, -40], LowerArm: [0, -52, 0], Hand: [0, 0, 20], UpperLeg: [-46, 0, 16], LowerLeg: [58, 0, 0], Foot: [-16, 10, -14] }, r: { Shoulder: [0, 6, 0], UpperArm: [26, 0, 48], LowerArm: [0, 74, 0], UpperLeg: [12, -20, -16], LowerLeg: [24, 0, 0], Foot: [2, -14, 14], Toes: [-20, 0, 0] } },
   himmel: { label: 'In den Himmel', g: 'film', hl: 'sanft', c: { hips: [-2, 4, 0], spine: [-5, 0, 0], chest: [-6, 0, 0], neck: [-14, 0, 0], head: [-18, 6, 4] }, l: { Shoulder: [0, 0, 10], UpperArm: [-52, -26, 26], LowerArm: [0, -16, 0], Hand: [0, 0, 22], UpperLeg: [2, 0, 3], LowerLeg: [2, 0, 0], Foot: [-3, 9, -3] }, r: { UpperArm: [4, 0, 74], LowerArm: [0, 12, 0], UpperLeg: [-3, 0, -3], LowerLeg: [6, 0, 0], Foot: [-3, -9, 3] } },
 });
+
+if (globalThis.EIGA_PRO) POSES.liegenruhig = { label: 'Schlafen', g: 'film', hl: 'weich', hr: 'weich', reach: { l: ['spine', .015, .030, .150], pl: [1, -.3, -.6], or: [-.86, .30, .25, .10, 0, -1] }, c: { hips: [-88, 0, 0], spine: [1, 0, 0], chest: [1, 0, 0], neck: [9, 4, 0], head: [5, 17, 3] }, l: { Shoulder: [0, 0, -2], UpperArm: [14, 0, -58], LowerArm: [0, -80, 0], Hand: [0, 0, 0], UpperLeg: [-2, 0, 4], LowerLeg: [5, 0, 0], Foot: [30, 10, 0] }, r: { UpperArm: [-7, 0, 60], LowerArm: [0, 16, 0], Hand: [0, 0, 4], UpperLeg: [-9, 0, -5], LowerLeg: [17, 0, 0], Foot: [26, -12, 0] } };
+
+if (globalThis.EIGA_PRO) POSES.bettkante = { label: 'Bettkante', g: 'film', hl: 'sanft', hr: 'sanft', reach: { l: ['leftUpperLeg', -.02, -.22, .10], r: ['rightUpperLeg', .02, -.22, .10], pl: [1, -.1, -.5] }, c: { hips: [2, 0, 0], spine: [6, 0, 0], chest: [5, 0, 0], neck: [6, 0, 0], head: [8, 4, 3] }, l: { Shoulder: [0, -4, 2], UpperArm: [-20, 0, -66], LowerArm: [0, -40, 0], Hand: [0, 0, 0], UpperLeg: [-86, 0, -4], LowerLeg: [84, 0, 0], Foot: [2, 0, 4] }, r: { Shoulder: [0, 4, -2], UpperArm: [-20, 0, 66], LowerArm: [0, 40, 0], Hand: [0, 0, 0], UpperLeg: [-86, 0, 4], LowerLeg: [80, 0, 0], Foot: [6, 0, -4] } };
 
 // ---------- Handlungen. Fehlende Knochen behalten die Grundhaltung: so nickt man auch im Sitzen
 const F = (label, T, f, o = {}) => ({ label, g: 'film', T, once: 1, f, ...o });
@@ -48,10 +53,11 @@ export const FILM = {
   abheben: F('Abheben', 1.6, (t) => { const c = pose('stand', { hips: [16, 0, 0], spine: [16, 0, 0], chest: [8, 0, 0], head: [-20, 0, 0], leftUpperLeg: [-78, 0, 8], rightUpperLeg: [-60, 0, -8], leftLowerLeg: [104, 0, 0], rightLowerLeg: [98, 0, 0], leftFoot: [-32, 0, 0], rightFoot: [-32, 0, 0], leftUpperArm: [40, 0, -60], rightUpperArm: [40, 0, 60] }), f = pose('flug', { hips: [8, 0, 0], spine: [-6, 0, 0], chest: [-6, 0, 0], neck: [-6, 0, 0], head: [-8, 0, 0] }), u = cl((t - .52) / 1.08); return { q: seq(t, [[0, pose('stand')], [.34, c], [.50, c], [.66, f, 'zack'], [1.6, f]]), w: ez(t / .12), y: 7.5 * u * u * (1.2 - .2 * u), free: u > 0 ? 1 : 0, hl: 'faust', x: 'ernst', hit: .53, stoss: .53, klang: 'abheben' }; }, { bleibt: 'flug' }),
 };
 Object.assign(MOVES, FILM);
+if (globalThis.EIGA_PRO) { Object.assign(FILM, KUNST); Object.assign(MOVES, KUNST); }
 /** Gruppen fuer die Auswahl im Studio */
 export const GRUPPEN = [
   ['geste', 'Gesten', ['nicken', 'nein', 'neigen', 'achsel', 'zeigen', 'hand', 'greifen', 'schwur', 'haar', 'abwinken', 'umsehen', 'seufzen']],
-  ['koerper', 'Eigener Körper', ['betrachten', 'gesicht', 'hals', 'straehne', 'aermel', 'bund', 'taumeln']],
+  ['koerper', 'Eigener Körper', ['betrachten', 'gesicht', 'hals', 'straehne', 'aermel', 'bund', 'taumeln', ...(globalThis.EIGA_PRO ? ['ansehen', 'handgelenk', 'haarwurf', 'groesse', 'balance', 'herzklopfen', 'kruemmen', 'zurueckweichen', 'zusichkommen', 'seelenzug'] : [])]],
   ['gefuehl', 'Gefühl', ['winken', 'jubeln', 'lachen', 'klatschen', 'verbeugen', 'schreck', 'zucken', 'reden']],
   ['kampf', 'Kampf', ['boxen', 'tritt', 'hieb', 'hieb2', 'block', 'treffer', 'fallen', 'ladung', 'energie', 'strahl']],
   ['sprung', 'Sprünge', ['springen', 'salto', 'schraube', 'drehen', 'landen', 'abheben', 'schweben']],

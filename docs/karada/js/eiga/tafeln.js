@@ -21,11 +21,13 @@ import { MOMENTE, moment, lies, STIMMUNGEN, stimmungVon } from './momente.js';
 import { el, bild, knopf, rund, abschnitt, klappe, wahl, schalter, regler, feld, farben, gesicht, blatt, menue, hinweis, frage, kurz } from './teile.js';
 
 export const ORTE = { sakura: 'Kirschblütenpark', klasse: 'Klassenzimmer', dach: 'Schuldach', strasse: 'Wohnstraße', stadt: 'Großstadt', bahnsteig: 'Bahnsteig', zimmer: 'Zimmer', schrein: 'Schrein', dojo: 'Dojo', wald: 'Wald', wiese: 'Blumenwiese', strand: 'Strand', arena: 'Ödland', wolken: 'Wolkeninsel', leere: 'Leere Bühne' };
-const at = (u) => window.KARADA?.files?.[u] || u, pct = (v) => Math.round(v * 100) + ' %', grad = (v) => Math.round(v) + '°', sek = (v) => v.toFixed(1).replace('.', ',') + ' s', ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Zusaetze des Windows-Programms haengen sich hier ein */
+export const PROFI = {};
+export const at = (u) => window.KARADA?.files?.[u] || u, pct = (v) => Math.round(v * 100) + ' %', grad = (v) => Math.round(v) + '°', sek = (v) => v.toFixed(1).replace('.', ',') + ' s', ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const kopf = (t, ...r) => el('header', { class: 'e-tk' }, el('h2', { text: t }), el('i', { class: 'fuell' }), r), leib = (...k) => el('div', { class: 'leib' }, k), reel = new Reel(); reel.still = ruhig;
 export const avatar = (app, c, gr = 34) => { const k = el('span', { class: 'e-av', style: { '--c': c.c, width: gr + 'px', height: gr + 'px' } }), im = app.koepfe.get(c.id); if (im) { const q = el('canvas', { width: 96, height: 96 }); q.getContext('2d').drawImage(im, 0, 0); k.append(q); } else k.textContent = c.name[0]; return k; };
 /** Gefuehl im eigenen Gesicht der Figur; bis es gerechnet ist, ein gezeichnetes */
-const miene = (app, w, k) => { const q = app.mienen.get(w)?.B[k]; if (!q) { const g = gesicht(k); g.dataset.m = w + ' ' + k; return g; } const c = el('canvas', { width: 88, height: 88, class: 'e-mi' }); c.getContext('2d').drawImage(q, 0, 0); return c; };
+export const miene = (app, w, k) => { const q = app.mienen.get(w)?.B[k]; if (!q) { const g = gesicht(k); g.dataset.m = w + ' ' + k; return g; } const c = el('canvas', { width: 88, height: 88, class: 'e-mi' }); c.getContext('2d').drawImage(q, 0, 0); return c; };
 /** Zeitpunkt, an dem Neues eingesetzt wird; laeuft mit dem Abspielkopf mit */
 const abJetzt = (app) => el('small', { 'data-ab': '', text: 'ab ' + kurz(app.t) });
 /** Reihe der Figuren in dieser Szene */
@@ -57,7 +59,7 @@ export function sag(app, w, s, x, stil) {
 const antwortet = (app, w) => { if (app.sz.rollen.length < 2) return null; const T = app.sz.clips.filter((c) => c.k === 'text' && c.w !== w && app.rolle(c.w)).sort((a, b) => b.t - a.t)[0]; return T?.w || gegenueber(app, w); };
 /** wer gegenueber steht: die naechste Figur zu w */
 const gegenueber = (app, w) => { const o = app.werk.S.R.get(w)?.ort(app.t); return app.sz.rollen.filter((r) => r.w !== w).map((r) => { const q = app.werk.S.R.get(r.w)?.ort(app.t); return [r.w, q && o ? Math.hypot(q.x - o.x, q.z - o.z) : 9]; }).sort((a, b) => a[1] - b[1])[0]?.[0] || null; };
-const momentKarten = (app, danach) => { const a = app.sprecher, b = gegenueber(app, a); if (b) app.mN = b; app.mienenBald(a, 200); return el('div', { class: 'e-moms' }, Object.entries(MOMENTE).filter(([, m]) => m.n < 2 || b).map(([k, m]) => el('button', { type: 'button', class: 'e-mom', onclick: () => { danach?.(); spieleMoment(app, k, a, b); } }, el('span', { class: 'ge' }, miene(app, a, m.g[0]), m.g[1] ? miene(app, b, m.g[1]) : null), el('span', { class: 'tx' }, el('b', { text: m.l }), el('small', { text: m.s }))))); };
+const momentKarten = (app, danach) => { const a = app.sprecher, b = gegenueber(app, a); if (b) app.mN = b; app.mienenBald(a, 200); return el('div', { class: 'e-moms' }, PROFI.momente?.(app, a, b, danach), Object.entries(MOMENTE).filter(([k, m]) => (m.n < 2 || b) && !(PROFI.momente && k === 'verwandlung')).map(([k, m]) => el('button', { type: 'button', class: 'e-mom', onclick: () => { danach?.(); spieleMoment(app, k, a, b); } }, el('span', { class: 'ge' }, miene(app, a, m.g[0]), m.g[1] ? miene(app, b, m.g[1]) : null), el('span', { class: 'tx' }, el('b', { text: m.l }), el('small', { text: m.s }))))); };
 function momentBlatt(app) { const b = blatt('Moment einfügen', [el('p', { class: 'e-p', text: 'Fertig gespielte Bausteine für deine Figuren. Danach änderst du jedes Wort und jede Geste wie gewohnt.' }), momentKarten(app, () => b.zu())], { cls: 'mitte' }); }
 /** Ende dessen, was in der Szene schon passiert */
 const schluss = (sz) => Math.max(0, ...sz.clips.filter((c) => /^(text|spiel|titel|mimik)$/.test(c.k)).map((c) => c.t + c.d));
@@ -103,6 +105,7 @@ function zielBild(app, f, zu) {
 }
 /** In wen verwandelt sich w? Mit c wird eine vorhandene Verwandlung geaendert, sonst kommt eine neue an den Abspielkopf */
 export function verwandeln(app, w, c) {
+  if (PROFI.verwandeln) return PROFI.verwandeln(app, w, c);
   const f = app.ca(w); if (!f || !app.rolle(w)) return hinweis('Hol die Figur zuerst in die Szene'); app.halten(); const eig = app.o.eigene?.() || [], jetzt = app.werk.formBei(w, c ? Math.max(0, c.t - .01) : app.t).f; let neu = c ? /\+$/.test(c.zu || '') : !!app.neuAn, an = c?.zu;
   const nimm = async (k) => { b.zu(); if (/^[ve]/.test(k)) { const q = k[0] === 'v' ? PRESETS.find((x) => 'v' + x.id === k) : eig.find((x) => 'e' + x.id === k); if (q) (f.formen ??= {})[k] = { l: q.name, p: ohneWaffe(q.p) }; } else if (k) k += neu ? '+' : ''; app.neuAn = neu; if (c) { c.zu = k; await app.werk.figur(f); app.neu('', { spiel: true }); app.tafelNeu(true); app.spiele(Math.max(0, c.t - .2), Math.min(app.sz.d, c.t + c.d + 1.2)); return; }
     app.wart('Verwandlung wird vorbereitet'); const x = { k: 'fx', n: 'wandel', w, zu: k, d: 4.4, c: '#ffe6b8', id: neuId(), t: aufBild(Math.min(app.t, app.sz.d)) }; app.sz.clips.push(x); await app.werk.figur(f); app.sz.clips.splice(app.sz.clips.indexOf(x), 1); app.wart(''); reicht(app.sz, x.t + x.d + 2.4); if (!app.sz.auto) { laenge(app.sz); cutFuer(app, w, x.t - .2, x.t + x.d, 'halbtotal', 'ran'); cutFuer(app, w, x.t + x.d, x.t + x.d + 2.2, 'halbtotal', 'atem'); } app.sz.clips.push({ id: neuId(), k: 'ton', n: 'funkeln', t: x.t, d: 1 }, { id: neuId(), k: 'ton', n: 'auftritt', t: aufBild(x.t + x.d - .5), d: 1 }); app.lege(x); app.spiele(Math.max(0, x.t - .3), Math.min(app.sz.d, x.t + x.d + 2)); hinweis('Die Kamera bleibt auf ' + f.name, 'Rückgängig', () => app.zeitreise(-1)); };

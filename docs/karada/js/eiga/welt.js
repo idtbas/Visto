@@ -22,6 +22,7 @@ export const W = {
   uSM: { value: null }, uSMat: { value: new THREE.Matrix4() }, uSOn: { value: 0 }, uFM: { value: null }, uFMat: { value: new THREE.Matrix4() }, uFOn: { value: 0 },
   uFuss: { value: Array.from({ length: 8 }, () => V4(0, -9, 0, 0)) }, uPL: { value: Array.from({ length: 6 }, () => V4(0, 0, 0, 0)) }, uPC: { value: Array.from({ length: 6 }, () => V()) }, uAtlas: { value: null }, uNass: { value: 0 }, uRaum: { value: V4(0, 0, 0, 0) }, uWind: { value: .3 },
   uSpM: { value: null }, uSpMat: { value: new THREE.Matrix4() }, uSpOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uStil: { value: 0 }, uSchnee: { value: 0 }, uImS: { value: V(1, 1, 1) }, uFen: { value: V4(0, 0, 0, 0) },
+  ...(globalThis.EIGA_PRO ? { uDim: { value: 0 }, uDimP: { value: V4(0, 0, 0, 1) }, uDimC: { value: V(1, 1, 1) } } : {}), // Verwandlung: der Raum tritt zurueck, das Licht der Figur faellt auf Boden und Waende
 };
 
 const GROSS = !!globalThis.EIGA_PRO; // Windows-Fassung: groessere Schattenkarten, weicher Rand
@@ -43,7 +44,8 @@ float schatten(vec3 w,vec3 n){ float s=1.;
   return s; }
 float kontakt(vec3 w,vec3 n){ float a=1.; if(n.y>.5)for(int i=0;i<8;i++){ vec4 f=uFuss[i]; if(f.w<=0.)continue; vec3 d=w-f.xyz; float h=abs(d.y); if(h>.5)continue; a*=1.-.50*exp(-dot(d.xz,d.xz)/(f.w*f.w))*exp(-h*9.); } return a; }
 vec3 lampen(vec3 w,vec3 n){ vec3 c=vec3(0.); for(int i=0;i<6;i++){ float r=uPL[i].w; if(r<=0.)continue; vec3 d=uPL[i].xyz-w; float l=length(d); if(l>r)continue; float a=1.-l/r; c+=uPC[i]*a*a*(.35+.65*clamp(dot(n,d/l)*1.2+.15,0.,1.)); } return c; }
-vec3 dunst(vec3 c,vec3 w){ float d=distance(w,uCam); return mix(c,uFogC,(1.-exp(-max(0.,d-6.)*uFog))*.92); }
+${GROSS ? 'uniform float uDim; uniform vec4 uDimP; uniform vec3 uDimC;' : ''}
+vec3 dunst(vec3 c,vec3 w){ ${GROSS ? 'if(uDim>.001){ vec3 q=w-uDimP.xyz; float l=dot(q,q),k=1./(1.+l*.85); c*=1.-uDim*(1.-.35*k); c+=(c*2.2+.06)*uDimC*k*uDim*1.5*uDimP.w; }' : ''} float d=distance(w,uCam); return mix(c,uFogC,(1.-exp(-max(0.,d-6.)*uFog))*.92); }
 vec3 fertig(vec3 c){ if(uStil>.5){ float l=dot(c,vec3(.3,.59,.11)); if(uStil<1.5)return vec3(smoothstep(.02,.95,l)); } return c; }`;
 export { NOISE, LICHT };
 
@@ -139,9 +141,9 @@ void main(){ vec2 p=vW.xz; float d=distance(vW,uCam),f=exp(-d*.018); vec2 q=p*ve
 
 // ---------- Spiegel: zeigt das Bild der gespiegelten Kamera (buehne.js, glas()), ohne Bild ein ruhiges Silber
 export function spiegelglas(w, h) {
-  const u = { uM: { value: null }, uMM: { value: new THREE.Matrix4() }, uAn: { value: 0 }, uL: W.uL, uS: W.uS, uCam: W.uCam, uR: { value: new THREE.Vector2(w, h) } }; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `varying vec2 vU;varying vec3 vW;uniform sampler2D uM;uniform mat4 uMM;uniform float uAn;uniform vec3 uL,uS,uCam;uniform vec2 uR;
-void main(){vec2 q=vU*uR,e=min(q,uR-q);float r=min(e.x,e.y),t=q.y*.55+q.x+dot(vW-uCam,vec3(.22,.05,.22));vec3 s=mix(uS,uL,.45)*mix(vec3(.72,.82,.90),vec3(.93,.97,1.),vU.y);vec3 c=s;if(uAn>.5){vec4 p=uMM*vec4(vW,1.);c=texture2D(uM,p.xy/p.w*.5+.5).rgb*vec3(.965,.985,.99)+.012;}float g=smoothstep(.0,.02,sin(t*3.1)-.93)+.6*smoothstep(.0,.02,sin(t*3.1-.42)-.965);c+=g*.055*mix(uL,vec3(1.),.4);c=mix(c*.80+.10*uL,c,smoothstep(.012,.016,r));gl_FragColor=vec4(c,1.);}` })); m.userData = { glas: u, keinSchatten: 1 }; return m;
+  const u = { uM: { value: null }, uMM: { value: new THREE.Matrix4() }, uAn: { value: 0 }, uL: W.uL, uS: W.uS, uCam: W.uCam, uR: { value: new THREE.Vector2(w, h) }, ...(globalThis.EIGA_PRO ? { uWel: { value: 0 }, uWt: { value: 0 } } : {}) }; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `varying vec2 vU;varying vec3 vW;uniform sampler2D uM;uniform mat4 uMM;uniform float uAn${globalThis.EIGA_PRO ? ',uWel,uWt' : ''};uniform vec3 uL,uS,uCam;uniform vec2 uR;
+void main(){vec2 q=vU*uR,e=min(q,uR-q);float r=min(e.x,e.y),t=q.y*.55+q.x+dot(vW-uCam,vec3(.22,.05,.22));vec3 s=mix(uS,uL,.45)*mix(vec3(.72,.82,.90),vec3(.93,.97,1.),vU.y);vec3 c=s;if(uAn>.5){vec4 p=uMM*vec4(vW,1.);${globalThis.EIGA_PRO ? 'vec2 wo=q-uR*vec2(.5,.74);float wr=length(wo),wv=sin(wr*24.-uWt*6.5)*exp(-wr*.9)*uWel;p.xy+=wo/(wr+.05)*wv*.050*p.w;' : ''}c=texture2D(uM,p.xy/p.w*.5+.5).rgb*vec3(.965,.985,.99)+.012;${globalThis.EIGA_PRO ? 'c+=uWel*(.10+.30*smoothstep(.55,1.,sin(wr*24.-uWt*6.5))*exp(-wr*1.1)+.35*smoothstep(.10,.0,r))*vec3(.62,.84,1.);' : ''}}float g=smoothstep(.0,.02,sin(t*3.1)-.93)+.6*smoothstep(.0,.02,sin(t*3.1-.42)-.965);c+=g*.055*mix(uL,vec3(1.),.4);c=mix(c*.80+.10*uL,c,smoothstep(.012,.016,r));gl_FragColor=vec4(c,1.);}` })); m.userData = { glas: u, keinSchatten: 1 }; return m;
 }
 
 // ---------- Lichtschein (addiert): Sonnenbahnen, Lampenhoefe
@@ -165,7 +167,7 @@ void main(){ vec4 A=vec4(uH,0.); float el=vU.y*vU.y; vec2 u=vec2(vU.x,el*.42);
   { vec2 p=vec2(vU.x*6.,el*20.); float q=n1(p+vec2(n1(p*2.,12.)*1.6,0.),6.)*.5+n1(p*vec2(3.,2.6)+4.,18.)*.3+n1(p*vec2(9.,3.),54.)*.2; float a=smoothstep(.50,.84,q)*smoothstep(.22,.42,el)*.60; if(uDicht>.9)a=max(a,smoothstep(.02,.3,el)*.92*(.75+.5*(q-.4))); vec3 c=mix(uM,uH,smoothstep(.4,.7,q)); A=vec4(uDicht>.9?mix(uD,c,smoothstep(.25,.75,q)):c,a); }
   float k=1.+uDicht*.5; lage(A,u,34.,.11,.030,.030+.048*k,el*.42); lage(A,u,22.,.43,.020,.020+.088*k,el*.42); lage(A,u,30.,.77,.010,.010+.050*k,el*.42); lage(A,u,48.,.21,.004,.004+.026*k,el*.42);
   gl_FragColor=A; }`;
-const HF = /* glsl */`varying vec3 vP; uniform vec3 uZ,uMi,uHo,uSo,uSoC,uMo; uniform float uNa,uT,uKern,uDr,uStil,uBoden; uniform sampler2D uWo; uniform vec3 uFogC;
+const HF = /* glsl */`varying vec3 vP; uniform vec3 uZ,uMi,uHo,uSo,uSoC,uMo; uniform float uNa,uT,uKern,uDr,uStil,uBoden; uniform sampler2D uWo; uniform vec3 uFogC; ${GROSS ? 'uniform float uDim;' : ''}
 ${NOISE}
 void main(){ vec3 d=normalize(vP); float el=asin(clamp(d.y,-1.,1.))/1.5708,az=atan(d.x,d.z)/6.28318; float e=max(el,0.); vec3 c=mix(uHo,uMi,smoothstep(.0,.20,e)); c=mix(c,uZ,smoothstep(.10,.62,e)); 
   float s=max(dot(d,uSo),0.); vec3 sd=normalize(vec3(uSo.x,0.,uSo.z)); float hz=max(dot(normalize(vec3(d.x,0.,d.z)+1e-5),sd),0.); c+=uSoC*(pow(s,5.)*.16+pow(s,40.)*.26+pow(hz,3.)*exp(-e*9.)*.16)*min(uKern,1.4);
@@ -173,14 +175,14 @@ void main(){ vec3 d=normalize(vP); float el=asin(clamp(d.y,-1.,1.))/1.5708,az=at
   if(uMo.y>0.){ float m=dot(d,uMo); vec3 a=normalize(cross(vec3(0.,1.,0.),uMo)),b=cross(uMo,a); vec2 q=vec2(dot(d,a),dot(d,b))/.040; float r=length(q); c+=vec3(.55,.66,.95)*(pow(max(m,0.),220.)*.34+pow(max(m,0.),14.)*.10); if(m>0.){ float di=smoothstep(1.02,.97,r); vec3 mc=mix(vec3(1.,.98,.90),vec3(.86,.88,.90),smoothstep(.42,.60,fbm(q*1.7+3.))*.8); c=mix(c,mc,di); } }
   vec4 w=texture2D(uWo,vec2(fract(az+uDr),sqrt(e))); c=mix(c,w.rgb,w.a*step(0.,el));
   if(uKern>0.){ float k=smoothstep(.99955,.99972,s); c=mix(c,vec3(1.,.99,.94),k*(1.-w.a*.7)); }
-  c=mix(c,uFogC,smoothstep(.060,.0,el)); if(el<0.)c=mix(uFogC,uFogC*.86,smoothstep(0.,-.4,el));
+  ${GROSS ? 'c*=1.-uDim*.9;' : ''} c=mix(c,uFogC${GROSS ? '*(1.-uDim*.9)' : ''},smoothstep(.060,.0,el)); if(el<0.)c=mix(uFogC,uFogC*.86,smoothstep(0.,-.4,el));
   c+=(h21(gl_FragCoord.xy)-.5)/190.; if(uStil>.5)c=vec3(smoothstep(.02,.95,dot(c,vec3(.3,.59,.11)))); gl_FragColor=vec4(c,1.); }`;
 
 export class Himmel {
   constructor(r) {
     this.r = r; this.rt = new THREE.WebGLRenderTarget(2048, 768, { depthBuffer: false, generateMipmaps: false }); this.rt.texture.wrapS = THREE.RepeatWrapping;
     this.wu = { uH: { value: V() }, uM: { value: V() }, uD: { value: V() }, uSo: { value: new THREE.Vector2() }, uDicht: { value: 0 }, uSeed: { value: 0 } }; const q = new THREE.PlaneGeometry(2, 2); this.ws = new THREE.Scene(); const wm = new THREE.Mesh(q, new THREE.ShaderMaterial({ uniforms: this.wu, vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: WOLKE, depthTest: false, depthWrite: false })); wm.frustumCulled = false; this.ws.add(wm); this.wc = new THREE.Camera();
-    this.u = { uZ: { value: V() }, uMi: { value: V() }, uHo: { value: V() }, uSo: { value: V(0, 1, 0) }, uSoC: { value: V() }, uMo: { value: V(0, -1, 0) }, uNa: W.uNacht, uT: W.uT, uKern: { value: 1 }, uDr: { value: 0 }, uWo: { value: this.rt.texture }, uFogC: W.uFogC, uStil: W.uStil };
+    this.u = { uZ: { value: V() }, uMi: { value: V() }, uHo: { value: V() }, uSo: { value: V(0, 1, 0) }, uSoC: { value: V() }, uMo: { value: V(0, -1, 0) }, uNa: W.uNacht, uT: W.uT, uKern: { value: 1 }, uDr: { value: 0 }, uWo: { value: this.rt.texture }, uFogC: W.uFogC, uStil: W.uStil, ...(GROSS ? { uDim: W.uDim } : {}) };
     this.m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 vP;void main(){vP=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*50.,1.);gl_Position=p.xyww;}', fragmentShader: HF })); this.m.frustumCulled = false; this.m.renderOrder = -10; this.m.userData.keinSchatten = 1; this.key = '';
   }
   /** Himmel zu einer Tageszeit malen; saat waehlt andere Wolken */

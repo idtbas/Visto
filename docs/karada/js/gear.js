@@ -61,10 +61,12 @@ export class Gear {
   drop(k) { const it = this.items[k]; if (!it) return; for (const o of it.objs) { o.removeFromParent(); o.traverse((m) => m.geometry?.dispose()); } it.mat.m.dispose(); it.mat.o.dispose(); delete this.items[k]; }
   /** Zubehoer nach Zustand bauen; Masse aendern sich mit Kopf und Haar */
   build(p) {
-    const f = this.f, B = f.pre.B, hs = f.sc[B.head * 3], key = { gh: [p.gh, p.gh === 'ohne' ? '' : [f.base, f.hairName, f.hairKey, hs.toFixed(3)].join()].join(), gf: [p.gf, p.gf === 'ohne' ? '' : [f.base, p.face, f.hv[1], hs.toFixed(3), this.sig(p)].join()].join(), gb: p.gb + f.base, gt: p.gt + f.base, gw: p.gw + (p.gw === 'ohne' ? '' : p.gwp) + f.base }; f.grip = p.gw !== 'ohne' && !p.gwp;
+    const f = this.f, B = f.pre.B, hs = f.sc[B.head * 3], key = { gh: [p.gh, p.gh === 'ohne' ? '' : [f.base, f.hairName, f.hairKey, hs.toFixed(3)].join()].join(), gf: [p.gf, p.gf === 'ohne' ? '' : [f.base, p.face, f.hv[1], hs.toFixed(3), this.sig(p)].join()].join(), gb: p.gb + f.base, gt: p.gt + f.base, gw: p.gw + (p.gw === 'ohne' ? '' : p.gwp) + f.base }; f.grip = p.gw !== 'ohne' && !p.gwp && !f.handFrei;
     for (const k in key) { const v = p[k]; if (this.items[k]?.key === key[k]) continue; this.drop(k); if (!v || v === 'ohne') continue; const it = (this.items[k] = { key: key[k], objs: [], mat: this.mat(k), kind: v }); this[k](it, v, p); this.scale(it); it.objs.forEach((o) => o.traverse((m) => { m.userData.gear = 1; })); }
-    for (const k in this.items) this.scale(this.items[k]); this.colors(p);
+    for (const k in this.items) this.scale(this.items[k]); this.colors(p); if (this.items.gw?.root) this.items.gw.root.visible = !f.handFrei || !!p.gwp;
   }
+  /** Haende frei: Die gezogene Waffe ist so lange weg (waehrend einer Verwandlung) */
+  frei(an) { const f = this.f, p = f.p; if (!!f.handFrei === !!an || !p) return; f.handFrei = !!an; f.grip = p.gw !== 'ohne' && !p.gwp && !an; if (this.items.gw?.root) this.items.gw.root.visible = !an || !!p.gwp; }
   sig(p) { const n = this.f.nat || p; return ['faceL', 'jawW', 'chin', 'jawA', 'chinW', 'chinZ', 'cheek', 'faceW', 'nose', 'noseW', 'noseT', 'noseB', 'noseY', 'mouthY', 'eyeX', 'eyeY', 'eyeS', 'fat'].map((k) => Math.round(n[k])).join('/'); }
   scale(it) { const f = this.f, B = f.pre.B; if (it.root) { const k = it.bone === 'head' ? f.sc[B.head * 3] : it.bone === 'rightHand' ? f.sc[B.rightHand * 3] ** .4 : 1; it.root.scale.setScalar(k); } }
   root(it, bone) { it.bone = bone; it.root = new THREE.Object3D(); this.f.bones[this.f.pre.B[bone]].add(it.root); it.objs.push(it.root); return it.root; }

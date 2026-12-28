@@ -69,15 +69,15 @@ export class Physics {
   /** Dreht sich die Figur schneller, als Stoff folgen kann, dreht der Ueberschuss alles starr mit. Sonst klappt der Rock hoch. */
   carry(a) {
     const co = Math.cos(a), si = Math.sin(a), { x: cx, z: cz } = this.f.root.position, P = (v) => { const X = v.x - cx, Z = v.z - cz; v.x = cx + X * co + Z * si; v.z = cz - X * si + Z * co; }, D = (v) => { const X = v.x; v.x = X * co + v.z * si; v.z = v.z * co - X * si; };
-    for (const c of Object.values(this.sheets)) if (!c.sh.fresh) c.sh.carry(co, si, cx, cz); for (const s of [...this.spr, ...this.hem]) if (!s.fresh) { P(s.x); D(s.v); } this.f.gear?.carry(P); const h = this.f.hair; if (h && !h.fresh) { for (const j of h.js) { P(j.cur); P(j.prev); } if (h.at) P(h.at); }
+    for (const c of Object.values(this.sheets)) if (!c.sh.fresh) c.sh.carry(co, si, cx, cz); for (const s of [...this.spr, ...this.hem]) if (!s.fresh) { P(s.x); D(s.v); } this.f.gear?.carry(P); for (const h of [this.f.hair, this.f.hair2]) if (h && !h.fresh) { for (const j of h.js) { P(j.cur); P(j.prev); } if (h.at) P(h.at); }
   }
-  reset() { this.f.gear?.reset(); for (const s of [...this.spr, ...this.hem]) s.fresh = true; for (const s of Object.values(this.sheets)) s.sh.fresh = true; if (this.f.hair) this.f.hair.fresh = true; }
+  reset() { this.f.gear?.reset(); for (const s of [...this.spr, ...this.hem]) s.fresh = true; for (const s of Object.values(this.sheets)) s.sh.fresh = true; if (this.f.hair) this.f.hair.fresh = true; if (this.f.hair2) this.f.hair2.fresh = true; }
   // ---------- Impulse von aussen
   blow(s = 1) { this.gust = Math.max(this.gust, s); }
   /** Stups: Punkt und Richtung in der Welt */
   poke(at, dir, s = 1) {
     const q = t1.copy(dir).applyAxisAngle(t2.set(0, 1, 0), -this.f.root.rotation.y), h = clamp(at.y / this.f.height, .1, 1); this.wob.vx += q.z * 2.4 * s * h; this.wob.vz -= q.x * 2.4 * s * h; this.wob.hvx += q.z * 4.5 * s * (h > .8 ? 1.6 : .5); this.wob.hvz -= q.x * 4.5 * s * (h > .8 ? 1.6 : .5);
-    for (const c of Object.values(this.sheets)) c.sh.kick(at, dir, .16 * this.f.scale, .030 * s); this.f.hair?.kick(at, dir, .22 * this.f.scale, .020 * s);
+    for (const c of Object.values(this.sheets)) c.sh.kick(at, dir, .16 * this.f.scale, .030 * s); this.f.hair?.kick(at, dir, .22 * this.f.scale, .020 * s); this.f.hair2?.kick(at, dir, .22 * this.f.scale, .020 * s);
   }
   /** Ziehen mit dem Finger: Stoff und Haare folgen der Bewegung (Meter in der Bildebene) */
   pull(at, dx, dy) { const l = Math.hypot(dx, dy); if (l < 1e-5) return; const d = V(dx / l, dy / l, 0), s = Math.min(l, .06); for (const c of Object.values(this.sheets)) c.sh.kick(at, d, .20 * this.f.scale, s * .85); this.f.hair?.kick(at, d, .20 * this.f.scale, s * .9); const h = clamp(at.y / this.f.height, .1, 1), q = d.applyAxisAngle(t2.set(0, 1, 0), -this.f.root.rotation.y); this.wob.vz -= q.x * s * 9 * h; this.wob.vx += q.z * s * 9 * h; this.wob.hvz -= q.x * s * 14 * (h > .8 ? 1.5 : .4); this.wob.hvx += q.z * s * 14 * (h > .8 ? 1.5 : .4); }

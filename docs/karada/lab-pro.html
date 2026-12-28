@@ -13,5 +13,5 @@ async function sheet(id, q, jobs, w = 200, h = 270, cols = 8) {
     if (j.fn) j.fn(st); g.drawImage(cell(w, h, j), (i % cols) * w, Math.floor(i / cols) * h); g.fillStyle = '#003'; g.fillText(j.label || j.pose || j.move + ' ' + j.t.toFixed(2), (i % cols) * w + 6, Math.floor(i / cols) * h + 16); }
   return c.toDataURL('image/png');
 }
-window.lab = { st, f, load, sheet, POSES, MOVES, span, PRESETS };
+window.lab = { up, cell, st, f, load, sheet, POSES, MOVES, span, PRESETS };
 </script>
