@@ -28,6 +28,8 @@ p { color:var(--tinte2); font-size:15px; }
 #tafel { background:var(--flaeche); border-left:1px solid var(--rand); display:flex; flex-direction:column; min-height:0; padding-top:env(safe-area-inset-top); padding-right:env(safe-area-inset-right); }
 #reiter { display:flex; border-bottom:1px solid var(--rand); flex:none; } #reiter button { flex:1; min-height:52px; color:var(--tinte2); border-bottom:3px solid transparent; } #reiter button[aria-selected="true"] { color:var(--tinte); border-color:var(--tinte); }
 .blatt { flex:1; min-height:0; padding:14px 16px 18px; overflow:auto; display:flex; flex-direction:column; gap:10px; overscroll-behavior:contain; } .blatt > * { flex:none; } #serie, #kalt { align-self:flex-start; }
+#kerzen { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px; } #kerzen button { border:1px solid var(--rand); border-radius:6px; background:var(--erhaben); font-weight:600; font-size:18px; } #kerzen button[aria-pressed="false"] { background:var(--rot); border-color:var(--rot); color:var(--flaeche); text-decoration:line-through; }
+.blatt > div > h2 { margin:0 0 8px; } .blatt > div > p { margin-top:8px; }
 .mass { display:grid; grid-template-columns:minmax(0,1fr) 44px 92px 44px; align-items:center; gap:6px; padding:3px 0; } .mass + .mass { border-top:1px solid var(--linie); } .mass small { display:block; font-size:14px; color:var(--tinte2); } .mass button { border:1px solid var(--rand); border-radius:6px; background:var(--erhaben); font-size:22px; }
 .mass input { width:100%; height:44px; text-align:center; border:1px solid var(--rand); border-radius:6px; background:var(--erhaben); -webkit-user-select:text; user-select:text; -moz-appearance:textfield; } .mass input::-webkit-inner-spin-button { display:none; }
 

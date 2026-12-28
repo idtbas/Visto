@@ -1,36 +1,40 @@
 import { Klang } from './klang.js';
-import { Bild } from './bild.js';
+import { Bild, endrohr } from './bild.js';
 const $ = id => document.getElementById(id), zahl = (x, n = 0) => (+x).toFixed(n).replace('.', ',').replace('-', '−'), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
-const SERIE = { kurbel: 0, klappe: 0, wolle: .10, kruemmer: 1, knall: .35, kat: 1, x: 0 };
+const SERIE = { kurbel: 0, klappe: 0, wolle: .10, kruemmer: 1, knall: .35, kat: 1, x: 0, anlage: 0, faecher: 0, weite: 1, kerzen: 0, ausfall: 0, grenze: 8250, hart: 0 };
 const KERNW = { gas: 0, bremse: 0, an: 0, modus: 0, gang: 0, ort: 0, raum: 0, pruefN: 3500, zeit: 1, wirbel: 3, mx: -4.3, my: .4, mz: 1.15, dreh: 0, typ: 0, auto: 1, pegel: 125, strasse: 0, ...SERIE };
 let alt = {}; try { alt = JSON.parse(localStorage.getItem('achtzylinder')) || {}; } catch {}
 const hot = await Promise.race([new Promise(f => window.claude?.hot?.ready ? window.claude.hot.ready(f) : f(window.claude?.hot?.data)), new Promise(f => setTimeout(f, 1200))]) || {};
-const FASSUNG = 2, gilt = x => x?.fassung === FASSUNG ? x : {}; // ältere gemerkte Einstellungen passen nicht zum neuen Kern
-const S = Object.assign({ ...KERNW, zoom: 'wagen', reiter: 'mikro', fein: 0 }, gilt(alt), gilt(hot.S), { fassung: FASSUNG }, { gas: 0, bremse: 0, an: 0, zeit: 1 });
+const FASSUNG = 3, gilt = x => x?.fassung === FASSUNG ? x : {}; // ältere gemerkte Einstellungen passen nicht zum neuen Kern
+const S = Object.assign({ ...KERNW, zoom: 'wagen', reiter: 'mikro', fein: -1 }, gilt(alt), gilt(hot.S), { fassung: FASSUNG }, { gas: 0, bremse: 0, an: 0, zeit: 1 });
 const merke = () => { try { localStorage.setItem('achtzylinder', JSON.stringify(S)); } catch {} }; window.claude?.hot?.snapshot?.(() => ({ S }));
 const klang = new Klang(Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]]))), bild = new Bild($('bild'), S); klang.fein = S.fein; window.__v8 = { S, klang, bild };
 function setze(neu) { Object.assign(S, neu); klang.setze(Object.fromEntries(Object.entries(neu).filter(([k]) => k in KERNW))); bild.neu = true; zeige(); merke(); }
 
 // ---------- Auswahlen ----------
+const amRohr = (vor, neben) => { const { ort: o, nach: n } = endrohr(S.anlage); return { mx: +(o[0] + n[0]*vor - Math.abs(n[1])*neben).toFixed(2), my: +(o[1] + n[1]*vor + Math.abs(n[0])*neben).toFixed(2), mz: +Math.max(.08, o[2] + n[2]*vor + neben*.4).toFixed(2), dreh: 0 }; };
 const PLAETZE = [
-  ['Hinter dem Wagen', { mx: -4.3, my: .4, mz: 1.15, dreh: 0 }, 'wagen'], ['Neben dem Endrohr', { mx: -2.42, my: .72, mz: .40, dreh: 0 }, 'nah'], ['Im Abgasstrahl', { mx: -2.75, my: .55, mz: .32, dreh: 0 }, 'nah'], ['Fahrersitz', { mx: .2, my: .35, mz: 1.1, dreh: 0 }, 'wagen'],
+  ['Hinter dem Wagen', { mx: -4.3, my: .4, mz: 1.15, dreh: 0 }, 'wagen'], ['Neben dem Endrohr', () => amRohr(.10, .17), 'nah'], ['Im Abgasstrahl', () => amRohr(.43, 0), 'nah'], ['Fahrersitz', { mx: .2, my: .35, mz: 1.1, dreh: 0 }, 'wagen'],
   ['Über dem Motor', { mx: 1.35, my: .1, mz: 1.15, dreh: 0 }, 'wagen'], ['An der Ansaugung', { mx: 2.45, my: .62, mz: .60, dreh: 180 }, 'nah'], ['Neben dem Wagen', { mx: -.5, my: 3.2, mz: 1.6, dreh: -90 }, 'wagen'], ['Am Straßenrand', { mx: 0, my: -4, mz: 1.6, dreh: 90, strasse: 1, modus: 1 }, 'weit'] ];
 const wahl = (id, namen, werte, tun, ist) => { const e = $(id); e.innerHTML = namen.map((n, i) => `<button data-i="${i}">${n}</button>`).join(''); e.onclick = ev => { const b = ev.target.closest('button'); if (b) tun(werte[b.dataset.i]); }; return () => e.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', ist(werte[i]))); };
 const einfach = (id, k, namen, werte, extra) => wahl(id, namen, werte, v => setze({ [k]: v, ...extra?.(v) }), v => S[k] === v);
 const gleich = p => Object.entries(p).every(([k, v]) => k === 'modus' || Math.abs(S[k] - v) < .005) && S.strasse === (p.strasse || 0);
 const zeigen = [
   einfach('zoom', 'zoom', ['Nah', 'Wagen', 'Weit'], ['nah', 'wagen', 'weit']),
-  wahl('plaetze', PLAETZE.map(p => p[0]), PLAETZE, ([, p, z]) => { const neu = { strasse: 0, ...p, ...(p.strasse && S.raum === 2 ? { my: -3 } : {}) }; klang.springe(neu, p.strasse && !S.strasse ? [[6, -45], [2, 14], [4, 2]] : []); setze({ zoom: z, ...neu }); }, p => gleich(p[1])),
+  wahl('plaetze', PLAETZE.map(p => p[0]), PLAETZE, ([, p, z]) => { if (typeof p === 'function') p = p(); const neu = { strasse: 0, ...p, ...(p.strasse && S.raum === 2 ? { my: -3 } : {}) }; klang.springe(neu, p.strasse && !S.strasse ? [[6, -45], [2, 14], [4, 2]] : []); setze({ zoom: z, ...neu }); }, p => gleich(typeof p[1] === 'function' ? p[1]() : p[1])),
   einfach('typ', 'typ', ['Kunstkopf', 'Studiomikrofone', 'Handy'], [0, 1, 2]), einfach('auto', 'auto', ['Automatisch', 'Von Hand'], [1, 0]),
+  einfach('anlage', 'anlage', ['Serie', 'Sport', 'Rennen', 'Offene Rohre', 'Sidepipes', 'Offene Krümmer', 'Einzelrohre'], [0, 1, 2, 3, 4, 5, 6], v => { const nah = [1, 2].find(i => gleich(PLAETZE[i][1]())); S.anlage = -1; const e = { kat: [1, 2, 0, 0, 0, 0, 0][v], faecher: [0, 0, 1, 0, 1, 1, 0][v] }; if (nah) { S.anlage = v; Object.assign(e, PLAETZE[nah][1]()); S.anlage = -1; } return e; }),
+  einfach('faecher', 'faecher', ['4-2-1', '4-1', 'Über Kreuz'], [0, 1, 2]), einfach('kat', 'kat', ['Serie', 'Sport', 'Ohne'], [1, 2, 0]), einfach('hart', 'hart', ['Weich', 'Hart mit Knall'], [0, 1]),
   einfach('kurbel', 'kurbel', ['Kreuz (90°)', 'Flach (180°)'], [0, 1]), einfach('klappe', 'klappe', ['Nach Kennfeld', 'Auf', 'Zu'], [0, 1, 2]),
   einfach('raum', 'raum', ['Freies Feld', 'Häuserschlucht', 'Tunnel'], [0, 1, 2], v => ({ my: klemm(S.my, v === 2 ? -4.4 : v ? -9.3 : -15, v === 2 ? 4.4 : v ? 9.3 : 15) })),
   einfach('zeit', 'zeit', ['Echtzeit', '1/10', '1/50', '1/200'], [1, .1, .02, .005]),
-  wahl('fein', ['Normal', 'Fein'], [0, 1], v => { if (v === S.fein) return; S.fein = klang.fein = v; if (laeuft) klang.knoten(); setze({}); }, v => S.fein === v),
+  wahl('fein', ['Automatisch', 'Normal', 'Fein', 'Sehr fein', 'Maximum'], [-1, 2, 4, 5, 6], v => { if (v === S.fein) return; S.fein = klang.fein = v; if (laeuft) klang.knoten(); setze({}); }, v => S.fein === v),
   wahl('modus', ['Stand', 'Fahren', 'Prüfstand'], [0, 1, 2], v => setze({ modus: v, gang: 0, ...(v !== 1 && S.strasse ? { strasse: 0 } : {}) }), v => S.modus === v),
   einfach('gaenge', 'gang', ['Auto', '1', '2', '3', '4', '5', '6'], [0, 1, 2, 3, 4, 5, 6]) ];
-const regler = [['wolle', v => zahl(v/.6*100) + ' %'], ['kruemmer', v => zahl(v*100) + ' %'], ['knall', v => zahl(v*100) + ' %'], ['pegel', v => zahl(v) + ' dB'], ['pruefN', v => zahl(v) + '/min']];
-for (const [k, t] of regler) { const e = $(k), bau = k === 'wolle' || k === 'kruemmer'; e.addEventListener('input', () => { if (bau) e.closest('label').querySelector('output').textContent = t(+e.value); else setze({ [k]: +e.value }); }); if (bau) e.addEventListener('change', () => setze({ [k]: +e.value })); }
-for (const k of ['kat', 'x']) $(k).addEventListener('change', e => setze({ [k]: e.target.checked ? 1 : 0 }));
+const regler = [['weite', v => zahl(v*62) + ' mm'], ['ausfall', v => zahl(v*100) + ' %'], ['grenze', v => zahl(v) + '/min'], ['wolle', v => zahl(v/.6*100) + ' %'], ['kruemmer', v => zahl(v*100) + ' %'], ['knall', v => zahl(v*100) + ' %'], ['pegel', v => zahl(v) + ' dB'], ['pruefN', v => zahl(v) + '/min']];
+for (const [k, t] of regler) { const e = $(k), bau = k === 'wolle' || k === 'kruemmer' || k === 'weite'; e.addEventListener('input', () => { if (bau) e.closest('label').querySelector('output').textContent = t(+e.value); else setze({ [k]: +e.value }); }); if (bau) e.addEventListener('change', () => setze({ [k]: +e.value })); }
+for (const k of ['x']) $(k).addEventListener('change', e => setze({ [k]: e.target.checked ? 1 : 0 }));
+$('kerzen').innerHTML = [5, 6, 7, 8, 1, 2, 3, 4].map(n => `<button data-n="${n}" aria-label="Zündkerze Zylinder ${n}">${n}</button>`).join(''); $('kerzen').onclick = e => { const n = +e.target.dataset.n; if (n) setze({ kerzen: S.kerzen ^ (1 << (n - 1)) }); };
 $('serie').onclick = () => setze({ ...SERIE }); $('kalt').onclick = async () => { if (!laeuft) await starten(); klang.direkt([[1, 0], [3, 1]]); setze({ an: 1, modus: 0 }); };
 
 // ---------- Maße des Mikrofons ----------
@@ -63,20 +67,25 @@ let laeuft = false, info = null, letzte = 0;
 async function starten() { if (laeuft) return; $('stand').textContent = 'Rohre werden gefüllt …'; try { await klang.an(); laeuft = true; } catch (e) { $('stand').textContent = 'Der Ton ließ sich nicht starten: ' + e.message; throw e; } }
 $('start').onclick = async () => { const an = S.an ? 0 : 1; try { await starten(); } catch { return; } setze({ an }); };
 klang.beiFehler = t => { $('stand').textContent = t + ' Bitte die Seite neu laden.'; };
-klang.beiBild = d => { info = d.info; bild.auto = info[16]; if (klang.rohre) bild.wellen(d, klang.rohre, S.zeit < 1); };
+klang.beiRohren = (a, f) => bild.baue(a, f); klang.beiStufe = () => zeige(); klang.beiKnacken = () => { $('stand').textContent = 'Zu viel für dieses Gerät, bitte eine kleinere Rechenstufe wählen'; };
+klang.beiBild = d => { info = d.info; bild.auto = info[16]; bild.flamme = [info[38], info[39]]; if (klang.rohre) bild.wellen(d, klang.rohre, S.zeit < 1); };
 document.addEventListener('visibilitychange', () => { if (laeuft) { if (document.hidden) { tritt('gas', 0); klang.schlafen(true); } else klang.schlafen(false); } });
 
 // ---------- Anzeige ----------
 const GRENZE = [135, 138, 122], TYP = ['Für AirPods und Kopfhörer: Der Schall trifft auf zwei Ohren, vermessen an einem echten Kunstkopf. Auf dem iPad im Kontrollzentrum „3D-Audio“ ausschalten, sonst wird der Raum doppelt berechnet.', 'Zwei Kondensatormikrofone, gut für Lautsprecher. Die Kapseln halten bis 138 dB durch.', 'Kleine Kapsel, dünner Klang. Macht bei 122 dB dicht und regelt die Lautstärke kräftig nach.'];
+const ANLAGE = ['Vier Katalysatoren, Mittel- und Enddämpfer, Klappen in den Endrohren.', 'Sportkats, Dämpfer mit geradem Durchgang, 66 mm.', 'Ohne Kats, 72 mm, nur ein kurzer Dämpfer am Ende.', 'Gerade Rohre bis zum Heck, nichts dämpft.', 'Kurz und seitlich vor den Hinterrädern heraus, schlanker Dämpfer im Schweller.', 'Direkt hinter dem Krümmer ist Schluss, der Schall kommt unter dem Wagen hervor.', 'Jeder Zylinder bläst durch ein eigenes Rohr seitlich ins Freie.'];
+const FAECHER = ['Paarweise zusammengeführt, ungleich lange Rohre.', 'Alle vier Rohre einer Seite treffen sich in einem Punkt.', 'Rohre kreuzen zur anderen Seite, wie beim Ford GT40. Jeder Sammler bekommt gleichmäßige Stöße, der V8 singt.'];
 const RAUM = ['Nur der Boden wirft Schall zurück.', 'Hauswände 9,5 m links und rechts.', 'Betonröhre mit Wänden 4,6 m neben dem Wagen und langem Nachhall.'];
-$('reiter').innerHTML = [['mikro', 'Mikrofon'], ['motor', 'Motor'], ['ort', 'Umgebung']].map(([k, n]) => `<button role="tab" data-r="${k}" aria-controls="b-${k}">${n}</button>`).join(''); $('reiter').onclick = e => { const r = e.target.dataset.r; if (r) { S.reiter = r; zeige(); merke(); } };
+$('reiter').innerHTML = [['mikro', 'Mikrofon'], ['auspuff', 'Auspuff'], ['motor', 'Motor'], ['ort', 'Umgebung']].map(([k, n]) => `<button role="tab" data-r="${k}" aria-controls="b-${k}">${n}</button>`).join(''); $('reiter').onclick = e => { const r = e.target.dataset.r; if (r) { S.reiter = r; zeige(); merke(); } };
 $('auf').onclick = () => { const o = $('tafel').classList.toggle('offen'); $('auf').setAttribute('aria-expanded', o); $('auf').textContent = o ? 'Schließen' : 'Einstellungen'; };
 function zeige() {
-  zeigen.forEach(f => f()); document.querySelectorAll('#reiter button').forEach(b => b.setAttribute('aria-selected', b.dataset.r === S.reiter)); for (const k of ['mikro', 'motor', 'ort']) $('b-' + k).hidden = S.reiter !== k;
+  zeigen.forEach(f => f()); document.querySelectorAll('#reiter button').forEach(b => b.setAttribute('aria-selected', b.dataset.r === S.reiter)); for (const k of ['mikro', 'auspuff', 'motor', 'ort']) $('b-' + k).hidden = S.reiter !== k;
   for (const [k, , , , , st] of MASSE) { const i = $('i-' + k); if (document.activeElement !== i) i.value = k === 'dreh' ? zahl(S[k]) + '°' : zahl(S[k], 2) + ' m'; }
-  for (const [k, t] of regler) { const e = $(k); if (+e.value !== S[k]) e.value = S[k]; e.closest('label').querySelector('output').textContent = t(S[k]); } $('kat').checked = !!S.kat; $('x').checked = !!S.x;
+  for (const [k, t] of regler) { const e = $(k); if (+e.value !== S[k]) e.value = S[k]; e.closest('label').querySelector('output').textContent = t(S[k]); } $('x').checked = !!S.x;
   $('typText').textContent = TYP[S.typ]; $('raumText').textContent = RAUM[S.raum]; $('pegelR').hidden = !!S.auto; $('pegelText').textContent = S.auto ? 'Der Pegel wird wie von einem Tontechniker nachgeführt. Die Kapsel selbst kann trotzdem überfordert werden.' : 'Alles über diesem Pegel wird abgeschnitten. Niedriger stellen übersteuert, höher stellen macht leiser.';
-  const last = klang.last ? Math.round(klang.last*(S.fein ? 250 : 100)) : 0; $('feinText').textContent = (S.fein ? 'Mehr und kleinere Rechenzellen, die höchsten Töne kommen direkter aus der Strömung.' : 'Reicht für fast alles.') + (last ? ` Dieses Gerät ist damit zu etwa ${last} % eines Rechenkerns beschäftigt.` : '') + (last > 60 ? ' Das kann knacken.' : '');
+  if (klang.last) { const last = Math.round(klang.anteil()*100), name = ['Sparsam', 'Sparsam', 'Normal', 'Normal bis fein', 'Fein', 'Sehr fein', 'Maximum'][klang.nummer()], zellen = klang.rohre ? klang.rohre.filter((_, i) => i & 1).reduce((a, b) => a + b, 0) : 0; $('feinText').textContent = `${S.fein < 0 ? 'Gewählt: ' + name + '. ' : ''}${(klang.stufe()[0]*48000).toLocaleString('de-DE')} Rechenschritte pro Sekunde${zellen ? ' in ' + zellen.toLocaleString('de-DE') + ' Rohrzellen' : ''}, geschätzt ${last} % eines Rechenkerns.${last > 75 ? ' Das wird knacken.' : ''}`; } else $('feinText').textContent = 'Nach dem Motorstart wird gemessen, wie fein dieses Gerät rechnen kann. Je feiner, desto schärfer das Reißen in den Höhen.';
+  $('anlageText').textContent = ANLAGE[S.anlage]; $('faecherText').textContent = FAECHER[S.faecher]; $('faecherK').hidden = S.anlage === 6; $('katK').hidden = S.anlage > 4; $('klappeK').hidden = S.anlage !== 0; $('wolleK').hidden = S.anlage === 3 || S.anlage > 4; $('xK').hidden = S.anlage > 3;
+  $('hartText').textContent = S.hart ? 'Nur der Funke fällt aus. Das Gemisch explodiert im Auspuff, auch beim Hochschalten.' : 'Die Einspritzung setzt aus, es knallt nicht.'; document.querySelectorAll('#kerzen button').forEach(b => b.setAttribute('aria-pressed', !(S.kerzen >> (b.dataset.n - 1) & 1)));
   $('kurbelText').textContent = S.kurbel ? 'Beide Bänke zünden streng abwechselnd: heller, gleichmäßiger Schrei.' : 'Jede Bank zündet ungleichmäßig, daraus entsteht das Blubbern.'; $('gaenge').hidden = S.modus !== 1; $('pruefR').hidden = S.modus !== 2;
   $('start').setAttribute('aria-pressed', !!S.an); $('start').firstElementChild.textContent = S.an ? 'Motor abstellen' : 'Motor starten'; if (laeuft) $('stand').textContent = S.an ? (S.modus === 1 ? 'Automatik fährt mit dem Gaspedal' : 'Läuft') : 'Zündung aus';
 }

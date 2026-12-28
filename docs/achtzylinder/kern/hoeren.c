@@ -38,14 +38,14 @@ static void wege(int laenge) {
   f mx = mikX, my = mikY, mz = mikZ; int neu_ = hoerNeu; hoerNeu = 0;
   if (strasse) { autoX += tempo*dtB; if (autoX > 90 && tempo > 1) { autoX = -90; neu_ = 1; } mx -= autoX; } else autoX = -60; // Mikrofon steht an der Straße, der Wagen fährt vorbei
   innen = strasse ? 0 : stufe(mx, -1.25f, -1.05f)*(1 - stufe(mx, .85f, 1.05f))*(1 - stufe(betrag(my), .62f, .78f))*stufe(mz, .35f, .5f)*(1 - stufe(mz, 1.2f, 1.35f));
-  const f qx[4] = { -2.32f, -2.32f, 2.16f, 1.35f }, qy[4] = { -.55f, .55f, .45f, 0 }, qz[4] = { .32f, .32f, .58f, .66f };
+  const f *qx = qX, *qy = qY, *qz = qZ;
   f wand = raum == 2 ? 4.6f : 9.5f, rw = raum == 0 ? 0 : raum == 1 ? .72f : .93f; int spiegel = raum == 0 ? 2 : raum == 1 ? 4 : 6; nWeg = 4*spiegel;
   f si = sinus(mikD*PI/180), co = cosinus(mikD*PI/180); const f oa = typ == 0 ? .0875f : typ == 1 ? .085f : .07f;
   for (int q = 0; q < 4; q++) for (int s = 0; s < spiegel; s++) {
     Weg *w = &weg[q*spiegel + s]; f x = qx[q], y = qy[q], z = qz[q], g = 1, k = 1;
     if (s == 1) { z = -z; g = .74f; k = .70f; } else if (s == 2) { y = 2*wand - y; g = rw; k = .7f; } else if (s == 3) { y = -2*wand - y; g = rw; k = .7f; } else if (s == 4) { y = 4*wand + y; g = rw*rw; k = .5f; } else if (s == 5) { y = -4*wand + y; g = rw*rw; k = .5f; }
     f dx = x - mx, dy = y - my, dz = z - mz, d = wurzel(dx*dx + dy*dy + dz*dz); if (d < .05f) d = .05f;
-    if (q < 3) { f sch = stufe(imWagen(qx[q] + (q < 2 ? -.02f : .02f), qy[q], qz[q], mx, my, mz), .05f, 1.6f); k *= 1 - .86f*sch; g *= 1 - .5f*sch; }
+    if (q < 3) { f sch = stufe(imWagen(qx[q] + (q < 2 ? .03f*qR[q][0] : .02f), qy[q] + (q < 2 ? .03f*qR[q][1] : 0), qz[q], mx, my, mz), .05f, 1.6f); k *= 1 - .86f*sch; g *= 1 - .5f*sch; }
     else { f nah = 1 - stufe(d, .9f, 2.2f); k *= mische(.32f, 1, nah); g *= mische(.42f, 1, nah); } // Motorblock: unter der Haube hell, draußen dumpf
     k *= (1 - .97f*innen)/(1 + d*.006f); g *= 1 - innen;
     // Richtung im Kopfsystem
@@ -63,7 +63,7 @@ static void wege(int laenge) {
   for (int s = 0; s < 2; s++) { Weg *w = &weg[24 + s]; w->q = 4 + s; w->k = 1; f az = um((s ? -14 : 162) - mikD); // im Innenraum: Auspuff von hinten, Motor von vorn
     for (int o = 0; o < 2; o++) { f sg = o ? -1 : 1, lz = 60 - sg*sinus(az*PI/180)*12*(typ == 0 ? 1 : .6f), gn = innen; if (typ == 0) ohrFilter(w->h[o], o ? -az : az, 0, .25f); if (neu_ || !w->an) { w->d0[o] = lz; w->g0[o] = gn; } else { w->d0[o] = w->d1[o]; w->g0[o] = w->g1[o]; } w->d1[o] = lz; w->g1[o] = gn; } w->an = 1; }
   // Abgasstrahl: wie schnell ist das Gas noch, wo das Mikrofon hängt?
-  for (int b = 0; b < 2; b++) { f x = -2.34f - mx, y = my - qy[b], z = mz - qz[b], br = .045f + .11f*maxi(x, 0), q2 = (y*y + z*z)/(br*br); f uv = (betrag(M[2*b].uv) + betrag(M[2*b+1].uv))*.5f; strahlU[b] += (uv - strahlU[b])*.08f;
+  for (int b = 0; b < 2; b++) { f ax = mx - qx[b], ay = my - qy[b], az = mz - qz[b], x = ax*qR[b][0] + ay*qR[b][1] + az*qR[b][2], br = .045f + .11f*maxi(x, 0), q2 = (ax*ax + ay*ay + az*az - x*x)/(br*br); strahlU[b] += (uS[b]*.6f - strahlU[b])*.08f;
     strahl[b] = x > 0 && q2 < 12 ? strahlU[b]*mini(1, .36f/maxi(x, .01f))*ex(-q2) : 0; }
   fahrtW = strasse ? 0 : tempo*(1 - innen);
 }

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'; import { NR } from '../js/klang.js'
 const datei = await readFile(new URL('../kern/motor.wasm', import.meta.url)), GRUND = { an: 1, wolle: .10, kruemmer: 1, kat: 1, knall: .35, wirbel: 3, zeit: 1, mx: -4.3, my: .4, mz: 1.15, auto: 1, pegel: 125, typ: 0 };
 let fehler = 0; const pruefe = (n, ok, w) => { console.log(ok ? 'ok  ' : 'FEHL', n, w); if (!ok) fehler++; };
 async function motor(ein, n, warm = true) {
-  const x = (await WebAssembly.instantiate(datei, {})).instance.exports, b = x.memory.buffer, f = new Float32Array(b, x.ein(), 32), setz = o => { for (const k in o) f[NR[k]] = o[k]; }; setz({ ...GRUND, ...ein }); x.start(48000, 1, 1);
+  const x = (await WebAssembly.instantiate(datei, {})).instance.exports, b = x.memory.buffer, f = new Float32Array(b, x.ein(), 48), setz = o => { for (const k in o) f[NR[k]] = o[k]; }; setz({ ...GRUND, ...ein }); x.start(48000, 1, 1);
   if (warm) { x.setze(5, 0); x.setze(3, 0); x.setze(1, n); } const aus = new Float32Array(b, x.aus(), 256), info = new Float32Array(b, x.info(), 64);
   return { setz, info, lauf(sek, tu) { for (let i = 0; i < sek*375; i++) { x.rechne(128); tu?.(info, aus, i/375); } }, x };
 }
