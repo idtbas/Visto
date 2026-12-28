@@ -1,6 +1,16 @@
 // Als App vom Home-Bildschirm: Name, Symbol und Startbild je nach Anwendung, dazu die Anleitung.
 const at = (u) => window.KARADA?.files?.[u] || u, $q = (s) => document.head.querySelector(s);
 export const alsApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+
+/** App-Modus am iPad: iPadOS 26 legt im Fenster eigene Knoepfe oben links ueber die Seite und meldet den Rand mitunter mit 0. Deshalb hier selbst Platz lassen. */
+function raender() {
+  const lang = Math.max(screen.width, screen.height), kurz = Math.min(screen.width, screen.height), w = innerWidth, h = innerHeight, tippt = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
+  const nah = (a, b) => Math.abs(a - b) < 6, breit = nah(w, lang) || nah(w, kurz), voll = nah(w, lang) ? kurz : lang, fenster = !breit || (!tippt && h < voll - 60), H = document.documentElement.classList;
+  H.add('app-ipad'); if (breit && tippt && H.contains('app-fenster')) return; H.toggle('app-fenster', fenster);
+}
+if (alsApp() && kurzIPad()) { raender(); addEventListener('resize', raender); addEventListener('orientationchange', () => setTimeout(raender, 300)); }
+function kurzIPad() { return /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
+
 const ANW = { karada: { name: 'Karada', titel: 'Karada: Anime-Körper formen', farbe: '#5cc3e6', bg: '#5cc3e6', tx: '#fff', hash: '' }, eiga: { name: 'Eiga', titel: 'Eiga Filmstudio', farbe: '#0e0d13', bg: '#0e0d13', tx: '#f4f2ee', hash: '#eiga' } };
 const setz = (tag, sel, attr, wert, mehr = {}) => { let e = $q(sel); if (!e) { e = document.createElement(tag); for (const k in mehr) e.setAttribute(k, mehr[k]); document.head.append(e); } e.setAttribute(attr, wert); };
 

@@ -1,5 +1,7 @@
 :root{color-scheme:light;--ink:#17161c;--paper:#fff;--mute:#5a5e6b;--rule:#d3d8e0;--soft:#edf0f4;--ac:#ff4b33;--act:#c92c15;--sky:#5cc3e6;--on:#fff;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--side:0;--spring:cubic-bezier(.2,1.35,.35,1);--out:cubic-bezier(.16,.9,.25,1);
   --disp:"Dela Gothic One","Hiragino Kaku Gothic StdN",Impact,sans-serif;--body:-apple-system,BlinkMacSystemFont,Inter,system-ui,Roboto,"Hiragino Sans",sans-serif;--ra:12px;--rb:12px;--rg:20px;--fill:#eef1f5;--glas:rgba(255,255,255,.84)}
+.app-ipad{--st:max(env(safe-area-inset-top,0px),24px)}.app-fenster{--st:max(env(safe-area-inset-top,0px),38px)}
+
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--sky);color:var(--ink);font:500 16px/1.4 var(--body)}
 button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
