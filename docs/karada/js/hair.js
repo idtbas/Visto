@@ -1,6 +1,8 @@
 // Frisur mit Haarknochen und Federphysik (Verlet, wie im VRM-Standard)
 import * as THREE from './three.module.min.js';
 import { weld, normals } from './shape.js';
+import { GUETE } from './pro/guete.js';
+const PRO = !!globalThis.EIGA_PRO;
 const Y0 = .055; // ab hier abwaerts wirkt der Laengenregler
 export function hairShape(P, L, V, out, F = 0, B = 0, map = null, wide = 0, front = null, W = 0, ph = null) { // F: Pony, B: Breite unten, map: Schaedelkarte, wide: Kopfbreite, front: 1 = Ponystraehne, 0 = lange Seitenstraehne
   for (let i = 0; i < P.length; i += 3) {
@@ -18,7 +20,7 @@ export function hairShape(P, L, V, out, F = 0, B = 0, map = null, wide = 0, fron
 }
 /** Viele Straehnen, ein Licht: die Normalen neigen sich zur runden Kopfform, damit Licht und Schatten als grosse Flaechen liegen */
 function ruhig(P, N, k = .85) { for (let i = 0; i < P.length; i += 3) { const y = P[i + 1], h = Math.min(1, Math.max(0, (y - .02) / .10)); let x = P[i], v = (y - .10) * h, z = P[i + 2] + .012; const l = Math.hypot(x, v, z) || 1, a = N[i] * x + N[i + 1] * v + N[i + 2] * z, w = k * Math.min(1, Math.max(0, a / l * 1.6 + .25)); x = N[i] + x / l * w; v = N[i + 1] + v / l * w; z = N[i + 2] + z / l * w; const m = Math.hypot(x, v, z) || 1; N[i] = x / m; N[i + 1] = v / m; N[i + 2] = z / m; } }
-const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), s1 = new THREE.Vector3();
+const n1 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), s1 = new THREE.Vector3();
 // Welche Materialgruppe Schmuck ist und welche ausgeblendet wird
 export const HAIRX = globalThis.EIGA_PRO ? { pferde: { acc: 1 }, zoepfe: { acc: 1 } } /* neue Modelle: jede Frisur ist ein eigenes Netz */ : { bob: { acc: 1 }, flauschig: { acc: 2 }, seitlich: { acc: 2 }, zoepfe: { acc: 1 }, stufen: { file: 'wolf', hide: 2 },
   // Aus Straehnen zweier Frisuren zusammengesetzt: file = Laengen, dazu = Pony. welle und lang: Grundform
@@ -75,28 +77,34 @@ export class Hair {
   kick(at, dir, r, s) { for (const j of this.js) { const w = Math.max(0, 1 - j.cur.distanceTo(at) / r) * s + s * .1; j.prev.addScaledVector(dir, -w); } }
   /** spheres: [{c:Vector3 (Welt), r}]; o: Schwung 0..1, Schwerkraft */
   step(dt, spheres, wind, o) { // immer in Schritten um 1/60 s: so schwingt Haar bei 30 (Stromsparmodus), 60 und 120 Bildern je Sekunde gleich
-    if (this.fresh || dt <= 0) { this.schritt(dt, spheres, wind, o); for (const j of this.js) { j.qb.copy(this.bones[j.i].quaternion); j.qa.copy(j.qb); } return; } this.rest = (this.rest || 0) + dt; if (this.rest < 1 / 75) return this.zeige(1);
+    if (this.fresh || dt <= 0) { const neu = this.fresh; this.schritt(dt, spheres, wind, o); if (neu && PRO) { /* Windows: frisch gekaemmtes Haar faellt erst zur Ruhe, bevor man es sieht */ this.zaeh = .80; for (let i = 0; i < 110; i++) { if (i === 80) this.zaeh = .93; this.schritt(1 / 60, spheres, wind, o); } this.zaeh = 0; for (const j of this.js) j.prev.copy(j.cur); } for (const j of this.js) { j.qb.copy(this.bones[j.i].quaternion); j.qa.copy(j.qb); } return; } this.rest = (this.rest || 0) + dt; if (this.rest < 1 / 75) return this.zeige(1);
     const z = Math.min(this.rest, 1 / 30), n = Math.max(1, Math.round(z * 60)); this.rest = 0; const fein = dt < 1 / 75; if (fein) this.js.forEach((j) => j.qa.copy(j.qb)); for (let i = 0; i < n; i++) this.schritt(z / n, spheres, wind, o); this.js.forEach((j) => j.qb.copy(this.bones[j.i].quaternion)); if (fein) this.zeige(.5);
   }
   /** ueber 75 Bildern je Sekunde: Zwischenbild zwischen den letzten zwei Rechenschritten */
   zeige(t) { for (const j of this.js) this.bones[j.i].quaternion.slerpQuaternions(j.qa, j.qb, t); this.group.updateWorldMatrix(true, false); this.bones[0].updateMatrixWorld(true); }
+  /** Windows: Straehnen halten Abstand zu ihren Nachbarn, die Frisur behaelt ihre Fuelle. In Ruhe Nachbar ist, wer beim Kaemmen nah lag */
+  fuelle(s) {
+    const J = this.js; if (this.fresh) { this.nachbar = null; return; } if (!this.nachbar) { const L = (this.nachbar = []); for (let a = 0; a < J.length; a++) for (let b = a + 1; b < J.length; b++) { const p = J[a], q = J[b], pa = this.bones[p.i], pb = this.bones[q.i]; if (pa.parent === pb || pb.parent === pa || pa.parent === pb.parent) continue; const d = p.cur.distanceTo(q.cur) / s; if (d < .055 && d > .004) L.push(p, q, d * .74); } for (const j of J) j.druck = new THREE.Vector3(); }
+    for (const j of J) j.druck.set(0, 0, 0); const L = this.nachbar; for (let i = 0; i < L.length; i += 3) { const p = L[i], q = L[i + 1], r = L[i + 2] * s; v4.copy(q.cur).sub(p.cur); const d = v4.lengthSq(); if (d >= r * r || d < 1e-9) continue; v4.multiplyScalar((r / Math.sqrt(d) - 1) * .22); q.druck.add(v4); p.druck.sub(v4); } for (const j of J) j.druck.clampLength(0, .006 * s);
+  }
   schritt(dt, spheres, wind, o = { sw: .5, g: 1 }) {
     dt = Math.min(dt, 1 / 30); this.group.updateWorldMatrix(true, false);
     this.bones[0].updateMatrixWorld(true);
     const kS = o.sw < .5 ? 2.6 - o.sw * 3.2 : 1.45 - o.sw * .9, kD = 1.25 - o.sw * .7, kG = o.g, hz = dt * 60, f = this.dt0 && dt > 0 ? Math.min(2, Math.max(.5, dt / this.dt0)) : 1, was = (this.at ??= new THREE.Vector3()), go = (this.go ??= new THREE.Vector3()), root = v1.setFromMatrixPosition(this.bones[0].matrixWorld); // Traegheit: Rumms und Huepfer des Kopfes kommen nur gedaempft im Haar an
-    go.copy(root).sub(was).multiplyScalar(.74); was.copy(root);
+    go.copy(root).sub(was).multiplyScalar(.74); was.copy(root); if (PRO && GUETE.haar) this.fuelle(s1.setFromMatrixScale(this.bones[0].matrixWorld).x);
     for (const j of this.js) {
       const b = this.bones[j.i]; b.quaternion.identity(); b.updateMatrixWorld(); b.matrixWorld.decompose(v1, q1, s1); const len = j.len * s1.x;
       v2.copy(j.axis).applyQuaternion(q1); // Ruherichtung in der Welt
-      if (this.fresh) { j.cur.copy(v2).multiplyScalar(len).add(v1); j.prev.copy(j.cur); continue; }
-      j.cur.add(go); j.prev.add(go); v3.copy(j.cur).sub(j.prev).multiplyScalar(dt > 0 ? Math.pow(1 - Math.min(.8, j.d * .55 * kD), hz) * f : 0).add(j.cur); const k = dt * hz * s1.x;
-      v3.addScaledVector(v2, (j.s * 1.15 + .10) * kS * k); v3.y -= ((j.g + .16) * kG + (kG - 1) * .25) * k; v3.x += wind.x * k; v3.y += (wind.y || 0) * k; v3.z += wind.z * k;
+      let nah = 0; if (this.fresh) { j.cur.copy(v2).multiplyScalar(len).add(v1); j.prev.copy(j.cur); continue; }
+      j.cur.add(go); j.prev.add(go); v3.copy(j.cur).sub(j.prev).multiplyScalar(dt > 0 ? Math.pow(1 - Math.min(.8, j.d * .55 * kD), hz) * f * (this.zaeh || 1) : 0).add(j.cur); const k = dt * hz * s1.x;
+      v3.addScaledVector(v2, (j.s * 1.15 + .10) * kS * k); v3.y -= ((j.g + .16) * kG + (kG - 1) * .25) * k; v3.x += wind.x * k; v3.y += (wind.y || 0) * k; v3.z += wind.z * k; if (j.druck) v3.add(j.druck); if (PRO && j.nah && !this.zaeh) v3.lerp(j.cur, .72); /* aufliegendes Haar reibt */
       v3.sub(v1).setLength(len).add(v1);
-      for (const s of spheres) { const r = s.r + j.r * s1.x * .4; if (s.e) { v5.copy(s.e).sub(s.c); const q = v4.copy(v3).sub(s.c).dot(v5) / (v5.lengthSq() || 1); v5.multiplyScalar(q < 0 ? 0 : q > 1 ? 1 : q).add(s.c); } else v5.copy(s.c); v4.copy(v3).sub(v5); const l = v4.length(); if (l < r) { v3.copy(v5).addScaledVector(v4, r / (l || 1)).sub(v1).setLength(len).add(v1); } }
-      v4.copy(v3).sub(v1).normalize(); const c = v4.dot(v2), lim = j.lim; if (c < lim) { v4.addScaledVector(v2, -c); if (v4.lengthSq() < 1e-6) v4.set(0, 0, 1); v4.normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(v2, lim); v3.copy(v1).addScaledVector(v4, len); } // Haar knickt nicht um
+      for (const s of spheres) { const r = s.r + j.r * s1.x * .4; if (s.e) { v5.copy(s.e).sub(s.c); const q = v4.copy(v3).sub(s.c).dot(v5) / (v5.lengthSq() || 1); v5.multiplyScalar(q < 0 ? 0 : q > 1 ? 1 : q).add(s.c); } else v5.copy(s.c); v4.copy(v3).sub(v5); const l = v4.length(); if (l < r) { if (PRO) { nah++; n1.copy(v4).multiplyScalar(1 / (l || 1)); } v3.copy(v5).addScaledVector(v4, r / (l || 1)).sub(v1).setLength(len).add(v1); } }
+      v4.copy(v3).sub(v1).normalize(); const c = v4.dot(v2), lim = j.lim; if (c < lim) { v4.addScaledVector(v2, -c); if (v4.lengthSq() < 1e-6) v4.set(0, 0, 1); v4.normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(v2, lim); v3.copy(v1).addScaledVector(v4, len); if (PRO && nah) nah = 9; } // Haar knickt nicht um
+      if (PRO && nah && !this.zaeh) { /* Koerper und Frisur wollen Verschiedenes: dann wandert die Straehne langsam, statt die Seite zu wechseln */ v5.copy(v3).sub(j.cur); const l = v5.length(), m = (nah === 9 ? .0022 : .012) * s1.x * hz; if (l > m) { v3.copy(j.cur).addScaledVector(v5, m / l).sub(v1).setLength(len).add(v1); v4.copy(v3).sub(v1).normalize(); } }
       const yF = .008 + j.r * s1.x * .5; if (v3.y < yF) { // Boden: lange Haare legen sich hin, die Straehne behaelt ihre Laenge
         const dy = Math.min(0, Math.max(-len, yF - v1.y)); let x = v3.x - v1.x, z = v3.z - v1.z, l = Math.hypot(x, z); if (l < len * .06) { x = v1.x - root.x; z = v1.z - root.z; l = Math.hypot(x, z) || 1; } const h = Math.sqrt(Math.max(0, len * len - dy * dy)) / l; v3.set(v1.x + x * h, v1.y + dy, v1.z + z * h); v4.copy(v3).sub(v1).normalize(); }
-      if (dt > 0) j.prev.copy(j.cur); else j.prev.add(v3).sub(j.cur); j.cur.copy(v3); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
+      if (dt > 0 && PRO) { /* wer anstoesst, prallt nicht ab, sondern gleitet und wird langsamer */ v5.copy(v3).sub(j.cur); if (j.druck) v5.sub(j.druck); if (nah) { const a = v5.dot(n1); v5.addScaledVector(n1, -a).multiplyScalar(nah > 1 ? .55 : .8); } v5.clampLength(0, .055 * s1.x * hz); j.prev.copy(v3).sub(v5); j.nah = nah > 0; } else if (dt > 0) j.prev.copy(j.cur); else j.prev.add(v3).sub(j.cur); j.cur.copy(v3); q2.setFromUnitVectors(v2, v4); // Weltdrehung → lokal
       q3.copy(q1).invert().multiply(q2).multiply(q1); b.quaternion.copy(q3); b.updateMatrixWorld();
     }
     this.fresh = false; if (dt > 0) this.dt0 = dt;

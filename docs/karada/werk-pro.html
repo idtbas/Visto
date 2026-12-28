@@ -7,5 +7,5 @@ window.lade=async(v)=>{const f=typeof v==='string'?VORLAGEN[v].bau():v;await M.l
 /* Bild zur Szenenzeit t, mit Vorlauf (Physik) */
 const o=document.createElement('canvas');
 window.bild=async(i,t,h=360,vor=.35)=>{if(M.i!==i||!M.sz||!M.sicht)await M.szene(i,0);const a=M.asp();M.groesse(h*a,h);const cut=M.cut(t);let s=Math.max(0,t-vor);if(M.alt>=0&&t>M.alt&&t-M.alt<.6&&M.letzt===i)s=M.alt;else M.sprung=true;if(M.sprung){const B=M.B,v=B.bild;B.bild=function(da){this.da=da;};M.zeige(s,0,{});B.bild=v;}{const B=M.B,voll=B.bild;while(s<t-1e-4){const d=Math.min(1/24,t-s);s+=d;if(s<t-1e-4)B.bild=function(da,k,dt){this.da=da;this.t+=dt;};else B.bild=voll;M.zeige(s,d,{});}B.bild=voll;}M.letzt=i;o.width=M.w;o.height=M.h;const g=o.getContext('2d');g.drawImage(c,0,0,M.w,M.h);M.text(g,M.w,M.h,t);return o.toDataURL('image/jpeg',.9);};
-import('./js/pro/guete.js').then(g=>{window.GU=g;window.fertig=1;});
+Promise.all([import('./js/pro/guete.js'),import('./js/pro/kraft.js'),import('./js/eiga/werk.js')]).then(async([g,k,w])=>{window.GU=g;window.KR=k;await k.ladeKraft();w.KRAFTWERK.neu=(B,S)=>new k.Kraft(B,S);window.fertig=1;});
 </script>

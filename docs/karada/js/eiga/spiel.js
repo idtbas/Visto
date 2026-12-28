@@ -50,8 +50,9 @@ export class Rolle {
   /** Winkel zu einer anderen Figur oder fester Winkel */
   zielWinkel(s, sz, t) { const zu = s?.c?.zu ?? s?.zu; if (typeof zu === 'number') return zu; const o = s.o || s, P = zu === 'cam' ? null : this.sucht?.(zu, t); if (zu === 'cam' || !P) return zu === 'cam' ? (sz.camTh?.(t, o) ?? o.th ?? 0) : o.th ?? 0; return Math.atan2(P[0] - o.x, P[1] - o.z) / D; }
   abschnitt(t) { const S = this.S; let i = 0; while (i < S.length - 1 && t >= S[i + 1].t0 - 1e-5) i++; return i; }
-  /** Ort und Richtung zur Zeit t (ohne die Figur zu bewegen) */
-  ort(t, i = this.abschnitt(t)) {
+  /** Ort und Richtung zur Zeit t (ohne die Figur zu bewegen). Ein echter Sturz verschiebt die Figur, bis sie wieder losgeht */
+  ort(t, i = this.abschnitt(t)) { const q = this.plan(t, i), v = this.versatz; if (v && t > v.t) { const [x, z] = v.f(t, q); q.x += x; q.z += z; } return q; }
+  plan(t, i) {
     const s = this.S[i], o = s.o, l = t - s.t0; if (s.art === 'weg') { const u = cl(l / s.dt, 0, s.s.length - 1.001), k = Math.floor(u), f = u - k, x = mix(s.s[k], s.s[k + 1], f), p = aufBahn(s.K, x), R = s.c.rueck ? 180 : 0; let th = richtung(s.K, x) + R; const e0 = ez(l / .34); th = o.th + winkel(o.th, th) * e0; if (s.c.end != null) { const e = ez((l - s.d + .45) / .45); th += winkel(th, s.c.end) * e; } return { x: p[0], z: p[1], th, sitz: o.sitz * (1 - e0), v: mix(s.am[k], s.am[k + 1], f) * s.v }; }
     if (s.art === 'dreh') return { x: o.x, z: o.z, th: o.th + winkel(o.th, s.zuTh) * ez(l / Math.min(s.d, 1.2)), sitz: 0 }; if (s.art === 'pose') { const e = ez(l / .5); return { x: mix(o.x, s.e.x, e), z: mix(o.z, s.e.z, e), th: o.th + winkel(o.th, s.e.th) * e, sitz: mix(o.sitz, s.e.sitz, e) }; }
     if (s.art === 'move' && s.weit) { const M = s.M, T = M.once ? M.T : s.d, k = M.once ? l * M.T / s.d : l, a = s.hit && !FILM[s.n] ? cl((k - s.hit * .42) / (s.hit * .58)) : FILM[s.n] ? ez(cl((k - (s.stoss || .2) * .5) / Math.max(.2, (s.stoss || .2) * .9))) : ez(k / T); return { x: o.x + Math.sin(o.th * D) * s.weit * a, z: o.z + Math.cos(o.th * D) * s.weit * a, th: o.th, sitz: 0 }; }

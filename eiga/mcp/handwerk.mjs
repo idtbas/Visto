@@ -50,3 +50,36 @@ Prüfen
 - Einzelne Bilder groß ansehen, wenn etwas unklar ist. Mit geschichte_aendern nur die Zeile ändern, alles andere bleibt fertig.
 - Zuletzt den Bericht lesen: null Fehler, alle Enden erreichbar. Dann exportieren als „spiel“.
 - Alle Figuren sind erwachsen oder in unverfänglichen Szenen, immer bekleidet.`;
+
+/** Nur im Windows-Programm: vom Text zum Film */
+export const FILMKUNST = `FILME DREHEN (Windows-Programm)
+
+So geht es
+- Schreib eine Geschichte wie für eine Visual Novel, dann film_drehen. Jede Zeile wird ein Stück Film, die Länge kommt aus dem Text. 40 Zeilen sind etwa zwei Minuten.
+- Danach film_ansehen (Bogen mit allen Cuts), schwache Stellen mit film_aendern oder im Text mit geschichte_aendern verbessern und neu drehen. Zum Schluss film_exportieren.
+- Der Film liegt im Studio und gehört dem Menschen: studio_oeffnen mit film zeigt ihn dort, studio_sehen zeigt dir, was er gerade ansieht. Fragt er nach „hier“ oder „dieser Stelle“, sieh zuerst dort nach.
+
+Wörter, die nur im Film wirken (in der Klammer einer Zeile)
+- fahrt ran|weg|links|rechts|hoch|runter|kran|bogenl|bogenr|kreis|seitl|seitr|folgen|zoom|vertigo|hand|atem|still
+- 3 s oder dauer 2,5 s: wie lange das Bild steht
+- @ übergang blende|schwarz|weiss|wisch|iris|schnitt: so wechselt der Film ins nächste Bild
+- Gesten laufen als echte Bewegung. (Jun joggen) läuft wirklich durchs Bild, die Kamera folgt.
+- Kommt jemand dazu (@ Jun rechts) oder geht (@ Jun weg), läuft die Figur von selbst herein und hinaus. Wechselt jemand den Platz (@ Mira bank), geht sie hin und setzt sich.
+- Stufen einer Verwandlung (30% frau, 70% frau, frau) werden fließende Übergänge, die auf jeder Stufe stehen bleiben.
+
+Echte Physik (im Bild und im Film)
+- kisten, domino, baelle, buecher, papier, splitter (Glas), truemmer: * totale Jun, fx kisten. Die Teile fallen, stoßen und rollen wirklich, auch gegen die Figuren.
+- Stürze: (Jun stürzt hinten), vorn, links, rechts, (Jun bricht zusammen). Danach steht die Figur wieder auf. Sparsam einsetzen, meist als Komik oder Wendepunkt.
+
+„3D in 2D“: gezeichnete Bilder
+- Im Kopf der Geschichte „zeichnung: tv“ oder an einer Stelle „@ zeichnung aquarell“. Möglich: tv (heutige Fernsehserie, ruhige Flächen, Bewegung auf halben Bildern), gemalt (Kinofilm mit Gouache-Hintergründen), folie (Zelluloid der Neunziger), aquarell, skizze (Bleistift), manga (Raster und Tusche), aus (räumlich).
+- Ein Stil trägt den ganzen Film. Ein Wechsel hat eine Bedeutung: Erinnerung als Aquarell, Tagtraum als Skizze, Höhepunkt für drei Sekunden als Manga.
+
+Was einen Film gut macht
+- Erste Einstellung: der Ort, lang genug zum Atmen (4 s). Dann die Figur in ihrer Welt, dann ihr Gesicht.
+- Schneiden heißt weglassen. Dialoge halb so lang wie in einer Visual Novel, dafür Blicke und Pausen: * nah Mira, Mira traurig, 2 s
+- Bewegung führt: Erst tut jemand etwas, dann redet er. Nie nur stehende Köpfe, spätestens alle vier Zeilen eine Geste, ein Weg oder ein leeres Bild.
+- Die Fahrt gehört zum Gefühl: ran für Nähe, weg für Verlust, hand für Unruhe, kran für das Ende, still für Stille. Die meisten Bilder brauchen keine.
+- Musik nicht durchlaufen lassen. Vor dem wichtigsten Satz „musik aus“, danach zwei Sekunden nichts.
+- Verwandlung im Film: Anfang aus der Nähe (Hände, betrachten), dann die Stufen, dann eine ruhige Totale vor dem Spiegel. Zwischen den Stufen reden oder atmen lassen.
+- Zeichnungen und Stürze wirken, weil sie selten sind.`;

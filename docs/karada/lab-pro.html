@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Labor</title><canvas id="sheet"></canvas><canvas id="gl"></canvas>
 <script>globalThis.EIGA_PRO = true;</script><script type="module">
-import { Stage } from './js/stage.js'; import { defaults } from './js/params.js'; import { PRESETS } from './js/presets.js'; import { loadManifest } from './js/data.js'; import { POSES } from './js/pose.js'; import { MOVES, span } from './js/motion.js';
+import { Stage } from './js/stage.js'; import { defaults } from './js/params.js'; import { PRESETS } from './js/presets.js'; import { loadManifest } from './js/data.js'; import { POSES } from './js/pose.js'; import { MOVES, span } from './js/motion.js'; import { setGuete } from './js/pro/guete.js'; setGuete(new URLSearchParams(location.search).get('g') || 'ultra');
 const st = new Stage(document.getElementById('gl'), document.getElementById('sheet')); st.resize(300, 400, 1); await loadManifest(); const f = st.fig;
 async function load(id, q = {}) { const p = { ...defaults(), ...PRESETS.find((x) => x.id === id)?.p, ...q }; f.p = p; if (f.base !== p.base) await f.setBase(p.base); if (f.hairName !== p.hair) await f.setHair(p.hair); f.apply(p, true); f.noBlink = true; await new Promise((r) => setTimeout(r, 300)); return p; }
 const up = (dt) => { f.update(dt, st.cam.position, false); st.fx.set(f.p); st.fx.step(dt, st.cam, st.style, st.w / st.h); };

@@ -1,0 +1,45 @@
+titel: Halb sieben
+untertitel: 六時半
+akzent: #ff7a59
+figur Leona = leona
+figur Viktor = viktor
+figur Ren = dario, name Ren
+form Ren frau = frau, stil elegant, name Rena
+
+# a: Der Bahnsteig
+@ bahnsteig, gold, look sommer, musik alltag
+* ort, titel logo "Halb sieben" "六時半", 4 s
+@ Leona kante, zug fern
+Leona (laechelt): Noch vier Minuten. Er kommt bestimmt wieder zu spät.
+* haende Leona
+@ Ren rechts
+Ren (joggen, froh): Leona! Ich bin da!
+Leona (lacht): Du bist ja wirklich gerannt. Den ganzen Weg vom Labor bis hierher?
+Ren (verlegen): Vielleicht. Ein bisschen. Halt mal kurz meine Tasche, ich kriege keine Luft.
+@ zug kommt
+* totale Ren
+Leona (zeigen, froh): Da ist er.
+Eine Stimme: Bitte zurücktreten.
+
+# b: Zuhause
+@ übergang schwarz
+@ zimmer, nacht, look melancholie, musik geheimnis
+@ Ren mitte
+Die Nacht war still, und in seinen Fingern fing es an zu kribbeln.
+Ren (30% frau, betrachten, staunen): Was ist das denn jetzt?
+Ren (70% frau, angst): Meine Stimme. Leona, meine Stimme!
+Ren (wird frau, gesicht, schock)
+Ren (gross, laecheln): Na gut. Hallo.
+@ Leona tisch
+Leona (staunen): Ren?
+@ Leona weg
+Ren (denkt, ernst): Sie hat mich sofort erkannt.
+
+# c: Der Morgen danach
+@ strasse, morgen, look klar, musik aus
+@ Ren mitte, Viktor links
+Viktor (ernst): Sie haben da etwas fallen lassen.
+* totale Viktor, fx kisten, 4 s
+Ren (stürzt hinten, 5 s)
+Viktor (hand, laecheln): Kommen Sie, ich helfe Ihnen.
+ENDE: "Fortsetzung folgt" "つづく"

@@ -40,7 +40,7 @@ export function horche(app) {
   if (!PC) return; const J = (o) => (o === undefined ? {} : JSON.parse(JSON.stringify(o)));
   PC.hoere(async (d) => {
     if (d.art === 'gesichert') return hinweis(d.ok ? `Gesichert: ${d.name}` : 'Sichern hat nicht geklappt'); if (d.art === 'voll') { STAND.einst.voll = d.an; return; } if (d.art === 'oeffne') { location.hash = '#novelle=' + encodeURIComponent(d.id); return location.reload(); }
-    if (d.art !== 'befehl') return; try { const { BEFEHLE } = await import('./befehle.js'), f = BEFEHLE[d.d?.tu]; if (!f) throw Error('Unbekannter Befehl: ' + d.d?.tu); PC.antworte(d.nr, J(await f(await app(), d.d))); } catch (e) { PC.antworte(d.nr, { fehler: String(e?.message || e) }); }
+    if (d.art !== 'befehl') return; try { const { BEFEHLE } = await import('./befehle.js'), f = BEFEHLE[d.d?.tu]; if (!f) throw Error('Unbekannter Befehl: ' + d.d?.tu); const a = await app(), da = () => document.getElementById('app')?.classList.contains('go'); if (!da() && d.d.tu === 'stand') return PC.antworte(d.nr, { ansicht: 'laden' }); while (!da()) await new Promise((r) => setTimeout(r, 200)); /* erst wenn alles geladen ist */ PC.antworte(d.nr, J(await f(a, d.d))); } catch (e) { PC.antworte(d.nr, { fehler: String(e?.message || e) }); }
   });
 }
 export { GUETE };

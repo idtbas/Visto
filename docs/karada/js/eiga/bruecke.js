@@ -30,13 +30,15 @@ const TUN = {
   async ton({ musik, ton }) { const F = await tonDateien({ musik, ton }); if (!F[0]) throw Error('Kein Ton'); return F[0][1]; },
 };
 
+/** Zwischenstand langer Auftraege, hoechstens alle 700 ms */
+const melde = (nr) => { let z = 0; return (k, s) => { const n = performance.now(); if (n - z < 700) return; z = n; api('stand/' + nr, { method: 'POST', body: J({ k, s }) }).catch(() => {}); }; };
 /** Auftraege holen, bis der Server weg ist. Dann schliesst sich das unsichtbare Fenster selbst */
 (async () => {
   document.getElementById('load')?.remove(); document.title = 'Eiga Zeichnerei'; let karte = '', f = ''; try { karte = start(); } catch (e) { f = 'Kein WebGL: ' + (e?.message || e); } let weg = 0;
   await api('da', { method: 'POST', body: J({ karte, f }) }).catch(() => {}); if (f) return;
   for (;;) {
     let a; try { const r = await api('auftrag'); if (r.status === 204) { weg = 0; continue; } if (!r.ok) throw 0; a = await r.json(); weg = 0; } catch { if (++weg > 12) { window.close(); setTimeout(() => location.replace('about:blank'), 1500); return; } await pause(1000); continue; }
-    let e, art = 'application/json'; try { e = await TUN[a.art](a); if (e instanceof Blob) art = e.type; else e = J(e ?? {}); } catch (x) { console.error(x); e = J({ fehler: String(x?.message || x) }); }
+    let e, art = 'application/json'; try { const f = TUN[a.art] || globalThis.EIGA_TUN?.[a.art]; if (!f) throw Error('Unbekannter Auftrag ' + a.art); e = await f(a, { W, bn, api, leseNovelle, neuCv, alsJpg, umbruch, SANS, klarFarbe, stand: melde(a.nr), frisch: () => { bn.N = null; bn.film = null; stand = ''; N = null; } }); if (e instanceof Blob) art = e.type; else e = J(e ?? {}); } catch (x) { console.error(x); e = J({ fehler: String(x?.message || x) }); }
     for (let i = 0; i < 5; i++) try { await api('fertig/' + a.nr, { method: 'POST', body: e, headers: { 'content-type': art } }); break; } catch { await pause(500); }
   }
 })();

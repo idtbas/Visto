@@ -51,7 +51,7 @@ export class Rig {
 
   /** Ein Bild rechnen. idle: Atmen und kleine Gewichtsverlagerung */
   step(dt, idle, rot) {
-    const f = this.f, bones = f.bones, r = this.sample(dt), B = f.pre.B; this.r = r; if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / this.fadeT); const w = this.fade < 1 ? ss(0, 1, this.fade) : 1;
+    const f = this.f, bones = f.bones, r = this.sample(dt), B = f.pre.B; this.r = r; if (this.sturz && this.sturz()) { this.stumm = false; this.wq = this.wz = this.wa = null; this.fade = 1; this.y = 0; this.lift = 0; return; } if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / this.fadeT); const w = this.fade < 1 ? ss(0, 1, this.fade) : 1;
     bones.forEach((b, i) => { if (w < 1 && this.snap) b.quaternion.copy(this.snap[i]).slerp(this.g[i], w); else b.quaternion.copy(this.g[i]); }); if (f.grip) { this.gq ??= f.d.bones.map((n) => (n.startsWith('right') && isFinger(n) ? quat(fingerRot(n, 'faust', 'faust')) : null)); bones.forEach((b, i) => this.gq[i] && b.quaternion.copy(this.gq[i])); }
     const S0 = this.snapS, mixS = (k, v) => (w < 1 && S0 ? S0[k] + (v - S0[k]) * w : v); this.y = mixS('y', r.y || 0); this.free = mixS('free', r.free || 0); const m = r.m || [0, 0]; this.m = w < 1 && S0 ? m.map((v, i) => S0.m[i] + (v - S0.m[i]) * w) : m; this.yaw = mixS('yaw', r.yaw || 0); this.up += ((r.up || 0) - this.up) * Math.min(1, dt * 5); this.air += ((r.air || 0) - this.air) * Math.min(1, dt * 4);
     if (r.pitch || r.roll) { const h = bones[0].quaternion; b1.setFromAxisAngle(AX, (r.pitch || 0) * D); b2.setFromAxisAngle(AZ, (r.roll || 0) * D); h.premultiply(b2).premultiply(b1); }
