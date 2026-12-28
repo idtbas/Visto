@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Achtzylinder zum Anhören</title>
+<meta name="claude:search" content="Klangsimulation eines sportlichen V8-Motors. Der Ton entsteht live aus der berechneten Gasströmung in Zylindern, Krümmern, Schalldämpfern und Ansaugung. Man gibt Gas, fährt, setzt das Mikrofon frei um und in das Auto, hört über Kunstkopf, Studiomikrofone oder Handy, bringt es zum Übersteuern und baut Kurbelwelle, Krümmer und Auspuff um. Draufsicht und Seitenansicht des Wagens mit Rohren.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="css/app.css">
+<link rel="modulepreload" href="js/klang.js">
+<link rel="modulepreload" href="js/kern.js">
+</head>
+<body>
+<main id="app">
+  <section id="buehne" aria-label="Wagen von oben und von der Seite mit Mikrofon">
+    <canvas id="bild" tabindex="0" role="application" aria-label="Mikrofon verschieben: ziehen oder Pfeiltasten. Obere Hälfte Draufsicht, untere Hälfte Seitenansicht für die Höhe."></canvas>
+    <div id="oben">
+      <div class="wahl" id="zoom" role="group" aria-label="Ausschnitt"></div>
+      <button class="kn nurklein" id="auf" aria-expanded="false">Einstellungen</button>
+    </div>
+    <p id="lage" aria-live="polite"></p>
+  </section>
+
+  <aside id="tafel">
+    <div id="reiter" role="tablist"></div>
+    <div class="blatt" id="b-mikro">
+      <h2>Mikrofon hinstellen</h2>
+      <div class="wahl umbruch" id="plaetze"></div>
+      <div id="masse"></div>
+      <h2>Womit wird gehört?</h2>
+      <div class="wahl umbruch" id="typ"></div>
+      <p id="typText"></p>
+      <h2>Aussteuerung</h2>
+      <div class="wahl" id="auto"></div>
+      <label class="regler" id="pegelR"><span>Anschlag bei <output></output></span><input type="range" id="pegel" min="85" max="150" step="1"></label>
+      <p id="pegelText"></p>
+    </div>
+    <div class="blatt" id="b-motor" hidden>
+      <h2>Kurbelwelle</h2><div class="wahl" id="kurbel"></div><p id="kurbelText"></p>
+      <h2>Abgasklappen</h2><div class="wahl" id="klappe"></div>
+      <label class="regler"><span>Dämmwolle in den Dämpfern <output></output></span><input type="range" id="wolle" min="0" max=".6" step=".01"></label>
+      <label class="regler"><span>Länge der Krümmerrohre <output></output></span><input type="range" id="kruemmer" min=".5" max="1.6" step=".05"></label>
+      <label class="regler"><span>Schubknallen <output></output></span><input type="range" id="knall" min="0" max="1" step=".05"></label>
+      <label class="schalter"><input type="checkbox" id="kat"> Katalysatoren eingebaut</label>
+      <label class="schalter"><input type="checkbox" id="x"> X-Verbindung zwischen den Abgassträngen</label>
+      <button class="kn" id="serie">Zurück auf Serie</button>
+    </div>
+    <div class="blatt" id="b-ort" hidden>
+      <h2>Umgebung</h2><div class="wahl umbruch" id="raum"></div><p id="raumText"></p>
+      <h2>Zeitlupe</h2><div class="wahl" id="zeit"></div><p>In Zeitlupe laufen die Druckwellen sichtbar durch die Rohre. Rot ist Überdruck, Blau Unterdruck. Der Ton wird entsprechend tiefer.</p>
+      <h2>Motortemperatur</h2><button class="kn" id="kalt">Kalten Motor starten</button>
+    </div>
+  </aside>
+
+  <section id="fahren" aria-label="Bedienung">
+    <button id="start" aria-pressed="false"><b>Motor starten</b><span id="stand">Ton an, am besten mit Kopfhörern</span></button>
+    <div id="mitte">
+      <div class="wahl" id="modus"></div>
+      <div id="gaenge" class="wahl" hidden></div>
+      <label class="regler" id="pruefR" hidden><span>Drehzahl gehalten <output></output></span><input type="range" id="pruefN" min="900" max="8200" step="50"></label>
+      <label class="schalter" id="haltenR"><input type="checkbox" id="halten"> Gas stehen lassen</label>
+    </div>
+    <div id="uhr">
+      <div id="n"><b>0</b><span>/min</span></div>
+      <div class="band" id="nBand"><i></i></div>
+      <div id="neben"><span id="v"></span><span id="moment"></span></div>
+    </div>
+    <div id="schall">
+      <div id="db"><b>–</b><span>dB(A) am Mikrofon</span></div>
+      <div class="band" id="dbBand"><i></i><u></u></div>
+      <div id="ueb"><span id="uKap">Kapsel</span><span id="uDig">Aufnahme</span></div>
+    </div>
+    <button class="pedal" id="bremse" aria-label="Bremse"><i></i><span>Bremse</span></button>
+    <button class="pedal" id="gas" aria-label="Gaspedal, höher drücken gibt mehr Gas"><i></i><span>Gas</span></button>
+  </section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

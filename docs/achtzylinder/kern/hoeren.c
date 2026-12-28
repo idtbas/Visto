@@ -1,0 +1,133 @@
+// ---------- Mikrofon, Ausbreitung, Raum. Alles in Pascal; Wagen steht im Ursprung, x nach vorn, y nach links, z nach oben ----------
+#include "ohr.h"
+#define LV 65536
+#define BL 128
+static f linie[6][LV]; static int lp_;                     // Quellen: Endrohr rechts (Zylinder 1-4), links (5-8), Ansaugung, Motorblock, Innenraum hinten, vorn
+typedef struct { int q; f d0[2], d1[2], g0[2], g1[2], k, z[2]; f h[2][64], alt[2][64]; int an; } Weg;
+static Weg weg[28]; static int nWeg;
+static f mikX = -5.2f, mikY = .4f, mikZ = 1.2f, mikD, autoX = -60, innen; static int hoerNeu = 1;
+static f hall[8][8192], hz_[8]; static int hp_;
+static const int hl[2][8] = { { 1123, 1361, 1597, 1811, 2087, 2357, 2621, 2897 }, { 2311, 2753, 3167, 3559, 4001, 4513, 5021, 5623 } };
+typedef struct { f a, b, c, x, y; } Reso;
+static Reso kabR[6]; static f kaLP[8];
+static f strahl[2], strahlU[2], wiA[2][3], fahrtW;         // Abgasstrahl am Mikrofon
+static f roh[4];
+
+static void kabineStart(void) { static const f h[6] = { 71, 118, 142, 186, 236, 305 }; for (int k = 0; k < 6; k++) { f w = 2*PI*h[k]/fs, d = ex(-w*.08f); kabR[k] = (Reso){ 2*d*cosinus(w), -d*d, w*w, 0, 0 }; } }
+
+static f imWagen(f x0, f y0, f z0, f x1, f y1, f z1) { // Länge des Schallwegs, die durch den Wagenkörper führt
+  const f lo[3] = { -2.2f, -.86f, .20f }, hi[3] = { 2.12f, .86f, 1.22f }; f a[3] = { x0, y0, z0 }, b[3] = { x1 - x0, y1 - y0, z1 - z0 }, t0 = 0, t1 = 1;
+  for (int k = 0; k < 3; k++) { f d = betrag(b[k]) < 1e-5f ? 1e-5f : b[k], p_ = (lo[k] - a[k])/d, q = (hi[k] - a[k])/d; if (p_ > q) { f h = p_; p_ = q; q = h; } t0 = maxi(t0, p_); t1 = mini(t1, q); }
+  return t1 > t0 ? (t1 - t0)*wurzel(b[0]*b[0] + b[1]*b[1] + b[2]*b[2]) : 0;
+}
+static f winkel(f y, f x) { // atan2 in Grad
+  f ax = betrag(x), ay = betrag(y), q = mini(ax, ay)/maxi(maxi(ax, ay), 1e-9f), s = q*q, r_ = q*(1 + s*(-.3327f + s*(.1967f - s*(.1184f - s*.0397f))));
+  r_ *= 180/PI; if (ay > ax) r_ = 90 - r_; if (x < 0) r_ = 180 - r_; return y < 0 ? -r_ : r_;
+}
+static void ohrFilter(f *h, f az, f el, f misch) { // Zwischenwert aus vier Messrichtungen
+  az = az - 360*boden(az/360); f a = az/10, e_ = grenze((el + 40)/20, 0, 3.999f); int i = (int)a, j = (int)e_; f x = a - i, y = e_ - j; i %= 36; int i2 = (i + 1) % 36;
+  f w0 = (1 - x)*(1 - y)/8192*misch, w1 = x*(1 - y)/8192*misch, w2 = (1 - x)*y/8192*misch, w3 = x*y/8192*misch; const short *p0 = OHR[j][i], *p1 = OHR[j][i2], *p2 = OHR[j+1][i], *p3 = OHR[j+1][i2];
+  for (int k = 0; k < 64; k++) h[k] = h[k]*(1 - misch) + w0*p0[k] + w1*p1[k] + w2*p2[k] + w3*p3[k];
+}
+static void wege(int laenge) {
+  int raum = (int)ein[P_RAUM], typ = (int)ein[P_TYP], strasse = ein[P_STRASSE] > .5f; f dtB = laenge/fs;
+  // Das Mikrofon wird bewegt, nicht versetzt: gleitende Fahrt, höchstens 12 m/s
+  f zx = ein[P_MX], zy = ein[P_MY], zz = maxi(ein[P_MZ], .05f), s_ = hoerNeu ? 1 : 1 - ex(-dtB/.09f), m_ = 12*dtB;
+  if (hoerNeu) { mikX = zx; mikY = zy; mikZ = zz; mikD = ein[P_DREH]; } else { mikX += grenze((zx - mikX)*s_, -m_, m_); mikY += grenze((zy - mikY)*s_, -m_, m_); mikZ += grenze((zz - mikZ)*s_, -m_, m_); f dd = um(ein[P_DREH] - mikD); mikD += dd*s_; }
+  f mx = mikX, my = mikY, mz = mikZ; int neu_ = hoerNeu; hoerNeu = 0;
+  if (strasse) { autoX += tempo*dtB; if (autoX > 90 && tempo > 1) { autoX = -90; neu_ = 1; } mx -= autoX; } else autoX = -60; // Mikrofon steht an der Straße, der Wagen fährt vorbei
+  innen = strasse ? 0 : stufe(mx, -1.25f, -1.05f)*(1 - stufe(mx, .85f, 1.05f))*(1 - stufe(betrag(my), .62f, .78f))*stufe(mz, .35f, .5f)*(1 - stufe(mz, 1.2f, 1.35f));
+  const f qx[4] = { -2.32f, -2.32f, 2.16f, 1.35f }, qy[4] = { -.55f, .55f, .45f, 0 }, qz[4] = { .32f, .32f, .58f, .66f };
+  f wand = raum == 2 ? 4.6f : 9.5f, rw = raum == 0 ? 0 : raum == 1 ? .72f : .93f; int spiegel = raum == 0 ? 2 : raum == 1 ? 4 : 6; nWeg = 4*spiegel;
+  f si = sinus(mikD*PI/180), co = cosinus(mikD*PI/180); const f oa = typ == 0 ? .0875f : typ == 1 ? .085f : .07f;
+  for (int q = 0; q < 4; q++) for (int s = 0; s < spiegel; s++) {
+    Weg *w = &weg[q*spiegel + s]; f x = qx[q], y = qy[q], z = qz[q], g = 1, k = 1;
+    if (s == 1) { z = -z; g = .88f; k = .75f; } else if (s == 2) { y = 2*wand - y; g = rw; k = .7f; } else if (s == 3) { y = -2*wand - y; g = rw; k = .7f; } else if (s == 4) { y = 4*wand + y; g = rw*rw; k = .5f; } else if (s == 5) { y = -4*wand + y; g = rw*rw; k = .5f; }
+    f dx = x - mx, dy = y - my, dz = z - mz, d = wurzel(dx*dx + dy*dy + dz*dz); if (d < .05f) d = .05f;
+    if (q < 3) { f sch = stufe(imWagen(qx[q] + (q < 2 ? -.02f : .02f), qy[q], qz[q], mx, my, mz), .05f, 1.6f); k *= 1 - .86f*sch; g *= 1 - .5f*sch; }
+    else { f nah = 1 - stufe(d, .9f, 2.2f); k *= mische(.17f, 1, nah); g *= mische(.32f, 1, nah); } // Motorblock: unter der Haube hell, draußen dumpf
+    k *= (1 - .97f*innen)/(1 + d*.006f); g *= 1 - innen;
+    // Richtung im Kopfsystem
+    f vx = dx*co + dy*si, vy = -dx*si + dy*co, az = winkel(vy, vx), el = grenze(dz/d*57.3f*(1 + .17f*dz*dz/(d*d)), -40, 40);
+    w->q = q; w->k = grenze(k, .012f, 1);
+    for (int o = 0; o < 2; o++) {
+      f sg = o ? -1 : 1, de, ge = 1; // Weg zu jedem Ohr
+      if (typ == 0) { f sw = grenze(vy*sg/d, -1, 1); f ex_ = vx, ey = vy - sg*oa; de = wurzel(ex_*ex_ + ey*ey + dz*dz); if (sw < 0) { f as = -sw; de += oa*(as*as*as*.16f + as*.29f); } ohrFilter(w->h[o], o ? -az : az, el, neu_ || !w->an ? 1 : .25f); }
+      else { f ex_ = vx, ey = vy - sg*oa; de = wurzel(ex_*ex_ + ey*ey + dz*dz); if (typ == 1) { f c = cosinus((az - sg*55)*PI/180); ge = .5f + .5f*c; ge = mische(1, ge, .85f); } }
+      if (de < .05f) de = .05f; f lz = mini(de/343*fs, LV - BL - 8), gn = g*ge/de;
+      if (neu_ || !w->an) { w->d0[o] = lz; w->g0[o] = gn; } else { w->d0[o] = w->d1[o]; w->g0[o] = w->g1[o]; } w->d1[o] = lz; w->g1[o] = gn;
+    }
+    w->an = 1;
+  }
+  for (int s = 0; s < 2; s++) { Weg *w = &weg[24 + s]; w->q = 4 + s; w->k = 1; f az = um((s ? -14 : 162) - mikD); // im Innenraum: Auspuff von hinten, Motor von vorn
+    for (int o = 0; o < 2; o++) { f sg = o ? -1 : 1, lz = 60 - sg*sinus(az*PI/180)*12*(typ == 0 ? 1 : .6f), gn = innen; if (typ == 0) ohrFilter(w->h[o], o ? -az : az, 0, .25f); if (neu_ || !w->an) { w->d0[o] = lz; w->g0[o] = gn; } else { w->d0[o] = w->d1[o]; w->g0[o] = w->g1[o]; } w->d1[o] = lz; w->g1[o] = gn; } w->an = 1; }
+  // Abgasstrahl: wie schnell ist das Gas noch, wo das Mikrofon hängt?
+  for (int b = 0; b < 2; b++) { f x = -2.34f - mx, y = my - qy[b], z = mz - qz[b], br = .045f + .11f*maxi(x, 0), q2 = (y*y + z*z)/(br*br); f uv = (betrag(M[2*b].uv) + betrag(M[2*b+1].uv))*.5f; strahlU[b] += (uv - strahlU[b])*.08f;
+    strahl[b] = x > 0 && q2 < 12 ? strahlU[b]*mini(1, .36f/maxi(x, .01f))*ex(-q2) : 0; }
+  fahrtW = strasse ? 0 : tempo*(1 - innen);
+}
+// Schallquellen des Innenraums je Abtastwert: Karosserie dämmt, Hohlraum dröhnt je nach Sitzplatz
+static void kabine(void) {
+  f x = roh[0] + roh[1], i = roh[2]; const f c1 = 1 - ex(-2*PI*210/fs), c2 = 1 - ex(-2*PI*950/fs), c3 = 1 - ex(-2*PI*1700/fs);
+  kaLP[0] += (x - kaLP[0])*c1; kaLP[1] += (kaLP[0] - kaLP[1])*c1; kaLP[2] += (i - kaLP[2])*c2; kaLP[3] += (kaLP[2] - kaLP[3])*c2; kaLP[4] += (roh[3] - kaLP[4])*c3; kaLP[5] += (x - kaLP[5])*c2;
+  f an = kaLP[1]*.026f + kaLP[3]*.14f + kaLP[4]*.03f, xi = grenze((mikX + 1.3f)/2.5f, 0, 1), r0 = 0; static const f ord[6] = { 1, 2, 0, 3, 1, 4 };
+  for (int k = 0; k < 6; k++) { Reso *q = &kabR[k]; f y = an*q->c + q->a*q->x + q->b*q->y; q->y = q->x; q->x = y; r0 += y*(k == 2 ? grenze(mikY/.7f, -1, 1) : cosinus(PI*ord[k]*xi)); }
+  f v = tempo/30, w = zufall(); wiA[0][2] += (w - wiA[0][2])*.02f; wiA[1][2] += (wiA[0][2] - wiA[1][2])*.05f; f rollen = v*v*wiA[1][2]*2.0f;
+  linie[4][lp_] = kaLP[1]*.021f + kaLP[5]*.0080f + r0 + rollen; linie[5][lp_] = kaLP[3]*.30f + kaLP[4]*.17f + r0*.8f + mechAus[0]*.008f + rollen*.7f;
+}
+static f ohrL[2][BL + 8], tmp[64 + BL];
+INL f punkt(const f *a, const f *b) { f s = 0;
+  #pragma clang loop vectorize(enable) interleave(enable)
+  for (int k = 0; k < 64; k++) s += a[k]*b[k]; return s; }
+static void hoere(int n) { // n neue Abtastwerte liegen vor lp_
+  int typ = (int)ein[P_TYP], raum = (int)ein[P_RAUM], start = lp_ - n; f in_ = 1.f/n;
+  for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) ohrL[o][i] = 0;
+  for (int wi = 0; wi < 26; wi++) { if (wi >= nWeg && wi < 24) continue; Weg *w = &weg[wi]; if (wi >= 24 ? innen < .001f : innen > .999f) continue; const f *b = linie[w->q];
+    for (int o = 0; o < 2; o++) {
+      f d = w->d0[o], dd = (w->d1[o] - d)*in_, g = w->g0[o], dg = (w->g1[o] - g)*in_, z = w->z[o], k = w->k; f *t = tmp + 63;
+      for (int i = 0; i < n; i++) { d += dd; g += dg; f po = start + i - d; int j = (int)boden(po); f x = po - j, a0 = b[(j - 1) & (LV-1)], a1 = b[j & (LV-1)], a2 = b[(j + 1) & (LV-1)], a3 = b[(j + 2) & (LV-1)];
+        f c1 = .5f*(a2 - a0), c2 = a0 - 2.5f*a1 + 2*a2 - .5f*a3, c3 = .5f*(a3 - a0) + 1.5f*(a1 - a2); z += ((((c3*x + c2)*x + c1)*x + a1) - z)*k; t[i] = z*g; }
+      w->z[o] = z;
+      if (typ == 0) { for (int i = 0; i < 63; i++) tmp[i] = w->alt[o][i]; f rueck[64]; for (int i = 0; i < 64; i++) rueck[i] = w->h[o][63 - i]; for (int i = 0; i < n; i++) ohrL[o][i] += punkt(tmp + i, rueck); for (int i = 0; i < 63; i++) w->alt[o][i] = tmp[n + i]; }
+      else for (int i = 0; i < n; i++) ohrL[o][i] += t[i];
+    } }
+  if (innen > .001f) { // erste Reflexionen an Scheiben und Dach, je Ohr verschieden
+    static const int tl[2][6] = { { 61, 97, 143, 211, 287, 401 }, { 53, 109, 131, 229, 263, 433 } }; static const f tg[6] = { .34f, -.28f, .25f, -.20f, .15f, -.10f };
+    for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { f s = 0; for (int k = 0; k < 6; k++) { int j = start + i - 60 - tl[o][k]; s += tg[k]*(linie[4][j & (LV-1)] + (k & 1 ? -1 : 1)*linie[5][j & (LV-1)]); } ohrL[o][i] += s*innen; } }
+  if (raum > 0 && innen < .99f) { // Nachhall von Straße oder Tunnel, für jedes Ohr anders
+    const int *L = hl[raum - 1]; f ruck = raum == 1 ? .70f : .925f, da = raum == 1 ? .35f : .55f, gl = (raum == 1 ? .012f : .035f)*(1 - innen);
+    for (int i = 0; i < n; i++) { int s = start + i; f y[8], su = 0, in = (linie[0][s & (LV-1)] + linie[1][s & (LV-1)])*.5f + linie[2][s & (LV-1)]*.3f, sx = 0, sy = 0;
+      for (int k = 0; k < 8; k++) { hz_[k] += (hall[k][(hp_ - L[k]) & 8191] - hz_[k])*da; y[k] = hz_[k]; su += y[k]; }
+      for (int k = 0; k < 8; k++) { hall[k][hp_ & 8191] = (y[k] - su*.25f)*ruck + in; if (k & 1) sx += k & 2 ? -y[k] : y[k]; else sy += k & 2 ? -y[k] : y[k]; }
+      hp_++; ohrL[0][i] += sx*gl; ohrL[1][i] += sy*gl; } }
+  // Umgebung: draußen ist es nie still (rund 38 dB(A), für jedes Ohr eigen)
+  static f um_[2][4]; f ug = (1 - innen)*2.2e-3f + 3e-4f; for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { f w = zufall(); um_[o][0] += (w - um_[o][0])*.004f; um_[o][1] += (w - um_[o][1])*.03f; um_[o][2] += (w - um_[o][2])*.2f; ohrL[o][i] += ug*(um_[o][0]*9 + um_[o][1]*2.2f + um_[o][2]*.5f); }
+  // Wind: Abgasstrahl und Fahrtwind drücken unregelmäßig auf die Kapsel
+  static const f schutz[3] = { .30f, .16f, .75f }; f us = strahl[0] + strahl[1], uf = fahrtW;
+  if (us > .5f || uf > 1) { f qd = schutz[typ]*(.14f*.5f*.8f*us*us + .010f*1.2f*uf*uf), fc = grenze(1.3f*us + 2.2f*uf, 15, 900), c = 1 - ex(-2*PI*fc/fs), no = qd*1.7f/wurzel(c*.5f);
+    for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { wiA[o][0] += (zufall() - wiA[o][0])*c; wiA[o][1] += (wiA[o][0] - wiA[o][1])*c; ohrL[o][i] += wiA[o][1]*no; } }
+}
+
+// ---------- Kapsel, Vorverstärker, Aussteuerung ----------
+static f kx[2], kg[2], hpA[2][4], pegel = .3f, spl, spitze, uebKap, uebDig, aw[2][8], res1[2], res2[2];
+INL f hart(f x1, f x0) { // harte Grenze bei ±1, über die Stammfunktion gegen Spiegeltöne geglättet
+  f d = x1 - x0; if (betrag(d) < 1e-4f) return grenze(.5f*(x1 + x0), -1, 1);
+  f a = betrag(x1) < 1 ? .5f*x1*x1 : betrag(x1) - .5f, b = betrag(x0) < 1 ? .5f*x0*x0 : betrag(x0) - .5f; return (a - b)/d;
+}
+static f mikAus[2][BL + 8];
+static void mikrofon(int n) {
+  int typ = (int)ein[P_TYP]; static const f grenzP[3] = { 159, 224, 36 }, rausch[3] = { 1.2e-4f, 1.0e-4f, 9e-4f }, tief[3] = { 18, 28, 95 }; // Pa am Anschlag: 135, 138 und 122 dB
+  f gp = grenzP[typ], hc = 1 - ex(-2*PI*tief[typ]/fs), au = ein[P_AUTO]; const f k1 = 1 - ex(-2*PI*20.6f/fs), k2 = 1 - ex(-2*PI*107.7f/fs), k3 = 1 - ex(-2*PI*737.9f/fs), k4 = 1 - ex(-2*PI*12194/fs), sk = 1 - ex(-1/(fs*.125f));
+  f ag = 1 - ex(-1/(fs*(typ == 2 ? .004f : .015f))), ab = 1 - ex(-1/(fs*(typ == 2 ? .35f : .7f))), expo = typ == 2 ? .82f : .58f, fest = 1/(1.41421f*2e-5f*hoch(10, ein[P_GAIN]*.05f));
+  for (int i = 0; i < n; i++) { f v[2], h = 0;
+    for (int o = 0; o < 2; o++) {
+      f p_ = ohrL[o][i]; f *A_ = aw[o]; f y = p_; A_[0] += (y - A_[0])*k1; y -= A_[0]; A_[1] += (y - A_[1])*k1; y -= A_[1]; A_[2] += (y - A_[2])*k2; y -= A_[2]; A_[3] += (y - A_[3])*k3; y -= A_[3]; A_[4] += (y*1.26f - A_[4])*k4; // dB(A)
+      spl += (A_[4]*A_[4] - spl)*sk*.5f; spitze = maxi(spitze*(1 - sk*.3f), betrag(p_));
+      hpA[o][0] += (p_ - hpA[o][0])*hc; f x = p_ - hpA[o][0]; if (typ == 2) { hpA[o][1] += (x - hpA[o][1])*hc; x -= hpA[o][1]; const f w = 2*PI*7800/fs; f re = x*.30f + 2*.80f*cosinus(w)*res1[o] - .64f*res2[o]; res2[o] = res1[o]; res1[o] = re; x = x*.8f + re*.7f; }
+      x = x/gp; x = x/(1 + .02f*x*x) + .035f*x*x/(1 + .1f*x*x); // Membran wird bei großem Hub steifer, einseitig
+      f y1 = hart(x, kx[o]); kx[o] = x; if (betrag(x) > 1) uebKap = 1; hpA[o][2] += (y1 - hpA[o][2])*.0009f; y1 -= hpA[o][2]; // Koppelkondensator lädt sich beim Übersteuern auf
+      v[o] = y1*gp + rausch[typ]*glocke(); h = maxi(h, betrag(v[o])); }
+    f gr; if (au > .5f) { pegel += (h - pegel)*(h > pegel ? ag : ab); gr = .44f*hoch(maxi(pegel, .004f), -expo)*(typ == 2 ? 1.25f : .85f); if (h*gr > .97f) gr = .97f/h*.999f; } else gr = fest;
+    for (int o = 0; o < 2; o++) { f x = v[o]*gr, y = hart(x, kg[o]); kg[o] = x; if (betrag(x) > 1.02f) uebDig = 1; mikAus[o][i] = y; } }
+  uebKap *= .985f; uebDig *= .985f;
+}

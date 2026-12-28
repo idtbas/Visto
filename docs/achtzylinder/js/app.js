@@ -1,0 +1,89 @@
+import { Klang } from './klang.js';
+import { Bild } from './bild.js';
+const $ = id => document.getElementById(id), zahl = (x, n = 0) => (+x).toFixed(n).replace('.', ',').replace('-', '−'), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
+const SERIE = { kurbel: 0, klappe: 0, wolle: .16, kruemmer: 1, knall: .35, kat: 1, x: 0 };
+const KERNW = { gas: 0, bremse: 0, an: 0, modus: 0, gang: 0, ort: 0, raum: 0, pruefN: 3500, zeit: 1, wirbel: 1.3, mx: -5.3, my: .4, mz: 1.6, dreh: 0, typ: 0, auto: 1, pegel: 125, strasse: 0, ...SERIE };
+let alt = {}; try { alt = JSON.parse(localStorage.getItem('achtzylinder')) || {}; } catch {}
+const hot = await Promise.race([new Promise(f => window.claude?.hot?.ready ? window.claude.hot.ready(f) : f(window.claude?.hot?.data)), new Promise(f => setTimeout(f, 1200))]) || {};
+const S = Object.assign({ ...KERNW, zoom: 'wagen', reiter: 'mikro' }, alt, hot.S, { gas: 0, bremse: 0, an: 0, zeit: 1 });
+const merke = () => { try { localStorage.setItem('achtzylinder', JSON.stringify(S)); } catch {} }; window.claude?.hot?.snapshot?.(() => ({ S }));
+const klang = new Klang(Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]]))), bild = new Bild($('bild'), S); window.__v8 = { S, klang, bild };
+function setze(neu) { Object.assign(S, neu); klang.setze(Object.fromEntries(Object.entries(neu).filter(([k]) => k in KERNW))); bild.neu = true; zeige(); merke(); }
+
+// ---------- Auswahlen ----------
+const PLAETZE = [
+  ['Hinter dem Wagen', { mx: -5.3, my: .4, mz: 1.6, dreh: 0 }, 'wagen'], ['Neben dem Endrohr', { mx: -2.42, my: .72, mz: .40, dreh: 0 }, 'nah'], ['Im Abgasstrahl', { mx: -2.75, my: .55, mz: .32, dreh: 0 }, 'nah'], ['Fahrersitz', { mx: .2, my: .35, mz: 1.1, dreh: 0 }, 'wagen'],
+  ['Über dem Motor', { mx: 1.35, my: .1, mz: 1.15, dreh: 0 }, 'wagen'], ['An der Ansaugung', { mx: 2.45, my: .62, mz: .60, dreh: 180 }, 'nah'], ['Neben dem Wagen', { mx: -.5, my: 3.2, mz: 1.6, dreh: -90 }, 'wagen'], ['Am Straßenrand', { mx: 0, my: -4, mz: 1.6, dreh: 90, strasse: 1, modus: 1 }, 'weit'] ];
+const wahl = (id, namen, werte, tun, ist) => { const e = $(id); e.innerHTML = namen.map((n, i) => `<button data-i="${i}">${n}</button>`).join(''); e.onclick = ev => { const b = ev.target.closest('button'); if (b) tun(werte[b.dataset.i]); }; return () => e.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', ist(werte[i]))); };
+const einfach = (id, k, namen, werte, extra) => wahl(id, namen, werte, v => setze({ [k]: v, ...extra?.(v) }), v => S[k] === v);
+const gleich = p => Object.entries(p).every(([k, v]) => k === 'modus' || Math.abs(S[k] - v) < .005) && S.strasse === (p.strasse || 0);
+const zeigen = [
+  einfach('zoom', 'zoom', ['Nah', 'Wagen', 'Weit'], ['nah', 'wagen', 'weit']),
+  wahl('plaetze', PLAETZE.map(p => p[0]), PLAETZE, ([, p, z]) => { setze({ strasse: 0, zoom: z, ...p, ...(p.strasse && S.raum === 2 ? { my: -3 } : {}) }); if (p.strasse) klang.direkt([[6, -45], [2, 14], [4, 2]]); }, p => gleich(p[1])),
+  einfach('typ', 'typ', ['Kunstkopf', 'Studiomikrofone', 'Handy'], [0, 1, 2]), einfach('auto', 'auto', ['Automatisch', 'Von Hand'], [1, 0]),
+  einfach('kurbel', 'kurbel', ['Kreuz (90°)', 'Flach (180°)'], [0, 1]), einfach('klappe', 'klappe', ['Nach Kennfeld', 'Auf', 'Zu'], [0, 1, 2]),
+  einfach('raum', 'raum', ['Freies Feld', 'Häuserschlucht', 'Tunnel'], [0, 1, 2], v => ({ my: klemm(S.my, v === 2 ? -4.4 : v ? -9.3 : -15, v === 2 ? 4.4 : v ? 9.3 : 15) })),
+  einfach('zeit', 'zeit', ['Echtzeit', '1/10', '1/50', '1/200'], [1, .1, .02, .005]),
+  wahl('modus', ['Stand', 'Fahren', 'Prüfstand'], [0, 1, 2], v => setze({ modus: v, gang: 0, ...(v !== 1 && S.strasse ? { strasse: 0 } : {}) }), v => S.modus === v),
+  einfach('gaenge', 'gang', ['Auto', '1', '2', '3', '4', '5', '6'], [0, 1, 2, 3, 4, 5, 6]) ];
+const regler = [['wolle', v => zahl(v/.6*100) + ' %'], ['kruemmer', v => zahl(v*100) + ' %'], ['knall', v => zahl(v*100) + ' %'], ['pegel', v => zahl(v) + ' dB'], ['pruefN', v => zahl(v) + '/min']];
+for (const [k, t] of regler) { const e = $(k), bau = k === 'wolle' || k === 'kruemmer'; e.addEventListener('input', () => { if (bau) e.closest('label').querySelector('output').textContent = t(+e.value); else setze({ [k]: +e.value }); }); if (bau) e.addEventListener('change', () => setze({ [k]: +e.value })); }
+for (const k of ['kat', 'x']) $(k).addEventListener('change', e => setze({ [k]: e.target.checked ? 1 : 0 }));
+$('serie').onclick = () => setze({ ...SERIE }); $('kalt').onclick = async () => { if (!laeuft) await starten(); klang.direkt([[1, 0], [3, 1]]); setze({ an: 1, modus: 0 }); };
+
+// ---------- Maße des Mikrofons ----------
+const MASSE = [['mx', 'Längs', 'hinten − / vorn +', -30, 30, .01], ['my', 'Quer', 'rechts − / links +', -15, 15, .01], ['mz', 'Höhe', 'über dem Boden', .05, 6, .01], ['dreh', 'Blickrichtung', '0° nach vorn, 90° links', -180, 180, 5]];
+$('masse').innerHTML = MASSE.map(([k, n, h]) => `<div class="mass"><label for="i-${k}">${n}<small>${h}</small></label><button data-k="${k}" data-r="-1" aria-label="${n} kleiner">−</button><input id="i-${k}" inputmode="decimal" autocomplete="off"><button data-k="${k}" data-r="1" aria-label="${n} größer">+</button></div>`).join('');
+const grenzeM = (k, v) => { const [, , , a, b] = MASSE.find(m => m[0] === k), w = k === 'my' ? (S.raum === 2 ? 4.4 : S.raum === 1 ? 9.3 : 15) : b; if (k === 'dreh') return ((v + 180) % 360 + 360) % 360 - 180; return klemm(v, k === 'my' ? -w : a, w); };
+const mikro = p => { const q = {}; for (const k in p) q[k] = grenzeM(k, p[k]); setze(q); };
+for (const [k, , , , , st] of MASSE) { const i = $('i-' + k); i.addEventListener('change', () => { const v = parseFloat(i.value.replace(',', '.').replace('−', '-')); if (isFinite(v)) mikro({ [k]: v }); i.blur(); zeige(); }); i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
+  document.querySelectorAll(`#masse button[data-k=${k}]`).forEach(b => { let t; const tu = () => mikro({ [k]: S[k] + b.dataset.r*st }), halt = () => { clearTimeout(t); t = null; }; b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); tu(); let n = 0; const w = () => { tu(); t = setTimeout(w, ++n > 12 ? 30 : 90); }; t = setTimeout(w, 380); }); for (const x of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(x, halt); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tu(); } }); }); }
+
+// ---------- Mikrofon ziehen ----------
+const cv = $('bild'); let zug = null;
+cv.addEventListener('pointerdown', e => { if (zug) return; const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, oben = y < bild.hO, [gx, gy] = bild.griff(), mx = bild.X(S.mx), my = oben ? bild.Y(S.my) : bild.ZY(S.mz), r = Math.max(30, bild.s*.1);
+  const art = oben && Math.hypot(x - gx, y - gy) < 24 ? 'dreh' : 'weg', am = Math.hypot(x - mx, y - my) < r; zug = { id: e.pointerId, art, oben, dx: am ? mx - x : 0, dy: am ? my - y : 0 }; cv.setPointerCapture(e.pointerId); bild.zieht = true; ziehe(x, y); });
+function ziehe(x, y) { if (zug.art === 'dreh') { mikro({ dreh: Math.round(Math.atan2(bild.Y(S.my) - y, x - bild.X(S.mx))*180/Math.PI) }); return; } x += zug.dx; y += zug.dy; const [a, b] = zug.oben ? bild.vonOben(x, y) : bild.vonSeite(x, y); mikro(zug.oben ? { mx: a, my: b } : { mx: a, mz: b }); }
+cv.addEventListener('pointermove', e => { if (zug?.id !== e.pointerId) return; const b = cv.getBoundingClientRect(); ziehe(e.clientX - b.left, e.clientY - b.top); });
+for (const x of ['pointerup', 'pointercancel']) cv.addEventListener(x, e => { if (zug?.id === e.pointerId) { zug = null; bild.zieht = false; bild.neu = true; } });
+cv.addEventListener('keydown', e => { const s = e.altKey ? .01 : .1, r = { ArrowLeft: { mx: S.mx - s }, ArrowRight: { mx: S.mx + s }, ArrowUp: e.shiftKey ? { mz: S.mz + s } : { my: S.my + s }, ArrowDown: e.shiftKey ? { mz: S.mz - s } : { my: S.my - s } }[e.key]; if (r) { e.preventDefault(); mikro(r); } });
+
+// ---------- Pedale ----------
+for (const k of ['gas', 'bremse']) { const e = $(k); let id = null; const auf = y => { const b = e.getBoundingClientRect(); tritt(k, klemm((b.bottom - y)/b.height*1.12, .04, 1)); };
+  e.addEventListener('pointerdown', ev => { id = ev.pointerId; e.setPointerCapture(id); auf(ev.clientY); }); e.addEventListener('pointermove', ev => { if (ev.pointerId === id) auf(ev.clientY); });
+  for (const x of ['pointerup', 'pointercancel']) e.addEventListener(x, ev => { if (ev.pointerId !== id) return; id = null; if (!(k === 'gas' && $('halten').checked)) tritt(k, 0); }); }
+function tritt(k, v) { S[k] = v; klang.setze({ [k]: v }); $(k).firstElementChild.style.transform = `scaleY(${v})`; }
+$('halten').onchange = e => { if (!e.target.checked) tritt('gas', 0); };
+const taste = { ' ': 'gas', w: 'gas', s: 'bremse' }; for (const [art, v] of [['keydown', 1], ['keyup', 0]]) addEventListener(art, e => { const k = taste[e.key]; if (!k || e.repeat || /INPUT/.test(e.target.tagName) || (e.key === ' ' && e.target.tagName === 'BUTTON' && !e.target.classList.contains('pedal'))) return; e.preventDefault(); tritt(k, v); });
+
+// ---------- Start ----------
+let laeuft = false, info = null, letzte = 0;
+async function starten() { if (laeuft) return; $('stand').textContent = 'Rohre werden gefüllt …'; try { await klang.an(); laeuft = true; } catch (e) { $('stand').textContent = 'Der Ton ließ sich nicht starten: ' + e.message; throw e; } }
+$('start').onclick = async () => { const an = S.an ? 0 : 1; try { await starten(); } catch { return; } setze({ an }); };
+klang.beiFehler = t => { $('stand').textContent = t + ' Bitte die Seite neu laden.'; };
+klang.beiBild = d => { info = d.info; bild.auto = info[16]; if (klang.rohre) bild.wellen(d, klang.rohre, S.zeit < 1); };
+document.addEventListener('visibilitychange', () => { if (laeuft) { if (document.hidden) { tritt('gas', 0); klang.schlafen(true); } else klang.schlafen(false); } });
+
+// ---------- Anzeige ----------
+const GRENZE = [135, 138, 122], TYP = ['Für AirPods und Kopfhörer: Der Schall trifft auf zwei Ohren, vermessen an einem echten Kunstkopf. Auf dem iPad im Kontrollzentrum „3D-Audio“ ausschalten, sonst wird der Raum doppelt berechnet.', 'Zwei Kondensatormikrofone, gut für Lautsprecher. Die Kapseln halten bis 138 dB durch.', 'Kleine Kapsel, dünner Klang. Macht bei 122 dB dicht und regelt die Lautstärke kräftig nach.'];
+const RAUM = ['Nur der Boden wirft Schall zurück.', 'Hauswände 9,5 m links und rechts.', 'Betonröhre mit Wänden 4,6 m neben dem Wagen und langem Nachhall.'];
+$('reiter').innerHTML = [['mikro', 'Mikrofon'], ['motor', 'Motor'], ['ort', 'Umgebung']].map(([k, n]) => `<button role="tab" data-r="${k}" aria-controls="b-${k}">${n}</button>`).join(''); $('reiter').onclick = e => { const r = e.target.dataset.r; if (r) { S.reiter = r; zeige(); merke(); } };
+$('auf').onclick = () => { const o = $('tafel').classList.toggle('offen'); $('auf').setAttribute('aria-expanded', o); $('auf').textContent = o ? 'Schließen' : 'Einstellungen'; };
+function zeige() {
+  zeigen.forEach(f => f()); document.querySelectorAll('#reiter button').forEach(b => b.setAttribute('aria-selected', b.dataset.r === S.reiter)); for (const k of ['mikro', 'motor', 'ort']) $('b-' + k).hidden = S.reiter !== k;
+  for (const [k, , , , , st] of MASSE) { const i = $('i-' + k); if (document.activeElement !== i) i.value = k === 'dreh' ? zahl(S[k]) + '°' : zahl(S[k], 2) + ' m'; }
+  for (const [k, t] of regler) { const e = $(k); if (+e.value !== S[k]) e.value = S[k]; e.closest('label').querySelector('output').textContent = t(S[k]); } $('kat').checked = !!S.kat; $('x').checked = !!S.x;
+  $('typText').textContent = TYP[S.typ]; $('raumText').textContent = RAUM[S.raum]; $('pegelR').hidden = !!S.auto; $('pegelText').textContent = S.auto ? 'Der Pegel wird wie von einem Tontechniker nachgeführt. Die Kapsel selbst kann trotzdem überfordert werden.' : 'Alles über diesem Pegel wird abgeschnitten. Niedriger stellen übersteuert, höher stellen macht leiser.';
+  $('kurbelText').textContent = S.kurbel ? 'Beide Bänke zünden streng abwechselnd: heller, gleichmäßiger Schrei.' : 'Jede Bank zündet ungleichmäßig, daraus entsteht das Blubbern.'; $('gaenge').hidden = S.modus !== 1; $('pruefR').hidden = S.modus !== 2;
+  $('start').setAttribute('aria-pressed', !!S.an); $('start').firstElementChild.textContent = S.an ? 'Motor abstellen' : 'Motor starten'; if (laeuft) $('stand').textContent = S.an ? (S.modus === 1 ? 'Automatik fährt mit dem Gaspedal' : 'Läuft') : 'Zündung aus';
+}
+function bildlauf(t) {
+  const dt = Math.min(.1, (t - letzte)/1000); letzte = t; bild.zeichne(dt);
+  if (info && !(bildlauf.n = (bildlauf.n + 1) % 3)) { const I = info; $('n').firstElementChild.textContent = zahl(Math.round(I[0]/10)*10); $('nBand').firstElementChild.style.transform = `scaleX(${klemm(I[0]/9000, 0, 1)})`; $('v').textContent = S.modus === 1 ? zahl(I[3]*3.6) + ' km/h, Gang ' + I[2] : ''; $('moment').textContent = I[0] > 100 ? zahl(I[4]) + ' Nm' : '';
+    $('db').firstElementChild.textContent = I[32] > 15 ? zahl(I[32]) : '–'; $('dbBand').firstElementChild.style.transform = `scaleX(${klemm((I[33] - 40)/110, 0, 1)})`; $('uKap').classList.toggle('an', I[34] > .3); $('uDig').classList.toggle('an', I[35] > .3); }
+  $('dbBand').lastElementChild.style.left = klemm((Math.min(GRENZE[S.typ], S.auto ? 999 : S.pegel) - 40)/110*100, 0, 99) + '%';
+  const d = bild.naechstes(S.strasse ? bild.auto : 0).d, st = info?.[37] > 2 ? `, im Abgasstrahl mit ${zahl(info[37])} m/s` : '', inn = info?.[36] > .5 ? ', im Innenraum' : ''; const text = `${zahl(d, 2)} m bis zum nächsten Endrohr, ${zahl(S.mz, 2)} m hoch${inn}${st}`; if ($('lage').textContent !== text) $('lage').textContent = text;
+  requestAnimationFrame(bildlauf);
+}
+bildlauf.n = 0; new MutationObserver(() => bild.farben()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => bild.farben());
+zeige(); requestAnimationFrame(bildlauf);
