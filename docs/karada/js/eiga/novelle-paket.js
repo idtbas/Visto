@@ -4,7 +4,7 @@ import { hash } from './sprache.js';
 import { koerper } from './novelle.js';
 
 /** Zaehlt hoch, sobald der Bildmacher anders zeichnet: dann gelten alte Bilder nicht mehr */
-export const BILDSTAND = 5;
+export const BILDSTAND = globalThis.EIGA_PRO || globalThis.EIGA_HUELLE ? 'p1' : 5; /* Windows-Fassung: andere Modelle, eigener Bildvorrat */
 const h64 = (s) => (Math.floor(hash(s) * 4294967296)).toString(36) + (Math.floor(hash(s + '#') * 4294967296)).toString(36);
 /** Schluessel eines Bildes aus allem, was man darauf sieht. Gleicher Schluessel = gleiches Bild */
 export function bildSchluessel(N, q, breite = 1600) { const { neu, F, ...b } = q.B, wer = b.R.map((r) => r.w); void neu; return h64(JSON.stringify([BILDSTAND, breite, N.meta.fmt, q.titel ? N.meta.akz : '', b, q.ab, q.kam, q.fx, q.titel, q.w, q.stil, q.T[0] || '', Math.round(q.hs * 1e6), N.cast.filter((c) => wer.includes(c.id)).map((c) => [c.id, koerper(c, F?.[c.id]).p, q.titel ? c.name : '']), N.cast.some((c) => c.leer === 'ich')])); }

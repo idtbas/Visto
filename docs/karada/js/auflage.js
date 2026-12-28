@@ -15,7 +15,7 @@ const LI = new WeakMap(); function teil(pre, d, i0, use) {
 function table(f, a, b, t0 = -.15, t1 = 1.15) {
   const { pre, d, J } = f, B = pre.B, i0 = B[a], A = V(J[i0 * 3], J[i0 * 3 + 1], J[i0 * 3 + 2]), E = V(J[B[b] * 3], J[B[b] * 3 + 1], J[B[b] * 3 + 2]).sub(A), len = E.length(), y = E.divideScalar(len), x = V(1, 0, 0).addScaledVector(y, -y.x).normalize(), z = V().crossVectors(x, y);
   const T = new Float32Array(NT * NA), v = V(); const add = (P, i) => { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).sub(A); const t = (v.dot(y) / len - t0) / (t1 - t0) * (NT - 1), c = v.dot(x), s = v.dot(z), r = Math.hypot(c, s); if (t < 0 || t > NT - 1 || r > .26) return; const k = Math.round(t) * NA + (Math.round((Math.atan2(s, c) / TAU + 1) * NA) % NA); if (r > T[k]) T[k] = r; };
-  for (const i of teil(pre, d, i0)) add(f.bp, i); for (const s of [f.shell.bottom, f.shell.top]) if (s.kind && s.use) for (const i of teil(pre, d, i0, s.use)) add(s.p, i);
+  for (const i of teil(pre, d, i0)) add(f.bp, i); if (f.dick) { for (const i of teil(pre, d, i0)) if (f.dick[i]) add(f.aussen, i); } else for (const s of [f.shell.bottom, f.shell.top]) if (s.kind && s.use) for (const i of teil(pre, d, i0, s.use)) add(s.p, i);
   for (let r = 0; r < 12; r++) { let leer = 0; const C = T.slice(); for (let t = 0; t < NT; t++) for (let k = 0; k < NA; k++) { if (C[t * NA + k]) continue; let m = 0, n = 0; for (const [u, w] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const tt = t + u; if (tt < 0 || tt >= NT) continue; const g = C[tt * NA + (k + w + NA) % NA]; if (g) { m += g; n++; } } if (n) T[t * NA + k] = m / n; else leer++; } if (!leer) break; }
   const C = T.slice(); for (let t = 0; t < NT; t++) for (let k = 0; k < NA; k++) { const g = (u, w) => C[clamp(t + u, 0, NT - 1) * NA + (k + w + NA) % NA]; T[t * NA + k] = Math.max(C[t * NA + k] * .5 + (g(0, 1) + g(0, -1) + g(1, 0) + g(-1, 0)) * .125, 0); }
   return { bone: i0, len, t0, t1, x, y, z, T, inv: new THREE.Matrix4(), rot: Q() };
@@ -24,7 +24,7 @@ function table(f, a, b, t0 = -.15, t1 = 1.15) {
 const ZE = .008, HH = .014 * .014, FA = .03, fach = (x, y, z) => (Math.floor(x / FA) + 512) * 1048576 + (Math.floor(y / FA) + 512) * 1024 + Math.floor(z / FA) + 512;
 function haut(f, s, grad) { // grad: gestrecktes Bein, gemeinsames Feld waehrend der Ueberblendung
   const { pre, d, J } = f, B = pre.B, a = B[s + 'UpperLeg'], u = B[s + 'LowerLeg'], { J: bj, W: bw } = d.body, inv = f.bones[a].matrixWorld.clone().invert(), M = f.bones.map((e, j) => (grad ? new THREE.Matrix4().makeTranslation(J[j * 3] - J[a * 3], J[j * 3 + 1] - J[a * 3 + 1], J[j * 3 + 2] - J[a * 3 + 2]) : new THREE.Matrix4().multiplyMatrices(inv, e.matrixWorld)).elements), H = new Map(), P = [], N = [], S = [];
-  for (const h of [f.shell.top, f.shell.bottom]) if (h.kind && h.use) for (const i of h.use) S[i] = h;
+  if (f.dick) { const h = { p: f.aussen, n: f.bn }; for (let i = 0; i < pre.n; i++) if (f.dick[i]) S[i] = h; } else for (const h of [f.shell.top, f.shell.bottom]) if (h.kind && h.use) for (const i of h.use) S[i] = h;
   const near = ((pre.bein ??= {})[s] ??= (() => { const l = []; for (let i = 0; i < pre.n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (bj[i * 4 + k] === a || bj[i * 4 + k] === u || bj[i * 4 + k] === B.hips) w += bw[i * 4 + k]; if (w >= 100) l.push(i); } return l; })());
   for (const i of near) {
     const h = S[i], p = h ? h.p : f.bp, n = h ? h.n : f.bn, o = i * 3; let X = 0, Y = 0, Z = 0, x = 0, y = 0, z = 0, g = 0;

@@ -1,6 +1,9 @@
 // Baukasten: setzt Kulissen aus Kaesten, Rohren, Flaechen und Schildern zusammen. Alles landet in einem einzigen Netz.
 import * as THREE from '../three.module.min.js';
 import { farbe, kulMat } from './welt.js';
+import { GUETE } from '../pro/guete.js';
+
+const PRO = !!globalThis.EIGA_PRO;
 
 const M4 = THREE.Matrix4, v = new THREE.Vector3(), v2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), nm = new THREE.Matrix3();
 const cache = {}, C = (h) => (Array.isArray(h) ? h : (cache[h] ??= farbe(h)));
@@ -71,7 +74,7 @@ export class Bau {
 }
 
 /** Laubballen aus Blattbuescheln auf einer Kugelschale: [x,y,z,Groesse,nx,ny,nz] */
-export function ballen(L, x, y, z, r, n, o = {}) {
+export function ballen(L, x, y, z, r, n, o = {}) { if (PRO && GUETE.laub > 1) { n = Math.round(n * GUETE.laub); o = { ...o, g: (o.g ?? .3) / Math.sqrt(GUETE.laub) ** .8 }; }
   const R = zufall(o.s || Math.round((x * 31 + y * 17 + z * 7) * 10 + 500)), fl = o.flach ?? .8; for (let i = 0; i < n; i++) { const t = i * 2.39996, q = 1 - 2 * (i + .5) / n, s = Math.sqrt(1 - q * q), k = .72 + R() * .34; if (q < -.75) continue; const nx = Math.cos(t) * s, nz = Math.sin(t) * s; L.push([x + nx * r * k, y + q * r * k * fl, z + nz * r * k, r * (o.g || .62) * (.8 + R() * .5), nx, q * .9 + .15, nz]); } return L;
 }
 /** Baum: Stamm und Aeste ins Bau-Netz, Laub als Liste. art: weit | schmal */
@@ -81,4 +84,4 @@ export function baum(B, L, x, y, z, h, o = {}) {
   ballen(L, top[0], top[1] + kr * .55, top[2], kr * .95, (o.dicht || 34) + 12, o); return L;
 }
 /** Beete und Wiesen: Halme in einem Rechteck, frei(x, z) laesst Stellen aus */
-export function halme(n, x0, z0, x1, z1, h, o = {}) { const R = zufall(o.s || 77), L = []; for (let i = 0; i < n * 3 && L.length < n; i++) { const x = x0 + (x1 - x0) * R(), z = z0 + (z1 - z0) * R(); if (o.frei && o.frei(x, z)) continue; L.push([x, (o.hoehe ? o.hoehe(x, z) : 0) + (o.y || 0), z, h * (.55 + R() * .75)]); } return L; }
+export function halme(n, x0, z0, x1, z1, h, o = {}) { if (PRO) n = Math.round(n * GUETE.gras); const R = zufall(o.s || 77), L = []; for (let i = 0; i < n * 3 && L.length < n; i++) { const x = x0 + (x1 - x0) * R(), z = z0 + (z1 - z0) * R(); if (o.frei && o.frei(x, z)) continue; L.push([x, (o.hoehe ? o.hoehe(x, z) : 0) + (o.y || 0), z, h * (.55 + R() * .75)]); } return L; }

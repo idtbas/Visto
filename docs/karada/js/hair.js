@@ -16,9 +16,11 @@ export function hairShape(P, L, V, out, F = 0, B = 0, map = null, wide = 0, fron
   }
   return out;
 }
+/** Viele Straehnen, ein Licht: die Normalen neigen sich zur runden Kopfform, damit Licht und Schatten als grosse Flaechen liegen */
+function ruhig(P, N, k = .85) { for (let i = 0; i < P.length; i += 3) { const y = P[i + 1], h = Math.min(1, Math.max(0, (y - .02) / .10)); let x = P[i], v = (y - .10) * h, z = P[i + 2] + .012; const l = Math.hypot(x, v, z) || 1, a = N[i] * x + N[i + 1] * v + N[i + 2] * z, w = k * Math.min(1, Math.max(0, a / l * 1.6 + .25)); x = N[i] + x / l * w; v = N[i + 1] + v / l * w; z = N[i + 2] + z / l * w; const m = Math.hypot(x, v, z) || 1; N[i] = x / m; N[i + 1] = v / m; N[i + 2] = z / m; } }
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), s1 = new THREE.Vector3();
 // Welche Materialgruppe Schmuck ist und welche ausgeblendet wird
-export const HAIRX = { bob: { acc: 1 }, flauschig: { acc: 2 }, seitlich: { acc: 2 }, zoepfe: { acc: 1 }, stufen: { file: 'wolf', hide: 2 },
+export const HAIRX = globalThis.EIGA_PRO ? { pferde: { acc: 1 }, zoepfe: { acc: 1 } } /* neue Modelle: jede Frisur ist ein eigenes Netz */ : { bob: { acc: 1 }, flauschig: { acc: 2 }, seitlich: { acc: 2 }, zoepfe: { acc: 1 }, stufen: { file: 'wolf', hide: 2 },
   // Aus Straehnen zweier Frisuren zusammengesetzt: file = Laengen, dazu = Pony. welle und lang: Grundform
   seide: { file: 'hime', dazu: 'wolf', acc: 9, lang: .18 }, wellen: { file: 'hime', dazu: 'zoepfe', acc: 9, welle: .8, lang: .12 }, romantik: { file: 'hime', dazu: 'kurz', acc: 9, welle: .45, lang: .3 }, scheitel: { file: 'hime', dazu: 'zoepfe', acc: 9, welle: 1, lang: .1, scheitel: .80 }, mitte: { file: 'hime', dazu: 'wolf', acc: 9, lang: .18, scheitel: .85, ansatz: .18 }, pferde: { file: 'zoepfe', dazu: 'zoepfe', schweif: 1, acc: 9, welle: .35, lang: 0 } };
 /** Zusammenhaengende Straehnen: je Vertex die Nummer, je Straehne Ausdehnung und Material */
@@ -64,7 +66,7 @@ export class Hair {
     this.phase = Float32Array.from({ length: n }, (_, i) => { const r = Math.sin(top(w.id[i]) * 78.233) * 43758.5453; return (r - Math.floor(r)) * 2.6; }); const o = new Float32Array(n); for (let i = 0; i < n; i++) { const c = top(w.id[i]), r = Math.sin(c * 12.9898) * 43758.5453; o[i] = h.M[i] + (frei[c] > .5 ? r - Math.floor(r) : .999) * .08; } return o;
   }
   shape(L, V, F = 0, W = 0, map = null, wide = 0, C = 0) {
-    const { h } = this; hairShape(h.P, L, V, this.P, F, W, map, wide, this.frontP, C, this.phase); hairShape(this.pos0, L, V, this.pos, F, W, map, wide, this.frontB); normals(this.P, h.I, this.w, this.N); let lo = 9;
+    const { h } = this; hairShape(h.P, L, V, this.P, F, W, map, wide, this.frontP, C, this.phase); hairShape(this.pos0, L, V, this.pos, F, W, map, wide, this.frontB); normals(this.P, h.I, this.w, this.N); if (globalThis.EIGA_PRO) ruhig(this.P, this.N); let lo = 9;
     for (let i = 1; i < this.P.length; i += 3) lo = Math.min(lo, this.P[i]); this.low = lo;
     this.bones.forEach((b, i) => { const p = h.par[i], o = i * 3; b.position.set(this.pos[o] - (p < 0 ? 0 : this.pos[p * 3]), this.pos[o + 1] - (p < 0 ? 0 : this.pos[p * 3 + 1]), this.pos[o + 2] - (p < 0 ? 0 : this.pos[p * 3 + 2])); this.skeleton.boneInverses[i].makeTranslation(-this.pos[o], -this.pos[o + 1], -this.pos[o + 2]); });
     for (const j of this.js) { j.axis.copy(this.bones[j.c].position); j.len = j.axis.length(); j.axis.normalize(); }

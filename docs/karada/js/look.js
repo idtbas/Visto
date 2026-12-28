@@ -2,12 +2,13 @@
 // Farben werden direkt in Anzeigewerten gerechnet (wie Farben auf einer Animationsfolie).
 import * as THREE from './three.module.min.js';
 
-const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), GROSS = !!globalThis.EIGA_PRO; // Windows-Fassung: Schattenkarten in jeder Groesse
 export const U = { // gemeinsam fuer alle Materialien
   uLight: { value: V3(.4, .7, .6) }, uRimDir: { value: V3(-1, .3, -.6) }, uCam: { value: V3() }, uTime: { value: 0 },
   uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 1 },
   uStyle: { value: 0 }, // 0 Anime, 1 Figur, 2 Manga, 3 Skizze
   uPx: { value: 1 }, uSoft: { value: .035 }, uTint: { value: V3(1, 1, 1) }, uShTint: { value: V3(1, 1, 1) }, uRim: { value: 1 }, uHell: { value: 0 }, uGL: { value: new THREE.Vector4(0, 0, 0, 0) }, // Gesichtslicht: eigene Richtung fuers Gesicht (w = 1), damit es nie im Halblicht haengt
+  uZ2: { value: 0 }, /* „3D in 2D“: 1 = Figuren ganz flach koloriert */
   uLineW: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   // Kleiderschnitt: siehe wear.js
   uTopOn: { value: 1 }, uTA: { value: new THREE.Vector4() }, uTB: { value: new THREE.Vector4() }, uBotOn: { value: 1 }, uBA: { value: new THREE.Vector4() }, uShoe: { value: 0 }, uNeck: { value: 0 }, uRand: { value: V3() }, uPony: { value: V3() }, uVorn: { value: V3() }, uNA: { value: new THREE.Vector4() },
@@ -32,6 +33,9 @@ attribute vec3 sph;
 #ifdef SHOE
 attribute vec3 rest;
 #endif
+#ifdef STUECK
+attribute vec4 teil; varying vec4 vTeil;
+#endif
 #if defined(SKIN)||(defined(CLOTH)&&!defined(SHEET)&&!defined(FORM))
 #define FLEX
 attribute vec4 flx; uniform vec4 uFA[2],uFL[2],uFT; uniform vec2 uFK;
@@ -52,6 +56,9 @@ attribute vec2 buv; uniform vec2 uOff;
 #endif
 void main(){
   vUv=uv; vZone=zone; vDef=def;
+  #ifdef STUECK
+  vTeil=teil;
+  #endif
   #include <skinbase_vertex>
   vec3 objectNormal=normal;
   #if defined(FACE)&&!defined(OUTLINE)
@@ -87,6 +94,8 @@ void main(){
   gl_Position=vec4((buv+uOff)*2.-1.,0.,1.); // Farben in die Textur statt auf den Bildschirm
   #elif defined(SHEET)&&!defined(OUT)
   if(def<.5){ vec3 e=normalize(uCam-w.xyz); vec4 c=projectionMatrix*viewMatrix*vec4(w.xyz+e*uPush*smoothstep(.02,.30,dot(vN,e))*HIP,1.); gl_Position.z=c.z/c.w*gl_Position.w; } // Aussenseite liegt immer ueber dem, was darunter steckt
+  #elif defined(STUECK)
+  if(uPush>.0){ vec3 e=normalize(uCam-w.xyz); vec4 c=projectionMatrix*viewMatrix*vec4(w.xyz+e*uPush*smoothstep(1.35,.95,zone.x)*step(zone.y,.15),1.); gl_Position.z=c.z/c.w*gl_Position.w; }
   #endif
   #ifdef BAND
   { vec3 e=normalize(uCam-w.xyz); vec4 c=projectionMatrix*viewMatrix*vec4(w.xyz+e*BAND,1.); gl_Position.z=c.z/c.w*gl_Position.w; } // Buendchen liegt immer auf dem Stoff
@@ -126,12 +135,12 @@ const WAVE = `float wave(vec3 p,vec4 u,float t){ float d=u.x-p.y+.016*sin(p.x*46
 /** Schatten der Kulisse auf der Figur (nur im Filmstudio): Fensterkreuz, Laub, Hauskanten wandern ueber Kleidung und Gesicht */
 const WELT = `#ifdef WELT
 precision highp sampler2DShadow; uniform sampler2DShadow uSM; uniform mat4 uSMat; uniform float uSOn; uniform vec3 uImS;
-float welt(vec3 w,vec3 n){ if(uSOn<.5)return 1.; vec4 q=uSMat*vec4(w+n*.02,1.); vec3 p=q.xyz*.5+.5; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.; float o=0.; const float t=1./2048.; for(int i=0;i<4;i++){ vec2 k=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*t; o+=texture(uSM,vec3(p.xy+k,p.z-.0015)); } return smoothstep(.15,.85,o*.25); }
+float welt(vec3 w,vec3 n){ if(uSOn<.5)return 1.; vec4 q=uSMat*vec4(w+n*.02,1.); vec3 p=q.xyz*.5+.5; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.; float o=0.; ${GROSS ? 'float t=1./float(textureSize(uSM,0).x)' : 'const float t=1./2048.'}; for(int i=0;i<4;i++){ vec2 k=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*t; o+=texture(uSM,vec3(p.xy+k,p.z-.0015)); } return smoothstep(.15,.85,o*.25); }
 #endif`;
 const FRAG = /* glsl */`
 #include <common>
 varying vec2 vUv; varying vec3 vN, vW, vRest; varying vec4 vZone; varying float vDef;
-uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx,uHell; uniform vec4 uPick,uWave,uGL; uniform float uWaveK;
+uniform vec3 uLight,uRimDir,uCam,uColor,uShade,uShade2,uLine,uTint,uShTint; uniform float uTime,uStyle,uSoft,uShOn,uRim,uPx,uHell,uZ2; uniform vec4 uPick,uWave,uGL; uniform float uWaveK;
 uniform sampler2D uShMap; uniform mat4 uShMat;
 #ifdef BAKE
 uniform float uBk,uBs; // 0 fertiges Bild, 1 Grundfarbe, 2 Schattenfarbe, 3 Linienstaerke
@@ -142,7 +151,7 @@ ${WELT}
 float dep(vec2 p){ return unpackRGBAToDepth(texture2D(uShMap,p)); }
 float shadow(vec3 w,vec3 n){
   if(uShOn<.5)return 1.; vec4 s=uShMat*vec4(w+n*.006+uLight*.004,1.); vec3 p=s.xyz*.5+.5; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)return 1.;
-  float b=p.z-.0014,o=0.; const float t=1./1536.;
+  float b=p.z-.0014,o=0.; ${GROSS ? 'float t=1./float(textureSize(uShMap,0).x)' : 'const float t=1./1536.'};
   for(int i=0;i<4;i++){ vec2 k=vec2(i<2?-.9:.9,(i==0||i==2)?-.9:.9)*t; vec2 q=(p.xy+k)/t-.5,f=fract(q),g=(floor(q)+.5)*t;
     vec4 d=vec4(dep(g),dep(g+vec2(t,0.)),dep(g+vec2(0.,t)),dep(g+t)); d=step(vec4(b),d); o+=mix(mix(d.x,d.y,f.x),mix(d.z,d.w,f.x),f.y); }
   return smoothstep(.22,.78,o*.25); }
@@ -170,6 +179,9 @@ uniform sampler2D uMap; uniform vec3 uPony,uVorn; uniform float uGloss,uBlush,uM
 #endif
 #ifdef HAIR
 uniform sampler2D uMap,uCap; uniform vec3 uTip,uTipSh,uAcc,uAccS; uniform float uTipA,uGloss,uCapId,uAccN,uHide,uStrA,uZug,uAns; uniform vec3 uStr,uStrS; varying float vMat; varying float vHy; uniform vec2 uHR;
+#endif
+#ifdef STUECK
+varying vec4 vTeil; uniform vec3 uSC[5],uSS[5];
 #endif
 #ifdef CLOTH
 uniform float uKind,uFold,uPat,uNeck; uniform vec3 uRand; uniform vec4 uSheet; uniform vec3 uCol2,uCol2S,uCol3,uCol3S,uTie;
@@ -259,7 +271,7 @@ void main(){
   #ifdef OUTLINE
     #if defined(CLOTH)
       
-      #if !defined(SHEET)&&!defined(FORM)
+      #if !defined(SHEET)&&!defined(FORM)&&!defined(STUECK)
       if((uKind<9.?cutTop(vZone,vRest.z):cutBot(vZone))<0.)discard;
       #endif
     #elif defined(SHOE)
@@ -273,7 +285,7 @@ void main(){
     vec3 lc=uLine; if(uStyle>1.5&&uStyle<2.5)lc=vec3(.05); if(uStyle>2.5)lc=vec3(.16,.30,.52);
     gl_FragColor=vec4(lc*mix(vec3(1.),uTint,.6),1.); return;
   #endif
-  vec3 L=normalize(uLight),Ls=L; vec3 base=uColor,sh1=uShade,sh2=uShade2; float fd=0.,ao=0.,spec=0.,line=0.,sss=0.,rimk=1.,soft=uSoft,fuell=.5,haut=0.,faell=0.;
+  vec3 L=normalize(uLight),Ls=L; vec3 base=uColor,sh1=uShade,sh2=uShade2; float fd=0.,ao=0.,spec=0.,line=0.,sss=0.,rimk=1.,tal=0.,soft=uSoft,fuell=.5,haut=0.,faell=0.;
   #ifdef FACE
   if(uGL.w>.5)L=normalize(uGL.xyz);
   #endif
@@ -304,7 +316,9 @@ void main(){
   #endif
   #ifdef CLOTH
     
-    #if defined(SHEET)||defined(FORM)
+    #ifdef STUECK
+    float cu=vTeil.y+.0002;
+    #elif defined(SHEET)||defined(FORM)
     float cu=1.;
     #else
     float cu=uKind<9.?cutTop(vZone,vRest.z):cutBot(vZone); if(cu<0.||uNeck>.5&&uKind<9.&&cu<.004&&vZone.x>2.&&vZone.w<.1&&vZone.y<.02||uRand.x>.5&&uKind<9.&&cu<.003&&vZone.x<2.05&&vZone.y<.02||uRand.y>.5&&uKind>9.&&cu<.009&&vZone.x>.3||uRand.z>.5&&uKind<1.5&&cu<.0025&&vZone.w>.1&&vZone.x>1.75)discard;
@@ -374,11 +388,18 @@ void main(){
     #if !defined(SHEET)&&!defined(FORM)
     if(uPat>.5){ float k=motif(uPat,vZone,vRest,normalize(vN)); base=mix(base,uCol3,k); sh1=mix(sh1,uCol3S,k); }
     #endif
+    
+    #ifdef STUECK
+    { int sl=int(vTeil.x+.5); if(sl>0){ base=uSC[min(sl,4)]; sh1=uSS[min(sl,4)]; } ps=0.; if(sl>3){ spec=pow(max(dot(N,H),0.),30.)*.5; seam=0.; } }
+    #endif
     base=mix(base,uCol2,ps); sh1=mix(sh1,uCol2S,ps); sh2=sh1*.86; base=mix(base,base*1.12+.045,la); sh1=mix(sh1,sh1*1.12+.03,la); base=mix(base,uCol3,go); sh1=mix(sh1,uCol3S,go); base=mix(base,uTie,kr); sh1=mix(sh1,uTie*vec3(.70,.64,.74),kr); sh2=sh1*.86; line=max(line*.75,seam*.35+smoothstep(.0016,.0002,cu)*.35);
     if(uKind>9.5&&uKind<14.5&&uBA.z<.5)line=max(line,smoothstep(.0015,.0004,abs((uBA.x-vZone.x)*.18-.026))*.4); soft*=1.1; rimk=.8;
     ao=smoothstep(.20,.0,vZone.x-.0)*.0; if(uKind>9.&&uKind<19.&&uTopOn>.5){float o=cutTop(vZone,vRest.z);if(o>.012)discard;ao+=smoothstep(-.020,.0,o)*.22;}
     #ifdef FOLDS
     if(uPleat>.01)fd=folds(vZone,vRest);
+    #endif
+    #ifdef STUECK
+    { float o=1.-vTeil.z; ao+=smoothstep(.14,.75,o)*.55; tal=smoothstep(.30,.42,-vTeil.w)*.9; line=max(line,smoothstep(.70,.90,-vTeil.w)*.22); base=mix(base,base*1.05+.015,smoothstep(.30,.62,vTeil.w)*.55); }
     #endif
     if(uKind>3.5&&uKind<4.5||uKind>13.5&&uKind<15.)spec=pow(max(dot(N,H),0.),24.)*.32;
   #endif
@@ -403,7 +424,7 @@ void main(){
     #ifdef BAKE
     s=.7; float st=1.;
     #else
-    float st=smoothstep(.35,.95,s);
+    float st=smoothstep(.35,.95,s); if(uZ2>.01)st=mix(st,smoothstep(.40,.46,st)*.34+.66,uZ2);
     #endif
      base=cb*mix(.80,1.04,st); sh1=cs*mix(.86,1.02,st); sh2=sh1*.86; if(acc>.5){base=ac*mix(.9,1.,s);sh1=uAccS;sh2=sh1*.86;}
     ao=(1.-st)*.10+cap*.25; soft*=1.3;
@@ -438,7 +459,10 @@ void main(){
   #ifdef BAKE
   soft*=uBs;
   #endif
-  float x=nl-ao; float lit=smoothstep(.485-soft,.485+soft,x)*mix(1.,sh,smoothstep(.40,.55,ns)); float deep=smoothstep(.20+soft,.20-soft,x);
+  #ifndef BAKE
+  if(uZ2>.01){ /* Zeichnung: harte Schattenkante, keine Verlaeufe, Kontaktschatten nur als Flaeche */ soft=mix(soft,.0035,uZ2); ao=mix(ao,smoothstep(.10,.16,ao)*.13,uZ2); tal=mix(tal,step(.42,tal)*.9,uZ2); sss*=1.-.75*uZ2; fuell=mix(fuell,min(1.,fuell+.10),uZ2); }
+  #endif
+  float x=nl-ao; float lit=smoothstep(.485-soft,.485+soft,x)*mix(1.,sh,smoothstep(.40,.55,ns))*(1.-tal); float deep=smoothstep(.20+soft,.20-soft,x);
   #ifdef BAKE
   if(uBk>.5){ lit=uBk<1.5?1.:0.; deep=0.; }
   #endif
@@ -448,7 +472,7 @@ void main(){
   vec3 c=mix(mix(mix(sh1,sh2,deep),mix(sh1,base,fuell),uHell),base,lit); // uHell: Himmelslicht hellt den Schatten auf
   float band=(1.-abs(lit*2.-1.))*sss; c=mix(c,c*vec3(1.05,.83,.74),band*.75);         // warme Kante am Schattenrand
   c=mix(c,sh2*vec3(.80,.66,.70),line);
-  float fr=1.-max(dot(N,V),0.); float rl=smoothstep(.60,.68,fr)*smoothstep(-.05,.45,dot(N,L))*lit; float rb=smoothstep(.58,.70,fr)*smoothstep(.0,.5,dot(N,normalize(uRimDir)));
+  float fr=1.-max(dot(N,V),0.); float rl=smoothstep(.60,.68,fr)*smoothstep(-.05,.45,dot(N,L))*lit; float rb=smoothstep(.58,.70,fr)*smoothstep(.0,.5,dot(N,normalize(uRimDir))); if(uZ2>.01){ rl*=1.-uZ2; rb=mix(rb,smoothstep(.46,.54,rb),uZ2); spec=mix(spec,smoothstep(.16,.20,spec)*min(.62,spec*1.6+.12),uZ2); }
   #ifdef BAKE
   rl=0.; rb=0.; spec*=.0;
   #ifdef HAIR

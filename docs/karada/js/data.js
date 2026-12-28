@@ -1,18 +1,21 @@
 // Laedt die kompakten Binaerdateien (quantisierte Meshes) und Texturen.
 import * as THREE from './three.module.min.js';
-const TYPES = { uint16: Uint16Array, uint8: Uint8Array, int8: Int8Array };
+const TYPES = { uint16: Uint16Array, uint8: Uint8Array, int8: Int8Array, int16: Int16Array, uint32: Uint32Array };
 const here = new URL('../data/', import.meta.url).href;
 let manifest = null;
+/** Windows-Programm: eigene, neue Modelle unter denselben Namen (f -> f2) */
+const PRO = globalThis.EIGA_PRO ? 'data2' : '', NEU = (n) => (!PRO ? n : /^[fm](_|$)/.test(n) ? n[0] + '2' + n.slice(1) : n.replace(/^hair_/, 'hair2_'));
 
 export async function loadManifest() {
   manifest ??= await (await fetch(here + 'manifest.json')).json();
+  if (PRO && !manifest.neu) { const q = await (await fetch(here + 'manifest2.json')).json(); manifest = { ...manifest, ...q, hair: { ...manifest.hair, ...q.hair }, neu: 1 }; }
   return manifest;
 }
 
 // Fortschritt ueber alle laufenden Downloads
 export const progress = { done: 0, total: 0, cb: null };
 async function fetchBin(name) {
-  const r = await fetch(here + name + '.json');
+  const r = await fetch(here + NEU(name) + '.json');
   if (!r.ok) throw new Error(name + ' fehlt (' + r.status + ')');
   let j; if (r.body?.getReader && !window.KARADA) { const R = r.body.getReader(), T = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; T.push(value); n += value.length; progress.done += value.length; progress.cb?.(progress.done); } const u = new Uint8Array(n); let p = 0; for (const t of T) { u.set(t, p); p += t.length; } j = JSON.parse(new TextDecoder().decode(u)); } else { const t = await r.text(); progress.done += t.length; j = JSON.parse(t); }
   const s = atob(j.d), a = new Uint8Array(s.length); // Base64 -> Bytes
@@ -59,12 +62,12 @@ export const loadBase = (b) => once('base' + b, async () => {
   const g = reader(bb, man[b].buf), h = reader(hb, man[b + 'h'].buf), hm = man[b + 'h'];
   const mesh = (k) => ({ P: g(k + 'P'), U: uvs(g(k + 'U')), J: g(k + 'J'), W: g(k + 'W'), I: g(k + 'I') });
   return {
-    id: b, bones: man[b].bones, parent: man[b].parent, joint: man[b].joint,
+    id: b, lm: man[b].lm, bones: man[b].bones, parent: man[b].parent, joint: man[b].joint,
     body: { ...mesh('body'), H: g('bodyH'), A: g('bodyA') },
     head: {
       P: h('P'), U: uvs(h('U')), J: h('J'), W: h('W'), I: h('I'), G: h('G'), groups: hm.groups, eye: hm.eye,
       presets: hm.presets.map((_, i) => ({ d: h('S' + i), eye: hm.peye[i] })),
-      expr: Object.fromEntries(hm.expr.map((e) => [e, h('E_' + e)])), RB: h('RB'), RF: h('RF'),
+      expr: Object.fromEntries(hm.expr.map((e) => [e, h('E_' + e)])), RB: h('RB'), RF: h('RF'), ...(man[b].lm ? { fein: { 1: h('D1'), 2: h('D2') } } : {}),
     },
   };
 });
@@ -74,10 +77,13 @@ export const loadHair = (n) => once('hair' + n, async () => {
   return { ...m, P: g('P'), U: uvs(g('U')), J: g('J'), W: g('W'), M: g('M'), I: g('I') };
 });
 
+/** genaehtes Kleidungsstueck (nur Windows-Programm) */
+export const ladeStueck = (b, n, m) => once('kleid' + b + n, async () => { const g = reader(await fetchBin(b + '_k_' + n), m.buf); return Object.fromEntries('PJWBGSNIDAF'.split('').map((k) => [k, g(k)])); });
+
 export function loadTex(name, repeat = false) {
   const key = 'tex' + name;
   if (cache.has(key)) { const t = cache.get(key); if (repeat && t.wrapS !== THREE.RepeatWrapping) { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (t.image) t.needsUpdate = true; } return t; }
-  let ok; const ready = new Promise((r) => (ok = r)), t = new THREE.TextureLoader().load(here + name + '.webp', () => { ok(); progress.cb?.(progress.done); }, undefined, () => { cache.delete(key); ok(); }); t.userData.ready = ready;
+  let ok; const ready = new Promise((r) => (ok = r)), t = new THREE.TextureLoader().load(here + NEU(name) + '.webp', () => { ok(); progress.cb?.(progress.done); }, undefined, () => { cache.delete(key); ok(); }); t.userData.ready = ready;
   t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   cache.set(key, t);

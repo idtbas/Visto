@@ -21,6 +21,8 @@ export const BOTTOMS = {
   jogger: { pl: 1.1, label: 'Jogger', k: 13, A: [.80, 1.90], off: .0055, it: 20, loose: 2, fold: .30 },
   anzug: { pl: 0.5, label: 'Kampfanzug', k: 14, A: [.80, 1.95], off: .0032, it: 16, loose: 0, fold: .03 },
 };
+/* nur im Windows-Programm: zusaetzliche genaehte Stuecke. Die Werte beschreiben weiter die einfache Huelle, an der Physik und Guertel messen */
+if (globalThis.EIGA_PRO) { const l = TOPS.lang, h = BOTTOMS.hose; Object.assign(TOPS, { hoodie: { ...l, label: 'Hoodie', off: .010, loose: .8 }, strick: { ...l, label: 'Strickpullover', off: .010, loose: .7 }, jacke: { ...l, label: 'Blouson', off: .012, loose: .6 } }); Object.assign(BOTTOMS, { jeans: { ...h, label: 'Jeans' }, weit: { ...h, label: 'Weite Hose', off: .008 } }); }
 /** Breite des Halsbuendchens je Oberteil */
 export const NECK = { sport: .011, tank: .011, shirt: .017, lang: .017, bluse: .011, rolli: .015, weste: .013, blazer: .013, anzug: .015 };
 export const BELT = { k: 25, A: [.70, .92], off: .013 };

@@ -1,0 +1,10 @@
+// echtes Programm bedienen: node pro/test/ui.cjs "<schritt>;<schritt>"  Schritte: js:<ausdruck> | bild:<name> | warte:<ms> | klick:<text>
+const { _electron } = require('playwright'), path = require('path'), S = path.resolve(__dirname, '..');
+(async () => {
+  const a = await _electron.launch({ executablePath: S + '/e/linux/electron', args: [S + '/app', '--no-sandbox', '--software'], env: { ...process.env, DISPLAY: ':77', EIGA_TEST: '1', EIGA_DATEN: process.env.DATEN || S + '/test/daten', EIGA_ORDNER: S + '/test/ordner' }, timeout: 60000 });
+  a.process().stderr.on('data', (d) => process.env.LAUT && process.stderr.write(d)); const w = await a.firstWindow({ timeout: 60000 }); w.on('pageerror', (e) => console.log('FEHLER', e.message.slice(0, 400), (e.stack || '').split('\n')[1])); w.on('console', (m) => m.type() === 'error' && console.log('konsole', m.text().slice(0, 300))); const t0 = Date.now();
+  await a.evaluate(({ BrowserWindow }, [b, h]) => { const f = BrowserWindow.getAllWindows()[0]; f.unmaximize(); f.setBounds({ x: 0, y: 0, width: b, height: h }); }, [+(process.env.B || 1600), +(process.env.H || 900)]).catch((e) => console.log('groesse', e.message));
+  for (const s of (process.argv[2] || 'bild:ui').split(';;')) { const [k, ...r] = s.split(':'), v = r.join(':'); try {
+    if (k === 'warte') await w.waitForTimeout(+v); else if (k === 'js') console.log(JSON.stringify(await w.evaluate(v))); else if (k === 'bis') { const e = Date.now() + 150000; while (!(await w.evaluate(v).catch(() => false))) { if (Date.now() > e) throw Error('zu lang: ' + v); await w.waitForTimeout(400); } } else if (k === 'klick') await w.locator(v).first().click({ timeout: 20000 }); else if (k === 'bild') await w.screenshot({ path: '/tmp/claude-0/' + v + '.png', timeout: 90000 }); console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', s.slice(0, 80)); } catch (e) { console.log('ABBRUCH', s.slice(0, 80), e.message.slice(0, 400)); break; } }
+  await a.close().catch(() => {}); process.exit(0);
+})();

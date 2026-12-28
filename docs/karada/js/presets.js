@@ -1,4 +1,5 @@
 // Zwölf eigene Figuren als Startpunkte. Alle Werte beziehen sich auf die Regler in params.js.
+import { NEU } from './pro/besetzung.js';
 /** Koerpertypen: h = Groesse Frau, Mann; alles andere steht auf Grundstellung */
 export const TYPES = {
   normal: { label: 'Ausgewogen', h: [170, 180], p: {} },
@@ -30,3 +31,4 @@ export const PRESETS = [
   { id: 'viola', name: 'Viola', note: 'Magierin', p: { base: 'f', face: 3, hair: 'romantik', expr: 'neutral', pose: 'stand', top: 'rolli', bottom: 'leggings', waistw: 'mantel', shoes: 3, height: 176, defi: 12, mass: 8, legL: 26, neckL: 10, grace: 72, schoen: 74, hairL: 30, eyeA: 22, eyeH: -6, lash: 36, lineW: 26, wing: 85, lidA: 65, cLid: '#5a3a78', lipA: 60, cLip: '#98304a', lips: 12, blush: 12, glow: 60, browA: 8, cHair: '#241f38', cTip: '#7a5ad0', hairTip: 42, cEye: '#7a4ac8', cEye2: '#e8c0ff', cSkin: '#fbe6e0', cTop: '#22222e', cTop2: '#c9a24a', cWaist: '#4a2f7a', cWaist2: '#c9a24a', cBottom: '#1b1c26', cBottom2: '#1b1c26', cShoe: '#1f1a20', fmark: 6, wind: 26, gw: 'stab', gwp: 0, cGw: '#3a2a4a', cGw2: '#c08aff' } },
   { id: 'kuro', name: 'Kuro', note: 'Dämonenprinz', p: { base: 'm', face: 1, hair: 'wolf', expr: 'fang', pose: 'arme', top: 'tank', bottom: 'jogger', waistw: 'mantel', over: 'ohne', height: 194, mass: 58, defi: 68, shoulder: 26, vein: 25, legL: 22, eyeA: 40, lash: 30, gh: 'teufel', gb: 'daemon', gt: 'teufel', pat: 1, cPat: '#c2263a', cHair: '#2a2030', cTip: '#c2263a', hairTip: 50, cSkin: '#e3cfd8', cEye: '#c8322a', cEye2: '#ffb347', cGh: '#23262e', cGh2: '#c2263a', cGb: '#3a2a4a', cGb2: '#c2263a', cGt: '#3a2a4a', cGt2: '#c2263a', cTop: '#23262e', cTop2: '#c2263a', cBottom: '#23262e', cBottom2: '#c2263a', cWaist: '#23262e', cWaist2: '#c2263a', cShoe: '#23262e', lines: 60, wind: 28 } },
 ];
+if (globalThis.EIGA_PRO) PRESETS.unshift(...NEU);

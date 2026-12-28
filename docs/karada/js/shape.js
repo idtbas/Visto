@@ -66,11 +66,11 @@ function frauForm(d, arm, bein, kopf, fuss) {
 }
 /** Vorbereitung einmal je Grundfigur: Gewichte und Regionen je Vertex */
 export function prepare(d) {
-  const L = LM[d.id], B = Object.fromEntries(d.bones.map((b, i) => [b, i])), b = d.body, n = b.P.length / 3, f = d.id === 'f';
+  const L = d.lm || LM[d.id], B = Object.fromEntries(d.bones.map((b, i) => [b, i])), b = d.body, n = b.P.length / 3, f = d.id === 'f';
   const jn = (k) => d.joint[B[k]];
   const isArm = d.bones.map((x) => /UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little/.test(x)), isHand = d.bones.map((x) => /Hand|Thumb|Index|Middle|Ring|Little/.test(x));
   const isLeg = d.bones.map((x) => /UpperLeg|LowerLeg|Foot|Toes/.test(x)), isFoot = d.bones.map((x) => /Foot|Toes/.test(x)), isHead = d.bones.map((x) => /head|Eye/.test(x));
-  b.P0 ??= b.P.slice(); /* Vorlage: daran haengen Zuschnitt und Naehte der Kleidung */ if (f && !d.geformt) { d.geformt = 1; d.bones.frau = true; const g = [isArm, isLeg, isHead, isFoot].map((q) => { const o = new Float32Array(n); for (let i = 0; i < n * 4; i++) if (q[b.J[i]]) o[i >> 2] += b.W[i] / 255; return o; }); frauForm(d, ...g); }
+  b.P0 ??= b.P.slice(); /* Vorlage: daran haengen Zuschnitt und Naehte der Kleidung */ if (f && !d.geformt && !d.lm) { d.geformt = 1; d.bones.frau = true; const g = [isArm, isLeg, isHead, isFoot].map((q) => { const o = new Float32Array(n); for (let i = 0; i < n * 4; i++) if (q[b.J[i]]) o[i >> 2] += b.W[i] / 255; return o; }); frauForm(d, ...g); }
   const w = weld(b.P), N0 = normals(b.P, b.I, w, new Float32Array(n * 3));
   const R = { arm: new Float32Array(n), leg: new Float32Array(n), hand: new Float32Array(n), foot: new Float32Array(n), head: new Float32Array(n), u: new Float32Array(n), fat: new Float32Array(n), inf: new Float32Array(n) };
   const reg = new Float32Array(n * NR), flx = new Float32Array(n * 4); // Schulter, Oberarm, Brust, Bauch, Ruecken, Oberschenkel, Unterarm, Wade, Flanke

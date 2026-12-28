@@ -24,6 +24,7 @@ export const W = {
   uSpM: { value: null }, uSpMat: { value: new THREE.Matrix4() }, uSpOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uStil: { value: 0 }, uSchnee: { value: 0 }, uImS: { value: V(1, 1, 1) }, uFen: { value: V4(0, 0, 0, 0) },
 };
 
+const GROSS = !!globalThis.EIGA_PRO; // Windows-Fassung: groessere Schattenkarten, weicher Rand
 const NOISE = /* glsl */`
 float h21(vec2 p){p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(p.x*p.y);}
 vec2 h22(vec2 p){float n=h21(p);return vec2(n,h21(p+n+3.7));}
@@ -37,8 +38,8 @@ const LICHT = /* glsl */`
 precision highp sampler2DShadow;
 uniform vec3 uSun,uL,uS,uB,uFogC,uCam; uniform float uFog,uNacht,uT,uSOn,uFOn,uNass,uSpOn,uStil,uSchnee; uniform sampler2DShadow uSM; uniform sampler2D uFM,uSpM; uniform mat4 uSMat,uFMat,uSpMat; uniform vec4 uFuss[8],uPL[6],uRaum; uniform vec3 uPC[6]; uniform vec4 uFen; uniform vec2 uRes;
 float schatten(vec3 w,vec3 n){ float s=1.;
-  if(uSOn>.5){ vec4 q=uSMat*vec4(w+n*.035,1.); vec3 p=q.xyz*.5+.5; if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.&&p.z<1.){ float o=0.; const float t=1./2048.; for(int i=0;i<4;i++){ vec2 k=vec2(i<2?-.75:.75,(i==0||i==2)?-.75:.75)*t; o+=texture(uSM,vec3(p.xy+k,p.z-.0012)); } vec2 e=min(p.xy,1.-p.xy); s=mix(1.,smoothstep(.2,.8,o*.25),smoothstep(0.,.04,min(e.x,e.y))); } }
-  if(uFOn>.5){ vec4 q=uFMat*vec4(w,1.); vec3 p=q.xyz*.5+.5; if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.&&p.z<1.){ float o=0.; const float t=1./1536.; for(int i=0;i<4;i++){ vec2 k=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*t*1.2,u=(p.xy+k)/t-.5,f=fract(u),g=(floor(u)+.5)*t; vec4 d=vec4(unpackRGBAToDepth(texture2D(uFM,g)),unpackRGBAToDepth(texture2D(uFM,g+vec2(t,0.))),unpackRGBAToDepth(texture2D(uFM,g+vec2(0.,t))),unpackRGBAToDepth(texture2D(uFM,g+t))); d=step(vec4(p.z-.002),d); o+=mix(mix(d.x,d.y,f.x),mix(d.z,d.w,f.x),f.y); } s=min(s,smoothstep(.2,.8,o*.25)); } }
+  if(uSOn>.5){ vec4 q=uSMat*vec4(w+n*.035,1.); vec3 p=q.xyz*.5+.5; if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.&&p.z<1.){ float o=0.; ${GROSS ? 'float t=1./float(textureSize(uSM,0).x),tw=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832; for(int i=0;i<12;i++){ float a=float(i)*2.39996+tw,r=sqrt((float(i)+.5)/12.)*mix(1.,2.1,step(3000.,1./t)); o+=texture(uSM,vec3(p.xy+vec2(cos(a),sin(a))*r*t,p.z-.0010)); } o*=.3333;' : 'const float t=1./2048.; for(int i=0;i<4;i++){ vec2 k=vec2(i<2?-.75:.75,(i==0||i==2)?-.75:.75)*t; o+=texture(uSM,vec3(p.xy+k,p.z-.0012)); }'} vec2 e=min(p.xy,1.-p.xy); s=mix(1.,smoothstep(.2,.8,o*.25),smoothstep(0.,.04,min(e.x,e.y))); } }
+  if(uFOn>.5){ vec4 q=uFMat*vec4(w,1.); vec3 p=q.xyz*.5+.5; if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.&&p.z<1.){ float o=0.; ${GROSS ? 'float t=1./float(textureSize(uFM,0).x)' : 'const float t=1./1536.'}; for(int i=0;i<4;i++){ vec2 k=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*t*1.2,u=(p.xy+k)/t-.5,f=fract(u),g=(floor(u)+.5)*t; vec4 d=vec4(unpackRGBAToDepth(texture2D(uFM,g)),unpackRGBAToDepth(texture2D(uFM,g+vec2(t,0.))),unpackRGBAToDepth(texture2D(uFM,g+vec2(0.,t))),unpackRGBAToDepth(texture2D(uFM,g+t))); d=step(vec4(p.z-.002),d); o+=mix(mix(d.x,d.y,f.x),mix(d.z,d.w,f.x),f.y); } s=min(s,smoothstep(.2,.8,o*.25)); } }
   return s; }
 float kontakt(vec3 w,vec3 n){ float a=1.; if(n.y>.5)for(int i=0;i<8;i++){ vec4 f=uFuss[i]; if(f.w<=0.)continue; vec3 d=w-f.xyz; float h=abs(d.y); if(h>.5)continue; a*=1.-.50*exp(-dot(d.xz,d.xz)/(f.w*f.w))*exp(-h*9.); } return a; }
 vec3 lampen(vec3 w,vec3 n){ vec3 c=vec3(0.); for(int i=0;i<6;i++){ float r=uPL[i].w; if(r<=0.)continue; vec3 d=uPL[i].xyz-w; float l=length(d); if(l>r)continue; float a=1.-l/r; c+=uPC[i]*a*a*(.35+.65*clamp(dot(n,d/l)*1.2+.15,0.,1.)); } return c; }
