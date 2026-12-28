@@ -1,0 +1,41 @@
+titel: Der letzte Zug
+untertitel: 終電
+akzent: #ff5f8f
+
+// Das hier ist die ganze Geschichte. Jede Textzeile ist ein eigenes Bild. Schreib einfach darin herum!
+figur Rin = hana, haar bob #2b2540 #7a5cff, augen blau, groesse 165, oben lang creme rot, rock dunkelblau weiss, unten leggings schwarz, ohne ohren, ohne schweif, ohne aura, ohne streifen, farbe #9db8ff
+figur Jun = mann, haar kurz dunkelbraun, oben anzug grau weiss, unten anzug schwarz, brille rund, groesse 183, farbe #ffb35c
+
+# anfang: Neun Minuten
+@ bahnsteig, nacht, regen, look melancholie, musik nacht
+* ort, titel logo "Der letzte Zug" "終電"
+Der letzte Zug fährt in neun Minuten. Der Regen klingt wie Applaus für niemanden.
+@ Rin bank, Jun links
+Rin (traurig, nah): Du bist wirklich gekommen.
+Jun (verlegen, haar): Ich war … in der Gegend.
+Rin (genervt, halbnah): Du wohnst vierzig Minuten von hier.
+Jun (denkt, blick unten, gross): Sag es ihr. Sag es ihr einfach.
+Jun (ruft, schulter): Fahr nicht!
+Rin (schock, gross): …
+? Was sagst du?
+- Die Wahrheit. -> wahrheit | mut +1
+- Nichts. -> schweigen
+
+# wahrheit
+Jun (entschlossen, nah): Ich will, dass du bleibst. Nicht heute. Überhaupt.
+Rin (weinen, gross): Das sagst du mir jetzt? Nach elf Jahren?
+@ klar, look kino, musik romanze
+(himmel) Der Regen hörte auf, als hätte er nur auf diesen Satz gewartet.
+@ zug da
+Rin (laecheln, hand, halbnah): Dann komm mit. Ich habe zwei Fahrkarten.
+Jun (staunen, nah): Seit wann?
+Rin (verliebt, gross): Seit elf Jahren.
+ENDE: Zwei Fahrkarten | Ihr seid zusammen eingestiegen.
+
+# schweigen
+Jun (traurig, blick weg, nah): … Gute Reise.
+@ zug da
+(ruecken Rin) Sie nickte, als hätte sie genau das erwartet.
+@ zug geht, alle weg
+(ort, ton zug) Der Zug fuhr ab. Auf der Bank lag eine Fahrkarte. Sie war auf seinen Namen ausgestellt.
+ENDE: Eine Fahrkarte | Manchmal reicht ein Satz. Er muss nur gesagt werden.

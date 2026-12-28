@@ -1,0 +1,5 @@
+// Zufallskoerper zaehlen: node anat2.mjs f|m N alt|neu [ecken]
+import { build, measure, defaults, B, rnd } from './anat.mjs'; import { RULES, ABS, check } from './regeln.mjs';
+const [b, N, art, eck] = process.argv.slice(2), raw = art !== 'neu', p = { ...defaults(), base: b }, m0 = measure(build(p, true)); const bad = {}, wo = {}; let ok = 0;
+for (let i = 0; i < +N; i++) { const r = rnd(i * 7919 + 13), q = { ...p }; for (const s of B) if (!s.base || s.base === b) q[s.id] = Math.round(s.min + (s.max - s.min) * (eck ? (r() < .5 ? 0 : 1) : r())); const c = check(measure(build(q, raw)), m0, b); if (!c.length) ok++; for (const [n, d, v] of c) { const e = (bad[n] ??= [0, 9, -9]); e[0]++; e[1] = Math.min(e[1], v); e[2] = Math.max(e[2], v); } }
+console.log(b, art, eck || 'gleichverteilt', 'fehlerfrei', (ok / N * 100).toFixed(1) + ' %'); for (const [n, e] of Object.entries(bad).sort((a, b) => b[1][0] - a[1][0])) console.log('  ' + n.padEnd(32), (e[0] / N * 100).toFixed(1).padStart(5) + ' %', e[1].toFixed(3), e[2].toFixed(3));

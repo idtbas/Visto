@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Labor</title><canvas id="sheet"></canvas><canvas id="gl"></canvas>
+<script>globalThis.EIGA_PRO = true;</script><script type="module">
+import { Stage } from './js/stage.js'; import { defaults } from './js/params.js'; import { PRESETS } from './js/presets.js'; import { loadManifest } from './js/data.js'; import { POSES } from './js/pose.js'; import { MOVES, span } from './js/motion.js'; import { setGuete } from './js/pro/guete.js'; setGuete(new URLSearchParams(location.search).get('g') || 'ultra');
+const st = new Stage(document.getElementById('gl'), document.getElementById('sheet')); st.resize(300, 400, 1); await loadManifest(); const f = st.fig;
+async function load(id, q = {}) { const p = { ...defaults(), ...PRESETS.find((x) => x.id === id)?.p, ...q }; f.p = p; if (f.base !== p.base) await f.setBase(p.base); if (f.hairName !== p.hair) await f.setHair(p.hair); f.apply(p, true); f.noBlink = true; await new Promise((r) => setTimeout(r, 300)); return p; }
+const up = (dt) => { f.update(dt, st.cam.position, false); st.fx.set(f.p); st.fx.step(dt, st.cam, st.style, st.w / st.h); };
+const cell = (w, h, o = {}) => { st.goal = st.inset = { top: 0, bottom: 0 }; st.ruler = o.ruler ?? false; for (let i = 0; i < 3; i++) st.solve(1); return st.photo(w, h, { lines: !!o.ruler }); };
+/** jobs: [{label, pose|move, t, th, n}] -> ein Kontaktbogen */
+async function sheet(id, q, jobs, w = 200, h = 270, cols = 8) {
+  st.setScene(q.scene || 'blatt'); st.setStyle(q.style || 0); const p = await load(id, q), c = document.createElement('canvas'); c.width = cols * w; c.height = Math.ceil(jobs.length / cols) * h; const g = c.getContext('2d'); g.font = '700 14px sans-serif';
+  const base0 = { ...p }; for (let i = 0; i < jobs.length; i++) { const j = jobs[i]; st.th = j.th ?? .35; st.resize(w / 2, h / 2, 2); st.inset = { top: 0, bottom: 0 }; st.focus(j.cam || 'full', true); st.box = null; f.setMove(null, { instant: true }); if (j.pose) { f.p = { ...f.p, pose: j.pose, ...(j.cp ? { cp: j.cp } : {}) }; f.setPose(f.p, true); } if (j.expr) f.p.expr = j.expr; if (j.p) { Object.assign(f.p, base0, j.p); if (j.p.base && j.p.base !== f.base) await f.setBase(j.p.base); f.apply(f.p, true); if (j.p.hair && j.p.hair !== f.hairName) await f.setHair(j.p.hair); f.colors(f.p); if (j.p.scene) st.setScene(j.p.scene); if (j.p.style !== undefined) st.setStyle(j.p.style); } if (j.move) { f.setMove(j.move, { instant: true, loop: true }); f.rig.play.t = Math.max(0, j.t - .2); }
+    f.phys.reset(); f.th = st.th; if (j.move) { f.rig.play.t = Math.max(0, j.t - .4); const dt = Math.min(.4, j.t) / 24; for (let k = 0; k < 24; k++) up(dt); f.rig.play.t = j.t; f.rig.play.run = false; for (let k = 0; k < 3; k++) { up(.0001); st.frameFull(f.height); } } else for (let k = 0; k < (j.n || 14); k++) { up(.033); st.frameFull(f.height); } for (let k = 0; k < 30; k++) st.frameFull(f.height);
+    if (j.fn) j.fn(st); g.drawImage(cell(w, h, j), (i % cols) * w, Math.floor(i / cols) * h); g.fillStyle = '#003'; g.fillText(j.label || j.pose || j.move + ' ' + j.t.toFixed(2), (i % cols) * w + 6, Math.floor(i / cols) * h + 16); }
+  return c.toDataURL('image/png');
+}
+window.lab = { up, cell, st, f, load, sheet, POSES, MOVES, span, PRESETS };
+</script>

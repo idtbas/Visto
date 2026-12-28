@@ -1,0 +1,10 @@
+// WebKit (Safari-Motor) fernsteuern
+import fs from 'fs';
+const U = 'http://127.0.0.1:4444', call = async (m, p, b) => { const r = await fetch(U + p, { method: m, ...(b ? { body: JSON.stringify(b), headers: { 'content-type': 'application/json' } } : {}) }); const j = await r.json(); if (j.value?.error) throw new Error(j.value.error + ': ' + String(j.value.message).slice(0, 400)); return j.value; };
+export async function open(url, w = 390, h = 844) {
+  const bin = fs.existsSync('/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser') ? '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser' : process.env.MB; const s = await call('POST', '/session', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: bin, args: ['--automation', `--geometry=${w}x${h}`] } } } }), S = '/session/' + s.sessionId;
+  const o = { caps: s.capabilities, js: (f, ...a) => call('POST', S + '/execute/sync', { script: `return (${f}).apply(null, arguments)`, args: a }), go: (f, ...a) => call('POST', S + '/execute/async', { script: `const cb = arguments[arguments.length - 1], a = [...arguments].slice(0, -1); (${f})(...a).then((v) => cb({ v }), (e) => cb({ e: String(e) + (e && e.stack || '') }))`, args: a }).then((r) => { if (r.e) throw new Error(r.e); return r.v; }), shot: async (f) => fs.writeFileSync(f, Buffer.from(await call('GET', S + '/screenshot'), 'base64')), size: (w, h) => call('POST', S + '/window/rect', { width: w, height: h }), url: (u) => call('POST', S + '/url', { url: u }), acts: (a) => call('POST', S + '/actions', { actions: a }), end: () => call('DELETE', S) };
+  for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, async (e) => { console.log('ABBRUCH', String(e.stack || e).slice(0, 700)); await o.end().catch(() => {}); process.exit(1); }); process.on('SIGTERM', async () => { await o.end().catch(() => {}); process.exit(143); });
+  await call('POST', S + '/timeouts', { script: 110000, pageLoad: 60000 }); await o.url(url); return o;
+}
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));

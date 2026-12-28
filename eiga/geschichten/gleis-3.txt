@@ -1,0 +1,527 @@
+titel: Mitternacht, Gleis 3
+untertitel: 零時三番線
+akzent: #ff6f61
+
+// Alle Figuren sind erwachsen: Mira 27, Toma 29, Ich 28, Ayumi 31. Shion ist älter, als sie aussieht.
+figur Mira = frau, haar hime #3b2c4e #a8486a, augen #d0708a, haut hell, schal creme, oben lang weiss, rock weinrot, unten leggings schwarz, schuhe dunkelbraun, groesse 166, farbe #ff8fa6, ohne zeichen
+figur Toma = mann, haar kurz #c98a4a, augen gruen, oben shirt dunkelgruen, unten jogger dunkelgrau, schal orange, schuhe braun, groesse 181, farbe #ffa552, ohne waffe
+figur Shion = frau, typ hoch, haar undercut #dfe3ee, augen gelb, mantel dunkelblau gelb, oben lang #1d2238 #d8b45a, unten leggings #1d2238, schuhe schwarz, groesse 176, stimme tief, farbe #9fb6ff
+figur Ich = unsichtbar
+
+# anfang: Nachtschicht
+@ bahnsteig, nacht, regen, look melancholie, musik nacht
+* ort, titel logo "Mitternacht, Gleis 3" "零時三番線"
+Der Bahnhof von Hoshimi hat drei Gleise. Auf zweien hält manchmal ein Zug.
+(totale) Seit vier Jahren sitze ich hier von acht Uhr abends bis sechs Uhr früh und passe auf, dass niemand den Fahrplan klaut.
+(himmel) Warum ich diese Stelle angenommen habe, weiß ich nicht mehr. Man vergisst so etwas. Dachte ich.
+@ Toma links
+Toma (froh, winken, ton rueck): Lieferung für die einsamste Nachtschicht der Präfektur!
+Toma (laecheln, hand): Einmal schwarz, kein Zucker. So bitter wie dein Humor.
+Ich: Du musst nicht jeden Abend kommen.
+Toma (frech): Muss ich nicht. Der Kaffee will das. Ich trage ihn nur.
+Toma. Neunundzwanzig, Fahrradkurier, mein bester Freund. Er hat in vier Jahren keinen einzigen Abend gefehlt.
+Toma (ernst, blick weg): Sag mal … hast du den Aushang gesehen?
+(ort schild) Ich hatte ihn gesehen. Ich hatte ihn sogar selbst aufgehängt.
+(ernst, nah Toma) „Zum Monatsende wird der Betrieb in Hoshimi eingestellt.“ Ein einziger Satz. Kürzer als jede Verspätungsansage.
+Toma (traurig, seufzen): Noch zwei Nächte. Und dann?
+? Was wird aus dir, wenn der Bahnhof schließt?
+- Irgendwas mit Schlaf. -> scherz
+- Ich habe Angst davor. -> ehrlich | offen +1
+
+# scherz
+Ich: Irgendwas mit Schlaf. Ich habe gehört, Leute machen das nachts.
+Toma (lachen): Anfänger. Du hältst keine drei Stunden durch.
+-> letzterzug
+
+# ehrlich
+Ich: Es macht mir Angst. Als würde ich etwas verpassen, wenn ich hier weggehe. Ich weiß nur nicht, was.
+Toma (schock, zeichen aus): …
+Toma (verlegen, haar): Ja. Das … das Gefühl kenne ich.
+Für einen Moment sah er aus, als wollte er noch etwas sagen. Dann trank er meinen Kaffee.
+-> letzterzug
+
+# letzterzug
+@ zug kommt
+(ort, ton zug) Dreiundzwanzig Uhr einundfünfzig. Der letzte Zug.
+@ zug da
+Niemand steigt ein. Niemand steigt aus. Ich hebe trotzdem die Kelle. Ordnung ist eine Form von Höflichkeit.
+@ zug fern
+Toma (laecheln, umsehen): So. Feierabend für die Schienen. Ich fahr heim, bevor mein Fahrrad schwimmen lernt.
+Toma (ernst, nah): Hey. Morgen Abend. Bleib bitte im Häuschen, ja? Es soll stürmen.
+Ich: Der Wetterbericht sagt Sonne.
+Toma (zwinkern): Der Wetterbericht kennt mich nicht.
+@ Toma weg
+(ort bank) Dann war ich allein mit dem Regen und einer Uhr, die seit Jahren zwei Minuten nachgeht.
+-> null
+
+# null: Null Uhr
+@ klar, musik aus, atmo aus, wind 0, look traum
+(himmel, ton gong) Mitternacht. Der Regen hörte auf. Nicht leiser, nicht langsam. Er hörte auf wie ein Satz ohne Punkt.
+(ort, seifen) Die letzten Tropfen blieben in der Luft hängen, rund wie Glasperlen, als hätte ihnen jemand gesagt: Wartet kurz.
+Und auf Gleis 3, wo seit vier Jahren kein Zug mehr hält, gingen die Lichter an.
+@ zug kommt, luft funken, musik geheimnis
+(ort, ton zug) Kein Rattern. Nur ein Ton, als würde jemand über den Rand eines Glases streichen.
+@ zug da
+(ort) Der Fahrplan kannte diesen Zug nicht. Ich kannte den Fahrplan auswendig.
+@ Mira mitte
+(ruecken Mira, ton schiebetuer) Eine Tür öffnete sich. Eine einzige. Und jemand stieg aus, der sich umsah, als hätte die Welt inzwischen die Möbel verrückt.
+Mira (staunen, umsehen, halbnah): …
+Mira (verlegen, nah): Entschuldigung. Ist das hier … Hoshimi?
+Ich: Steht auf dem Schild.
+Mira (laecheln, halbnah): Oh. Dann bin ich richtig. Glaube ich.
+Mira (angst, blick unten, gross): Welches Jahr haben Sie gerade?
+? Die Frau vom Mitternachtszug fragt nach dem Jahr.
+- Ihr das Jahr sagen. -> jahr | herz +1
+- Nach dem Fahrschein fragen. -> schein
+
+# jahr
+Ich sagte es ihr. Sie zählte an den Fingern nach.
+Mira (traurig, profil): Vier. Es sind also vier Jahre.
+Mira (laecheln, neigen): Danke. Die meisten fragen erst, ob ich getrunken habe.
+Ich: Haben Sie?
+Mira (lachen): Tee. Sehr viel Tee.
+-> fahrschein
+
+# schein
+Ich: Ihren Fahrschein, bitte.
+Mira (staunen): Das ist das Erste, was Ihnen einfällt?
+Ich: Es ist das Einzige, wofür ich ausgebildet bin.
+Mira (lachen, nah): Dann wollen wir Ihre Ausbildung nicht verschwenden.
+-> fahrschein
+
+# fahrschein
+Mira (hand, blick unten): Hier. Er ist ein bisschen zerknittert. Ich halte ihn oft fest.
+(nah Mira) Dickes Papier, eine Lochung in Form eines Sterns. Kein Preis. Kein Ziel.
+(halbnah Mira) Nur ein Satz auf der Rückseite, mit Kugelschreiber: „Hol mich ab. Gleis 3, Mitternacht.“
+Mira (traurig, profil): Ich weiß nicht mehr, wer das geschrieben hat. Ich weiß nur, dass es wichtig war.
+(schwarz, ton herz) Ich starrte auf die Zeile. Auf den Haken am G. Auf das M, das wie ein umgefallenes W aussieht.
+(augen Mira, ton herz) Es war meine Handschrift.
+-> schaffnerin
+
+# schaffnerin: Neun Minuten
+@ Shion rechts
+Shion (ernst, halbtotal, ton auftritt): Neun Minuten Aufenthalt. Wer einsteigen möchte, steigt ein. Wer aussteigen möchte, überlegt es sich gut.
+(nah Shion) Shion, stand auf dem Namensschild. Kein Nachname. Eine Uniform, die es seit vierzig Jahren nicht mehr gibt, gebügelt wie gestern.
+Ich: Dieser Zug steht in keinem Fahrplan.
+Shion (frech, halbnah): Sie auch nicht. Und trotzdem sind Sie hier.
+Mira (lachen, nah): Das war ein Witz. Sie macht sonst nie Witze. Ich glaube, sie mag Sie.
+Shion (neutral, profil): Ich mag Pünktlichkeit.
+(zweier Mira) Ich sah auf den Fahrschein und dann auf meine Hand. Dieselbe Schrift. Ich sagte nichts. Darin habe ich Übung.
+Ich: Warum neun Minuten?
+Shion (ernst, gross): Der Zug wartet immer genau so lange, wie jemand einmal zu spät gekommen ist.
+(himmel) Niemand sprach. Über den Gleisen hing ein Regentropfen und fiel nicht.
+Mira (verlegen, blick weg, nah): Eigentlich müsste ich jetzt wieder einsteigen. Ich bin immer wieder eingestiegen.
+Mira (entschlossen, gross): Nein. Heute nicht. Ich bleibe hier, bis ich weiß, wer mich abholen wollte.
+Shion (staunen, nah): Das hat in all den Jahren noch niemand gesagt.
+Shion (ernst, schulter): Der Zug kommt noch ein Mal. Morgen, null Uhr. Danach wird Gleis 3 zugeschüttet und mit ihm alles, was hier noch fährt.
+Shion (neutral, verbeugen, halbtotal): Überlegen Sie bis dahin, was Sie verpasst haben. Beide.
+@ zug geht, Shion weg
+(ort, ton zug) Um null Uhr neun schlossen sich die Türen.
+@ zug fern, regen, look melancholie, luft aus, musik nacht, atmo regen, wind 20
+(ort) Dann war da nur noch das Gleis, rostig und leer. Und alle Tropfen fielen auf einmal.
+Mira (froh, jubeln, halbtotal): Kalt! Oh, ist das kalt! Er ist echt! Der Regen ist echt!
+Ich hatte noch nie jemanden gesehen, der sich so über Regen freut. Ich hielt ihr meinen Schirm hin. Sie nahm ihn nicht.
+-> automat
+
+# automat: Zwei Dosen
+@ strasse, nacht, klar, look kino, musik alltag, atmo stadt
+(ort) Gegen eins hörte es wirklich auf zu regnen. Leiser und langsam, wie es sich gehört.
+@ Mira automat
+(halbtotal Mira, Mira staunen) Sie stand vor dem Getränkeautomaten wie vor einem Altar.
+Mira (staunen, zeigen, halbnah): Hundertsechzig Yen? Für eine Dose Tee?
+Ich: Willkommen in der Zukunft.
+Mira (lachen, nah): Die Zukunft ist unverschämt. Haben Sie Kleingeld?
+(ort automat, ton boing) Zwei Dosen. Einmal Tee. Einmal Kaffee, schwarz, kein Zucker.
+Mira (ernst, blick unten, nah): Kein Zucker. Woher wusste ich das?
+Ich: Was denn?
+Mira (verlegen, gross): Ich habe auf den Knopf gedrückt, bevor Sie etwas gesagt haben.
+Sie sah auf die Dose, als stünde dort eine Antwort. Es stand dort: „Vor Gebrauch schütteln.“
+Mira (laecheln, neigen, halbnah): Ich bin siebenundzwanzig. Oder einunddreißig. Kommt darauf an, ob man in einem Zug älter wird.
+Ich: Und woran erinnern Sie sich noch?
+Mira (ernst, profil): An alles, was nicht wichtig ist. Meine Postleitzahl. Den Geschmack von Kreide. Alle vier Strophen der Schulhymne.
+Mira (traurig, gross): Nur da, wo jemand sein müsste, ist ein Loch. Es hat ungefähr Ihre Größe.
+(himmel, ton klingel) Eine Fahrradklingel. Ich kenne nur ein Fahrrad, das so falsch klingelt.
+@ Toma mitte
+Toma (froh, winken, halbtotal): Hey! Ich hab mein Handy bei dir liegen … lassen …
+(gross Toma, Toma schock, ton plumps) Etwas fiel auf die Straße. Er hatte es fallen lassen und merkte es nicht.
+Mira (verlegen, nah): Guten Abend. Kennen wir uns?
+Toma (schmerz, nah): …
+Toma (laecheln, achsel, halbnah): Nein. Nein, ich hab Sie … verwechselt. Mit jemandem.
+(nah Toma) Toma lügt gut. Er macht es mit dem ganzen Gesicht. Nur seine Hände kann er nicht überreden. Sie zitterten.
+? Toma verschweigt etwas.
+- „Toma. Wer ist sie?“ -> fragen | offen +1
+- Nichts sagen. Morgen ist auch ein Tag. -> schweigen
+
+# fragen
+Ich: Toma. Wer ist sie?
+Toma (angst, blick weg, profil): Nicht heute. Bitte. Ich hab vier Jahre geübt, wie ich es dir sage, und jetzt fällt mir nicht mal der erste Satz ein.
+Toma (ernst, gross): Morgen Abend. Auf dem Dach der alten Schule. Ich bring alles mit.
+-> nachtweg
+
+# schweigen
+Ich sagte nichts. Ich bin gut darin. Es ist praktisch mein Beruf.
+Toma (traurig, seufzen, profil): Du merkst immer, wenn was ist. Und dann sagst du immer nichts.
+Toma (ernst, gross): Also sag ich's. Morgen Abend, auf dem Dach der alten Schule. Ich bring alles mit.
+-> nachtweg
+
+# nachtweg
+@ Toma weg
+(ort) Er fuhr davon, ohne Licht und ohne zu klingeln.
+Mira (traurig, nah): Er hat gelächelt und geweint. Gleichzeitig. Haben Sie das gesehen?
+Ich: Sie können in der Dienstwohnung schlafen. Ich nehme den Stuhl im Häuschen.
+Mira (lachen, halbnah): Sie bieten einer Fremden aus einem Geisterzug Ihr Bett an?
+Ich: Ich habe Ihren Fahrschein gesehen. Sie sind ordnungsgemäß erfasst.
+-> becher
+
+# becher: Was auf den Bechern steht
+@ zimmer, morgen, klar, look sommer, musik alltag, atmo voegel
+@ alle weg
+(ort) Um sechs ging die Sonne auf. Sie hatte keinen besonderen Grund dazu, aber sie ist zuverlässig.
+@ Mira mitte
+Mira (froh, winken, halbnah): Guten Morgen! Sie schnarchen. Man hört es durch zwei Türen.
+Ich: Das ist die Heizung.
+Mira (frech, nah): Die Heizung hat „Zurückbleiben, bitte“ gesagt.
+(ort tisch) Sie hatte meine Kiste gefunden. Pappbanderolen von vier Jahren Kaffee. Ich werfe sie nie weg. Ich weiß nicht, warum.
+Mira (staunen, neigen, halbnah): Auf jeder steht etwas. Ist das von Ihrem Freund?
+Ich: Seine Witze. Er hält sie für lustig.
+Mira (ernst, denker, nah): „Wusstest du schon? Am Strand von Hoshimi ist mal ein Drachen abgestürzt, der aussah wie eine Flunder.“
+= Mira: „Wusstest du schon? Unter dem vierten Kirschbaum liegt ein Schirm begraben. Er hieß Herr Tanaka.“
+(profil Mira) Ich hatte das immer komisch gefunden. Im Sinne von: lustig.
+Mira (ernst, gross): Das sind keine Witze. Dafür ist es viel zu genau.
+? Bis Mitternacht ist noch Zeit. Wohin zuerst?
+- Zum Strand, dem Drachen nach. -> strand
+- Zum vierten Kirschbaum. -> kirsche
+
+# strand: Die Flunder
+@ strand, tag, klar, look sommer, musik weite, atmo wellen
+@ alle weg
+(ort) Im März gehört der Strand von Hoshimi den Möwen und Leuten, die etwas suchen.
+@ Mira sand
+Mira (froh, jubel, halbtotal): Es riecht nach Salz! Im Zug riecht nie etwas nach irgendwas!
+Ich: Vorsicht, die Wellen …
+Mira (schock, schreck, halbnah, ton tropfen): …
+Mira (lachen, nah): Meine Schuhe! Meine einzigen Schuhe!
+(ruecken Mira) Sie drehte sich zum Meer, und auf einmal war sie sehr still.
+Mira (staunen, blick hoch, profil): Der Wind. Der kam damals auch von links.
+@ look erinnerung, gold, musik romanze
+(himmel, ton wind) Ein Drachen aus Zeitungspapier. Er stieg drei Meter hoch, überlegte es sich und fiel wie ein Stein.
+Mira (lachen, gross, traum): „Das ist kein Drachen! Das ist eine Flunder!“
+(ort) Und jemand lachte mit. Eine Stimme, die ich nicht gleich erkannte, weil man sie selbst nie von außen hört.
+@ look sommer, tag, musik weite
+Mira (weinen, gross): Das waren Sie. Das Lachen eben. Das waren Sie.
+? Sie sieht mich an und wartet.
+- „Ich glaube, ja.“ -> strandja | herz +1
+- „Ich weiß es nicht.“ -> strandnein | offen +1
+
+# strandja
+Ich: Ich glaube, ja. Ich glaube, ich habe diesen Drachen gebaut.
+Mira (froh, nah): Er war furchtbar.
+Ich: Er war aus dem Sportteil. Er hatte nie eine Chance.
+Mira (lachen, halbnah): Und Sie haben gesagt, das liegt am Wind!
+-> schrein
+
+# strandnein
+Ich: Ich weiß es nicht. Ich möchte, dass es so war. Das ist nicht dasselbe.
+Mira (laecheln, nah): Nein. Aber es ist ehrlich. Damit kann ich etwas anfangen.
+-> schrein
+
+# kirsche: Herr Tanaka
+@ sakura, tag, klar, luft bluete, look sommer, musik romanze, atmo voegel
+@ alle weg
+(ort) Am Kanal stehen zweiunddreißig Kirschbäume. Der vierte ist der mit der Delle.
+@ Mira mitte
+Mira (entschlossen, hocke, blick unten): Hier ist die Erde weicher. Graben Sie mit?
+Ich: Das ist eine öffentliche Grünanlage.
+Mira (frech, nah): Und ich bin eine Person ohne Meldeadresse. Wir haben beide nichts zu verlieren.
+(ort) Zwanzig Zentimeter tief, in eine Plastiktüte gewickelt: ein Regenschirm mit drei gebrochenen Rippen. Am Griff ein Namensschild.
+Mira (staunen, gross): „Herr Tanaka.“ Er war so blau, dass jemand gesagt hat …
+@ look erinnerung, gold
+(himmel, bluete) „Unter dem hier ist immer schönes Wetter.“ Ein Sturm hatte ihn zerlegt, und wir hielten eine Trauerfeier. Mit Ansprache.
+Mira (lachen, nah, traum): „Er war ein guter Schirm. Er hat uns nie im Regen stehen lassen. Außer heute.“
+(ort) Und jemand lachte mit. Eine Stimme, die ich nicht gleich erkannte, weil man sie selbst nie von außen hört.
+@ look sommer, tag
+Mira (weinen, gross): „Uns.“ Ich habe „uns“ gedacht. Das waren Sie.
+? Sie sieht mich an und wartet.
+- „Die Ansprache war von mir.“ -> kirscheja | herz +1
+- „Ich weiß es nicht.“ -> kirschenein | offen +1
+
+# kirscheja
+Ich: Die Ansprache war von mir. Ich glaube, ich habe sie vorher aufgeschrieben.
+Mira (lachen, nah): Natürlich haben Sie das. Es gab eine Gliederung!
+Ich: Ein Schirm verdient eine Gliederung.
+-> schrein
+
+# kirschenein
+Ich: Ich weiß es nicht. Ich möchte, dass es so war. Das ist nicht dasselbe.
+Mira (laecheln, nah): Nein. Aber es ist ehrlich. Damit kann ich etwas anfangen.
+-> schrein
+
+# schrein: Eine Wagenlänge
+@ schrein, gold, klar, look kino, luft blatt, musik tempel, atmo wind
+@ alle weg
+(ort) Am Rand der Stadt steht ein Schrein für Reisende. Man bittet dort um gute Ankunft. Um pünktliche hat sich nie jemand getraut.
+@ Shion mitte
+(ruecken Shion, ton tempel) Sie stand unter dem Tor, als hätten wir einen Termin.
+@ Mira links
+Mira (schock, halbnah): Shion! Sie gibt es auch bei Tageslicht?
+Shion (frech, nah): Ungern.
+Ich: Erklären Sie uns diesen Zug. Bitte.
+Shion (ernst, profil): Einmal im Leben kommt jeder zu spät, und zwar so, dass es zählt. Dort hält der Zug.
+Shion (ernst, hand, halbnah): Er bringt Sie zurück in diese eine Nacht. Bezahlt wird mit dem Grund, aus dem Sie eingestiegen sind.
+(ort laterne) Ich brauchte einen Moment. Die Laternen brauchten keinen. Sie gingen einfach an.
+Ich: Man fährt also zurück, um etwas zu ändern. Und vergisst unterwegs, was.
+Shion (traurig, blick weg, nah): Deshalb schreiben sich die Klügeren einen Zettel.
+Mira (staunen, gross): Mein Fahrschein.
+Shion (ernst, gross): Das ist nicht Ihrer.
+(himmel, ton herz) Der Wind hörte auf.
+@ musik trauer
+Shion (ernst, zweier): Vor vier Jahren stiegen in derselben Nacht zwei Menschen in meinen Zug. Einer hier, neun Minuten zu spät. Einer in der Stadt, eine Stunde nach der Ankunft.
+Shion (traurig, nah): Sie saßen in verschiedenen Wagen. Beide fuhren los, um einander zu holen. Und beide wussten nach der ersten Kurve nicht mehr, wen.
+Mira (schock, gross): Wir sind … aneinander vorbeigefahren?
+Shion (traurig, profil): Um eine Wagenlänge.
+(schwarz, ton herz) Um eine Wagenlänge.
+Shion (muede, halbnah): Einer der beiden schrieb einen Satz auf seinen Fahrschein, kurz bevor alles weg war, und gab ihn mir. „Für sie. Falls sie je einsteigt.“
+Shion (verlegen, blick weg, nah): Das ist gegen die Vorschrift. Ich habe ihn trotzdem weitergegeben.
+Mira (staunen, nah, blick unten): „Hol mich ab. Gleis 3, Mitternacht.“ …
+Mira (weinen, gross): Sie haben gar nicht auf mich gewartet. Ich bin hier, um Sie abzuholen.
+@ musik romanze
+(totale) Vier Jahre lang hatte ich geglaubt, ich passe auf einen Bahnhof auf.
+? Sie steht vor mir, und der Abend wird rot.
+- Ihre Hand nehmen. -> hand | herz +1
+- „Es tut mir leid.“ -> leid | offen +1
+
+# hand
+@ Shion weg
+(nah Mira, Mira verlegen) Ich nahm ihre Hand. Sie war kalt vom Wind, und sie passte.
+Mira (verliebt, gross): Ah. … Das wusste die Hand also noch.
+-> dach
+
+# leid
+@ Shion weg
+Ich: Es tut mir leid. Ich weiß nicht, wofür genau. Aber es fühlt sich nach viel an.
+Mira (laecheln, gross): Dann finden Sie es heraus. Und dann sagen Sie es noch einmal.
+-> dach
+
+# dach: Eintausendvierhunderteinundsechzig
+@ dach, abend, klar, look kino, luft aus, musik nacht, atmo wind
+@ alle weg
+(ort) Die alte Schule steht seit Jahren leer. Das Dach ist trotzdem nie abgeschlossen. Dafür sorgt jemand.
+@ Toma zaun
+(ruecken Toma) Toma war schon da. Er hatte drei Becher Kaffee dabei. Drei, nicht zwei.
+Toma (laecheln, halbnah): Einmal schwarz. Einmal mit viel zu viel Milch. … Hallo, Mira.
+@ Mira links, Toma rechts
+Mira (staunen, nah): Sie kennen mich ja doch.
+Toma (weinen, gross): Du hast mir beigebracht, wie man ohne Hände Fahrrad fährt. Ich hab heute noch die Narbe.
+Toma (seufzen, muede, profil): Okay. Erster Satz. Vier Jahre geübt.
+Toma (ernst, nah, blick kamera): Ich war dabei, in der Nacht damals. Ich hab dich zum Bahnhof gefahren. Auf dem Gepäckträger. Im Regen.
+Ich: Und ich kam neun Minuten zu spät.
+Toma (traurig, gross): Nein. Du warst pünktlich.
+(himmel, ton herz) Unten in der Stadt gingen die Lichter an, eins nach dem anderen.
+Toma (traurig, halbnah): Du hast neun Minuten auf der Treppe gestanden. Ich hab dich gesehen. Sie wollte in die Stadt, ihr hattet gestritten, und du hast den richtigen Satz gesucht.
+= Toma: Dann bist du gerannt. Da war der Zug weg.
+(schwarz) Nicht zu spät. Zu feige. Der Unterschied beträgt neun Minuten.
+Mira (traurig, blick unten, profil): …
+Ich: Warum hast du mir das nie erzählt?
+@ musik trauer
+Toma (wut, ruft, halbnah): Hab ich doch! Jeden Abend! Auf jedem verdammten Becher!
+Toma (weinen, gross): Die Flunder. Herr Tanaka. Der Tag, an dem ihr die Schulkatze zur Direktorin ernannt habt. Eintausendvierhunderteinundsechzig Abende lang.
+Toma (traurig, nah): Shion sagt, wer es nur erzählt bekommt, erinnert sich nicht. Er glaubt es bloß. Ich wollte nicht, dass du mir glaubst. Ich wollte, dass du fragst.
+(zweier Toma) Und ich hatte immer nur gelacht.
+Mira (weinen, nah): Du hast dich für uns erinnert. Die ganze Zeit. Ganz allein.
+Toma (verlegen, haar, halbnah): Einer musste ja. Und der Kaffee war eh bezahlt.
+(halbtotal Toma) Aus seiner Hosentasche ragte die Ecke von dickem Papier. Eine Lochung in Form eines Sterns.
+Ich: Du hast auch einen Fahrschein.
+Toma (traurig, blick weg, profil): Seit drei Jahren. Mein Vater hat angerufen, an einem Dienstag. Ich hab ihn weggedrückt. „Bin grad unterwegs, ich ruf zurück.“
+Toma (weinen, gross): Abends war niemand mehr da, den ich zurückrufen konnte.
+Mira (traurig, nah): Und du bist nie eingestiegen.
+Toma (laecheln, achsel, halbnah): Man vergisst doch, warum. Und wenn ich vergesse, weiß keiner mehr von euch.
+? Toma wischt sich über das Gesicht und tut, als wäre es der Wind.
+- „Danke. Für jeden Becher.“ -> danke | toma +1
+- „Du hättest es mir sagen müssen.“ -> vorwurf
+
+# danke
+Ich: Danke. Für jeden einzelnen. Auch für die schlechten.
+Toma (weinen, nah): Es gab keine schlechten.
+Ich: Nummer achthundertzwölf.
+Toma (lachen, gross): … Okay. Einen schlechten.
+-> treppe
+
+# vorwurf
+Ich: Du hättest es mir trotzdem sagen müssen. Mit Worten. Nicht auf Pappe.
+Toma (traurig, nah): Ja. … Ja, hätte ich.
+Toma (muede, seufzen, profil): Ich stand auch auf einer Treppe. Nur länger.
+-> treppe
+
+# treppe: Dreiundzwanzig Uhr vierzig
+@ strasse, nacht, klar, look kino, musik nacht, atmo stadt
+@ alle weg
+(ort) Dreiundzwanzig Uhr vierzig. Die Stadt schlief. Nur der Automat war noch wach.
+@ Mira laterne
+(ruecken Mira) Toma fuhr voraus. Mira ging neben mir und sah geradeaus.
+Mira (ernst, profil): Neun Minuten auf einer Treppe. Woran denkt man da?
+? Woran denkt man da?
+- „An eine Ausrede.“ -> ausrede | offen +1
+- „Ich erinnere mich nicht.“ -> bequem
+
+# ausrede
+Ich: An eine Ausrede. Eine, bei der ich recht behalte. Ich hatte Angst, dass du gehst. Und noch mehr, dass du meinetwegen bleibst und es irgendwann bereust.
+Mira (staunen, gross): … Du hast „du“ gesagt.
+Mira (weinen, nah): Ich stand am Fenster. Ich hab dich rennen sehen. Ich dachte: Wenn der Zug jetzt hält, steige ich aus.
+Mira (weinen, gross, glanz): Ich weiß das wieder. Das hat mir keiner erzählt. Ich weiß das wieder!
+-> mitternacht
+
+# bequem
+Ich: Ich erinnere mich nicht.
+Mira (laecheln, blick unten, nah): Nein. Natürlich nicht.
+(ort) Es war die Wahrheit. Es war auch die bequemste, die ich finden konnte.
+-> mitternacht
+
+# mitternacht: Gleis 3
+@ bahnsteig, nacht, klar, look kino, musik aus, atmo wind, wind 20
+@ alle weg
+(ort) Die letzte Nacht von Gleis 3. Am Zaun hing schon das Schild der Baufirma.
+@ Mira links, Toma rechts
+(totale) Wir standen am Rand des Bahnsteigs, als würde gleich jemand ein Foto machen.
+Toma (verlegen, haar, halbnah): Falls das hier schiefgeht: Mein Fahrrad gehört Mira.
+Mira (frech, nah): Ohne Hände?
+Toma (lachen, nah): Anders lass ich dich nicht drauf.
+@ zug kommt, look traum, luft funken, wind 0, atmo aus, musik geheimnis
+(ort, ton gong) Null Uhr. Der Wind hielt an. Und auf Gleis 3 gingen zum letzten Mal die Lichter an.
+@ zug da, Toma hinten, Shion rechts
+Shion (ernst, gruppe, ton schiebetuer): Letzter Halt. Neun Minuten. Ich hätte nie gedacht, dass ich das einmal sage.
+Shion (ernst, nah): Sie könnten einsteigen, alle beide. Zurück in jene Nacht, zurück auf die Treppe. Vielleicht laufen Sie diesmal schneller.
+Toma (angst, halbnah): Und wisst beide nicht mehr, warum.
+Shion (neutral, profil): Das ist der Preis. Ich mache ihn nicht. Ich kassiere ihn nur.
+Ich: Und Sie, Shion? Wen haben Sie verpasst?
+Shion (staunen, gross): …
+Shion (traurig, blick weg, nah): Das weiß ich nicht mehr. Deshalb fahre ich ja. Jemand muss es tun, und das Personal zahlt den vollen Preis.
+Mira (ernst, gross, blick kamera): Es ist deine Entscheidung. Ich hab dich gefunden. Wohin du auch willst, ich komme mit.
+? Null Uhr vier. Noch fünf Minuten.
+- Mit Mira einsteigen. -> neun
+- Stehen bleiben. -> morgenrot | wenn offen >= 3
+- Toma den Platz geben. -> anruf | wenn toma >= 1
+- Shion die Laterne abnehmen. -> laterne
+
+# neun: Zurück auf die Treppe
+Ich: Zusammen. Diesmal zusammen.
+Mira (entschlossen, gross): Zusammen.
+Toma (weinen, winken, halbtotal): Ich merk's mir! Hört ihr? Ich merk's mir!
+@ alle weg, zug geht
+(ort, ton zug) Null Uhr neun. Die Türen schlossen sich ohne ein Geräusch.
+@ wolken, nacht, klar, look traum, luft funken, musik weite, atmo weltraum
+(ort) Zwischen zwei Haltestellen gibt es keinen Boden. Nur Wolken und das Ticken der Schienen.
+@ Mira mitte
+Mira (angst, nah): Schreib es dir auf. Schnell. Bevor es weg ist.
+Ich hatte einen Kugelschreiber und kein Papier. Also schrieb ich auf meine Hand.
+Mira (traurig, fluestert, gross): Wie … wie heißt du noch mal?
+(weiss, ton glocke) Und dann war da nichts mehr, das wehtat.
+-> lauf | wenn herz >= 2
+-> kreis
+
+# kreis
+@ bahnsteig, nacht, regen, look melancholie, luft aus, musik nacht, atmo regen, wind 30
+@ alle weg
+(ort) Der Bahnhof von Hoshimi hat drei Gleise. Auf zweien hält manchmal ein Zug.
+(himmel) Seit vier Jahren sitze ich hier von acht Uhr abends bis sechs Uhr früh. Warum ich diese Stelle angenommen habe, weiß ich nicht mehr.
+@ Toma links
+Toma (laecheln, hand, halbnah): Einmal schwarz, kein Zucker.
+(nah Toma, Toma weinen) Er lächelte. Seine Augen waren rot. Der Regen, sagte er.
+(ort bank) Auf dem Becher stand: „Wusstest du schon? Diesmal war es knapp.“
+ENDE: Neun Minuten | Ihr seid zusammen eingestiegen. Toma merkt es sich.
+
+# lauf
+@ bahnsteig, nacht, regen, look kino, luft aus, musik spannung, atmo regen, wind 60
+@ alle weg
+(himmel, ton donner) Eine Treppe. Regen. Beine, die nicht wollten.
+(schwarz, ton herz) Auf meiner Hand stand ein Wort, in meiner eigenen Schrift. „Lauf.“
+(ort, tempo) Ich wusste nicht, warum. Ich lief trotzdem.
+@ zug da, Mira mitte, musik opening
+(ruecken Mira) Ganz hinten, an der letzten Tür, stand jemand mit einem cremefarbenen Schal und einem Fuß schon im Zug.
+Mira (staunen, gross): Du bist … pünktlich.
+Ich: Ich hatte eine Notiz.
+Mira (weinen, nah): Was steht drauf?
+Ich zeigte ihr meine Hand. Der Regen hatte fast alles weggewaschen. Es reichte.
+@ Toma rechts
+Toma (froh, jubeln, halbtotal): JA! JA, VERDAMMT!
+(totale) Jemand mit einem klatschnassen Fahrrad jubelte, als hätte er vier Jahre darauf gewartet. Dabei konnte er das gar nicht wissen.
+ENDE: Null Minuten | Ihr seid zusammen eingestiegen. Und du bist gelaufen.
+
+# morgenrot: Stehen bleiben
+Ich: Nein.
+Shion (staunen, nah): Nein?
+Ich: Ich stand neun Minuten auf einer Treppe, weil ich dachte, es gibt einen richtigen Satz. Es gibt keinen. Es gibt nur welche, die man sagt.
+Ich: Mira. Ich hätte sagen sollen: Fahr. Und dann hätte ich sagen sollen: Ich komme nach.
+@ musik romanze
+Mira (weinen, gross): Und ich hätte sagen sollen: Frag mich, ob ich bleibe.
+Shion (laecheln, nah): Null Uhr neun. Wissen Sie, dass Sie die Ersten sind, die einfach stehen bleiben?
+@ Shion weg, zug geht
+(ort, ton zug) Der Zug fuhr ab. Leer und hell. Eine Reihe Fenster, hinter denen niemand mehr suchte.
+@ zug fern, luft aus, look kino, musik weite, atmo wind
+(himmel) Wir redeten, bis der Himmel blass wurde. Die Erinnerungen kamen nicht. Nicht alle. Hier ein Drachen, dort ein Schirm.
+@ morgen, look sommer, atmo voegel, wind 30
+@ alle weg
+(ort) Dann ging über Gleis 3 die Sonne auf, und zum ersten Mal seit vier Jahren hatte ich Feierabend.
+@ Mira links, Toma rechts
+Toma (froh, zeigen, halbtotal): Ich hab noch eintausendvierhundertneunundfünfzig Geschichten. Wir brauchen mehr Kaffee.
+Mira (laecheln, halbnah): Dann fang von vorn an.
+@ Toma weg
+Mira (verlegen, hand, nah): Hallo. Ich bin Mira. Ich glaube, ich bin zu früh dran.
+Ich: Nein. Genau richtig.
+Mira (froh, gross, glanz): …
+ENDE: Morgenrot | Ihr seid stehen geblieben. Manche Züge muss man abfahren lassen.
+
+# anruf: Ein Dienstag
+@ Toma vorn
+Ich: Toma. Dein Fahrschein.
+Toma (schock, halbnah): Was? Nein. Nein, nein. Wenn ich einsteige, dann vergesse ich euch …
+Ich: Wir merken es uns. Diesmal sind wir dran.
+Mira (entschlossen, nah): Ein Dienstag. Dein Vater. „Ich ruf zurück.“ Ich hab es mir schon aufgeschrieben.
+Toma (weinen, gross): Ihr seid so … Kein Zucker. Vergesst das nicht, ja? Er trinkt ihn ohne Zucker.
+@ Toma weg
+Shion (laecheln, verbeugen, halbtotal): Bitte einsteigen. Der Zug fährt heute nur für Sie.
+@ alle weg, zug geht, musik aus
+(ort, ton zug) Null Uhr neun.
+@ zimmer, tag, klar, look erinnerung, luft staub, musik romanze, atmo voegel
+(ort) Ein Dienstag, drei Jahre früher. Auf dem Tisch vibriert ein Handy.
+@ Toma mitte
+Toma (genervt, nah, ton vibration): Nicht jetzt, Papa, ich bin doch grad auf dem Sprung …
+(gross Toma, Toma ernst, ton herz) Er wusste nicht, warum er innehielt. Sein Daumen wusste es.
+Toma (laecheln, halbnah): Hallo, Papa. … Nein. Nein, ich hab Zeit.
+(ort fenster) Sie redeten über das Wetter. Über eine Fahrradkette, die man ölen muss. Zweiundvierzig Minuten lang über nichts.
+Toma (weinen, profil): Ja. … Ich dich auch. Bis dann.
+@ bahnsteig, nacht, klar, look kino, luft aus, musik weite, atmo wind
+@ Mira links, Toma rechts
+(totale) Auf Gleis 3 gingen die Lichter aus. Übrig blieben wir drei und der Geruch von Kaffee.
+Toma (weinen, gross): Wieso heule ich? Mir geht's … mir geht's großartig!
+Mira (weinen, nah): Setz dich. Das ist eine lange Geschichte.
+Ich: Wir haben Kaffee.
+Toma (lachen, halbnah): Schwarz?
+(ort bank) Und dann erzählten wir sie ihm. An diesem Abend, und am nächsten, und an jedem danach.
+ENDE: Der Anruf | Toma hat zurückgerufen. Jetzt erinnert ihr euch für ihn.
+
+# laterne: Dienstübergabe
+Ich: Geben Sie mir Ihre Laterne.
+Shion (staunen, nah): Sie wissen nicht, was Sie da sagen.
+Ich: Ich sitze seit vier Jahren nachts allein an einem Gleis. Ich bin praktisch eingearbeitet.
+Shion (lachen, gross): …
+Shion (weinen, gross, blick kamera, ton glocke): Haruka. Sie hieß Haruka. Sie wartete auf mich, an einem Bahnsteig wie diesem. Ich wollte nur noch meine Schicht beenden.
+@ Shion weg
+(ort bank) Sie verschwand nicht. Sie ging einfach. Die Treppe hinauf, jeden Schritt schneller, bis sie rannte.
+@ Toma rechts
+Toma (weinen, ruft, halbnah): Du Dickkopf! Du absoluter … Und wer trinkt jetzt den Kaffee?
+Mira (traurig, gross): Ich bin gekommen, um dich abzuholen.
+Ich: Ich habe mit der neuen Leitung gesprochen. Mit mir. Eine Minute Aufenthalt ist drin. Jede Nacht.
+Mira (weinen, nah): Eine Minute.
+Ich: Pünktlich.
+@ alle weg, zug geht
+(ort, ton zug) Null Uhr neun. Ich hob die Kelle. Diesmal von der anderen Seite.
+@ wolken, nacht, klar, look traum, luft funken, musik weite, atmo weltraum
+(ort) Seitdem fahre ich. In meiner Tasche steckt ein Zettel, auf dem steht, wer ich bin. Er ist nicht in meiner Handschrift.
+@ bahnsteig, nacht, schnee, look kino, luft aus, musik romanze, atmo wind
+@ zug da, Mira links, Toma rechts
+(totale) Und jede Nacht um null Uhr, auf einem Gleis, das es nicht mehr gibt, stehen zwei Leute mit drei Bechern.
+Mira (laecheln, hand, halbnah): Hallo. Ich bin Mira. Du kennst mich.
+Ich: Steht auf meinem Zettel. … Du bist pünktlich.
+Toma (froh, winken, halbtotal): Einmal schwarz, kein Zucker!
+Mira (froh, gross): Noch vierzig Sekunden. Erzähl mir was.
+ENDE: Dienstübergabe | Der Zug fährt weiter. Eine Minute gehört euch.

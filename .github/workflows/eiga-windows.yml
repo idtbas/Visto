@@ -1,0 +1,43 @@
+# Baut Eiga Atelier auf einem echten Windows, richtet es ein, bedient es und entfernt es wieder.
+# Laeuft nur, wenn sich eiga/windows/test/lauf.txt oder diese Datei aendert. Es wird nichts veroeffentlicht.
+name: Eiga fuer Windows pruefen
+on:
+  push:
+    branches: [claude/determined-einstein-8ygbyi]
+    paths: ['eiga/windows/test/lauf.txt', '.github/workflows/eiga-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: eiga-windows
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: eiga/windows
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Modelldaten auspacken
+        shell: cmd
+        run: |
+          copy /b daten.tar.xz.* daten.tar.xz
+          7z x -y daten.tar.xz
+          7z x -y daten.tar
+      - run: npm ci
+      - run: node bau.mjs
+      - name: NSIS finden
+        shell: pwsh
+        run: |
+          $p = 'C:\Program Files (x86)\NSIS\makensis.exe'
+          if (-not (Test-Path $p)) { choco install nsis -y --no-progress | Select-Object -Last 3 }
+          "MAKENSIS=$p" >> $env:GITHUB_ENV
+      - run: node paket.mjs setup schnell
+      - name: Bedienen
+        run: node test/windows.cjs

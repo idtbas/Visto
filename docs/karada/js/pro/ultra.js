@@ -1,0 +1,29 @@
+// Bildstufen „Schön“ und „Ultra“: Umgebungsverdeckung und Lichtstrahlen aus der echten Schattenkarte der Sonne.
+import * as THREE from '../three.module.min.js';
+import { GUETE } from './guete.js';
+
+const VS = 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}', V2 = (x = 0, y = 0) => new THREE.Vector2(x, y), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const TIEF = 'uniform sampler2D uZ;uniform float uNah,uFern;uniform vec2 uTan;float ent(vec2 u){float n=texture2D(uZ,u).r*2.-1.;return 2.*uNah*uFern/(uFern+uNah-n*(uFern-uNah));}vec3 ort(vec2 u,float d){return vec3((u*2.-1.)*uTan*d,-d);}float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
+export class Ultra {
+  constructor(r) {
+    this.r = r; this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.s = new THREE.Scene(); this.s.add(this.q); this.c = new THREE.Camera(); this.K = {}; const mat = (this.mat = (f, u, d) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: f, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), defines: d || {}, depthTest: false, depthWrite: false }));
+    /* weichzeichnen, ohne ueber Kanten zu laufen */
+    this.glattM = mat(`varying vec2 vU;uniform sampler2D uM;uniform vec2 uP;${TIEF}void main(){float d=ent(vU);vec4 c=texture2D(uM,vU);float w=1.;for(int i=1;i<5;i++)for(int s=0;s<2;s++){float f=float(i);vec2 u=vU+uP*(s==0?f:-f);float e=ent(u),k=exp(-f*f/10.)*max(0.,1.-abs(e-d)/(.03*d+.02));c+=texture2D(uM,u)*k;w+=k;}gl_FragColor=c/w;}`, { uM: null, uP: V2(), uZ: null, uNah: .1, uFern: 100, uTan: V2(1, 1) });
+  }
+  aoM(N) { return (this.K['a' + N] ??= this.mat(`varying vec2 vU;uniform vec2 uRes;uniform float uR;${TIEF}
+void main(){ float d=ent(vU); if(d>uFern*.6){gl_FragColor=vec4(1.,d,0.,1.);return;} vec3 P=ort(vU,d); vec2 e=1./uRes; vec3 a=ort(vU+vec2(e.x,0.),ent(vU+vec2(e.x,0.)))-P,b=P-ort(vU-vec2(e.x,0.),ent(vU-vec2(e.x,0.))),c=ort(vU+vec2(0.,e.y),ent(vU+vec2(0.,e.y)))-P,f=P-ort(vU-vec2(0.,e.y),ent(vU-vec2(0.,e.y))); vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(f.z)?c:f)); if(n.z<0.)n=-n;
+  float R=uR*mix(1.,2.2,smoothstep(3.,18.,d)),pr=min(.22,R/(uTan.y*d*2.)),w=ign(gl_FragCoord.xy)*6.2832,s=0.; for(int i=0;i<PROBEN;i++){ float t=(float(i)+.5)/float(PROBEN),g=t*float(PROBEN)*2.39996*1.0+w; vec2 u=vU+vec2(cos(g)*uTan.y/uTan.x,sin(g))*t*pr; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)continue; vec3 v=ort(u,ent(u))-P; float vv=dot(v,v),vn=dot(v,n); float k=max(R*R-vv,0.)/(R*R); s+=k*k*k*max(0.,(vn-.018-.004*d)/(sqrt(vv)+.02)); }
+  gl_FragColor=vec4(mix(1.,clamp(1.-s*2.6/float(PROBEN),0.,1.),exp(-d*.022)),d,0.,1.); }`, { uRes: V2(1, 1), uR: .45, uZ: null, uNah: .1, uFern: 100, uTan: V2(1, 1) }, { PROBEN: N })); }
+  strahlM(N) { return (this.K['s' + N] ??= this.mat(`precision highp sampler2DShadow;varying vec2 vU;uniform sampler2DShadow uSM;uniform mat4 uSMat,uInv;uniform vec3 uCam,uSun;uniform float uWeit,uT;${TIEF}
+void main(){ float d=min(ent(vU),uWeit); vec3 v=(uInv*vec4(ort(vU,1.),0.)).xyz; float j=fract(ign(gl_FragCoord.xy)+uT),s=0.,w=0.; for(int i=0;i<PROBEN;i++){ float t=(float(i)+j)/float(PROBEN); t*=t; /* nah am Betrachter dichter */ vec3 q=uCam+v*(t*d); vec4 h=uSMat*vec4(q,1.); vec3 p=h.xyz*.5+.5; float k=2.*(float(i)+j)/float(PROBEN)*d/float(PROBEN)*exp(-max(q.y,0.)*.10); w+=k; if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z>=1.)continue; s+=k*texture(uSM,vec3(p.xy,p.z-.0008)); }
+  float c=dot(normalize(v),uSun),g=.62; float ph=(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)*.30+.28; gl_FragColor=vec4(s*ph,ent(vU),0.,1.); }`, { uSM: null, uSMat: new THREE.Matrix4(), uInv: new THREE.Matrix4(), uCam: V3(), uSun: V3(0, 1, 0), uWeit: 24, uT: 0, uZ: null, uNah: .1, uFern: 100, uTan: V2(1, 1) }, { PROBEN: N })); }
+  groesse(w, h) { if (w === this.w && h === this.h) return; for (const t of this.alle || []) t.dispose(); this.w = w; this.h = h; const rt = (k, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k)), { depthBuffer: false, ...o }); t.texture.generateMipmaps = false; return t; }, H = { type: THREE.HalfFloatType }; const N = { ...H, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; this.a = [rt(.5, N), rt(.5, N)]; this.b = [rt(.5, N), rt(.5, N)]; this.alle = [...this.a, ...this.b]; }
+  lauf(m, z) { this.q.material = m; this.r.setRenderTarget(z); this.r.render(this.s, this.c); }
+  /** haupt: Bild mit Tiefe; W: Werte der Welt; o: { ao, strahl (Staerken), weit } -> { ao, strahl } Texturen oder null */
+  rechne(haupt, cam, W, o, t) {
+    const w = haupt.width, h = haupt.height; this.groesse(w, h); const ty = Math.tan(cam.fov * Math.PI / 360), S = (m, q) => { const all = { uZ: haupt.depthTexture, uNah: cam.near, uFern: cam.far, uTan: [ty * cam.aspect, ty], ...q }; for (const k in all) { const u = m.uniforms[k]; if (!u) continue; if (Array.isArray(all[k])) u.value.set(...all[k]); else if (u.value?.copy && all[k]?.isVector3 | all[k]?.isMatrix4) u.value.copy(all[k]); else u.value = all[k]; } return m; }, hw = this.a[0].width, hh = this.a[0].height, E = { ao: null, strahl: null };
+    if (GUETE.ao && o.ao > .01) { this.lauf(S(this.aoM(GUETE.ao), { uRes: [w, h] }), this.a[0]); this.lauf(S(this.glattM, { uM: this.a[0].texture, uP: [1.4 / hw, 0] }), this.a[1]); this.lauf(S(this.glattM, { uM: this.a[1].texture, uP: [0, 1.4 / hh] }), this.a[0]); E.ao = this.a[0].texture; }
+    if (GUETE.strahl && o.strahl > .01 && W.uSOn.value > .5) { this.lauf(S(this.strahlM(GUETE.strahl), { uSM: W.uSM.value, uSMat: W.uSMat.value, uInv: cam.matrixWorld, uCam: cam.position, uSun: W.uSun.value, uWeit: o.weit || 24, uT: 0 * t }), this.b[0]); this.lauf(S(this.glattM, { uM: this.b[0].texture, uP: [1.6 / hw, 0] }), this.b[1]); this.lauf(S(this.glattM, { uM: this.b[1].texture, uP: [0, 1.6 / hh] }), this.b[0]); E.strahl = this.b[0].texture; }
+    return E;
+  }
+}

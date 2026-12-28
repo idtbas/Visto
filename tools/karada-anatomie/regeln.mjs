@@ -1,0 +1,3 @@
+// Pruefung gegen die Koerperregeln aus der App
+import { RULES, ABS } from '../../docs/karada/js/messen.js'; export { RULES, ABS };
+export function check(m, m0, b) { const o = []; for (const [n, a, c, lo, hi] of RULES) { const r = c ? m[a] / m[c] / (m0[a] / m0[c]) : m[a] / m0[a]; if (!(r >= lo - .001)) o.push([n, -1, r]); else if (r > hi + .001) o.push([n, 1, r]); } for (const [n, a, lo, hi] of ABS[b]) { if (!(m[a] >= Math.min(lo, m0[a]) - .0005)) o.push([n, -1, m[a]]); else if (m[a] > Math.max(hi, m0[a]) + .0005) o.push([n, 1, m[a]]); } if (m.luecke < Math.min(-.0015, m0.luecke) - .0002) o.push(['Beine getrennt', -1, m.luecke]); return o; }

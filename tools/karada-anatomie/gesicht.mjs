@@ -1,0 +1,6 @@
+// Gesichtsmasse und Pruefung gegen die Regeln aus der App
+import { pres, SLIDERS } from './anat.mjs'; import { FR, FA, faceMeasure } from '../../docs/karada/js/messen.js'; export { FR, FA };
+export const FB = SLIDERS.filter((s) => ['gesicht', 'augen'].includes(s.group) && !['blush', 'lipA', 'ear', 'pupil', 'lid'].includes(s.id)), FIX = ['fat', 'mass', 'chibi'];
+export const face = (b, v) => faceMeasure(pres[b], v);
+/** m0: unverformtes Gesicht dieses Typs, m1: dasselbe mit Fuelle, Masse und Chibi der Figur */
+export const checkF = (m, m0, m1 = m0) => { const o = []; for (const [n, a, c, lo, hi] of FR) { const r = m[a] / m[c] / (m0[a] / m0[c]), y = m1[a] / m1[c] / (m0[a] / m0[c]); if (!(r >= Math.min(lo, y) - .001)) o.push([n, -1, r]); else if (r > Math.max(hi, y) + .001) o.push([n, 1, r]); } for (const [n, a, c, lo, hi] of FA) { const r = m[a] / m[c], z = m0[a] / m0[c], y = m1[a] / m1[c]; if (!(r >= Math.min(lo, z, y) - .001)) o.push([n, -1, r]); else if (r > Math.max(hi, z, y) + .001) o.push([n, 1, r]); } if (m.falten > Math.max(m0.falten + 1, m1.falten)) o.push(['Falten im Netz', 1, m.falten]); if (Math.abs(m.irisX - m0.irisX) > .0035 || Math.abs(m.irisY - m0.irisY) > .004) o.push(['Blick schief', 1, m.irisX - m0.irisX]); return o; };
