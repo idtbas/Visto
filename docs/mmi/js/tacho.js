@@ -26,7 +26,7 @@ export function mountTacho(root, themed) {
 
   // ---- Bereitschaft: Ringe, bis das Spiel sendet; endet die Fahrt, geht der Tacho nach einer Weile wieder aus ----
   let demo = false, T; patch({ 'sim.ign': get('link.st') === 'spiel' }); on('link.st', () => { clearTimeout(T); if (get('link.st') === 'spiel') { demo = false; return; } if (!demo) T = setTimeout(() => set('sim.ign', false), 45000); }, false);
-  const wait = h('div.twait', linkChip(), h('p', ios && !app ? 'Randlos wie im Auto: in Safari „Teilen“, dann „Zum Home-Bildschirm“. Der Code bleibt darin gespeichert.' : 'Antippen zeigt den Tacho auch ohne Spiel.')); turn.append(wait);
+  const hint = h('p.thi'), wait = h('div.twait', linkChip(), hint, h('p', ios && !app ? 'Randlos wie im Auto: in Safari „Teilen“, dann „Zum Home-Bildschirm“. Der Code bleibt darin gespeichert.' : 'Antippen zeigt den Tacho auch ohne Spiel.')); turn.append(wait); bind('link.hint', () => { hint.textContent = get('link.hint'); wait.classList.toggle('hi', !!get('link.hint')); });
   bind(['sim.ign', 'link.st'], () => { wait.classList.toggle('on', !get('sim.ign') || get('link.st') !== 'spiel' && !demo); wait.classList.toggle('kl', get('sim.ign')); });
   tap(wrap.querySelector('.voff'), () => { if (get('sim.ign')) return; demo = true; patch({ 'sim.ign': true }); });
 

@@ -3,6 +3,7 @@
 import { Peer } from '../vendor/peerjs.module.js';
 import { renderSVG } from '../vendor/uqr.module.js';
 import { peerId, newCode, pretty } from './code.js';
+import { relaisPC, kannRelais } from './relais.js';
 
 const LS = 'mmi-code', site = new URL('../', import.meta.url).href;
 let code = localStorage.getItem(LS); if (!/^[A-Z]{8}$/.test(code || '')) localStorage.setItem(LS, code = newCode());
@@ -15,10 +16,12 @@ const $ = s => document.querySelector(s), say = (id, cls, t) => { const e = $(id
 $('.c').textContent = pretty(code); $('.q').innerHTML = renderSVG(`${site}?display=tacho&pc=${code}`, { border: 1 }); $('button').onclick = () => { if (confirm('Neuer Code? Bereits verbundene Geräte brauchen ihn dann auch.')) { localStorage.removeItem(LS); location.reload(); } };
 
 // ---------- Vermittlung: Peer mit fester Kennung, haelt sich selbst am Leben ----------
-let peer = null, tryAt = 0, why = ''; const conns = new Set();
+let peer = null, tryAt = 0, why = '', ruf = -1e9; const conns = new Set();
+let relais = null; if (kannRelais()) relaisPC(code, () => show()).then(r => { relais = r; r.takt(); }).catch(() => {}); // Umweg, falls die Netze keinen direkten Weg erlauben
+const neu = {}; let raus = 0; const um = b => { neu[b.length === 88 ? 'm' : 'o'] = b; const n = performance.now(); if (relais && n - raus > 45) { raus = n; relais.daten(Object.values(neu)); delete neu.m; delete neu.o; } };
 function open() {
   peer = new Peer(peerId(code), { debug: 0 }); peer.on('open', () => { why = ''; });
-  peer.on('connection', c => { c.on('open', () => { conns.add(c); show(); }); const weg = () => { conns.delete(c); show(); }; c.on('close', weg); c.on('error', weg); });
+  peer.on('connection', c => { ruf = performance.now(); c.on('open', () => { conns.add(c); show(); }); const weg = () => { conns.delete(c); show(); }; c.on('close', weg); c.on('error', weg); });
   peer.on('error', e => { why = e.type === 'unavailable-id' ? 'Der Code ist noch von der letzten Sitzung belegt, einen Moment bitte' : e.type === 'browser-incompatible' ? 'Dieser Browser kann keine Direktverbindung, bitte Edge oder Chrome nehmen' : 'Vermittlungsdienst nicht erreichbar, neuer Versuch läuft'; });
 }
 function keep() { const now = Date.now(); if (now < tryAt) return; if (!peer || peer.destroyed) { tryAt = now + 5000; open(); } else if (peer.disconnected) { tryAt = now + 4000; peer.reconnect(); } else try { peer.socket.send({ type: 'HEARTBEAT' }); tryAt = now + 4000; } catch { /* naechster Takt */ } }
@@ -26,11 +29,11 @@ function keep() { const now = Date.now(); if (now < tryAt) return; if (!peer || 
 // ---------- Strom vom Skript ----------
 let gauge = -1e9, move = -1e9, alive = -1e9; const all = m => { for (const c of conns) { const d = c.dataChannel; if (c.open && d && d.bufferedAmount < 16384) c.send(m); } };
 const es = new EventSource('/strom');
-es.onmessage = e => { const s = atob(e.data), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); if (b.length === 88) move = performance.now(); else gauge = performance.now(); all(b); };
-es.addEventListener('takt', () => { alive = performance.now(); keep(); all('{"h":1}'); show(); }); // der Takt kommt vom Skript, laeuft also auch im Hintergrund weiter
+es.onmessage = e => { const s = atob(e.data), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); if (b.length === 88) move = performance.now(); else gauge = performance.now(); all(b); um(b); };
+es.addEventListener('takt', () => { alive = performance.now(); keep(); all('{"h":1}'); relais?.takt(); show(); }); // der Takt kommt vom Skript, laeuft also auch im Hintergrund weiter
 function show() {
   const n = performance.now(), g = n - gauge < 2500, m = n - move < 2500, live = n - alive < 4000;
   if (!live) say('#s1', 'los', 'Das PowerShell-Fenster antwortet nicht. Bitte das Skript neu starten.'); else if (g) say('#s1', 'ok', m ? 'sendet Fahrdaten (OutGauge und MotionSim)' : 'sendet Fahrdaten. Mit MotionSim kommen Querkräfte und Lenkung dazu.'); else if (m) say('#s1', 'los', 'MotionSim kommt an, aber OutGauge fehlt noch'); else say('#s1', '', 'noch keine Daten. Im Spiel in den Optionen unter „Protokolle“ OutGauge und MotionSim einschalten, IP 127.0.0.1, Port 4444, dann losfahren.');
-  const k = [...conns].filter(c => c.open).length; if (k) say('#s2', 'ok', k > 1 ? k + ' Geräte verbunden' : 'verbunden'); else say('#s2', why ? 'los' : '', why || (peer?.open ? 'wartet auf Handy oder Tablet' : 'Vermittlung wird aufgebaut'));
+  const k = [...conns].filter(c => c.open).length, u = relais?.zahl() || 0; if (k + u) say('#s2', 'ok', (k + u > 1 ? k + u + ' Geräte verbunden' : 'verbunden') + (u ? ', über Umweg' : '')); else if (n - ruf < 20000) say('#s2', 'los', 'hat sich gemeldet, die Verbindung wird aufgebaut'); else say('#s2', why ? 'los' : '', why || (peer?.open ? 'wartet auf Handy oder Tablet' : 'Vermittlung wird aufgebaut'));
 }
-keep(); show(); setInterval(() => { show(); if (performance.now() - alive > 3000) { keep(); all('{"h":0}'); } }, 1500);
+keep(); show(); setInterval(() => { show(); if (performance.now() - alive > 3000) { keep(); all('{"h":0}'); relais?.takt(); } }, 1500);

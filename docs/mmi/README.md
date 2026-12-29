@@ -41,7 +41,8 @@ So spielt das iPad (Bildstrom vom Cloud-PC), und das Handy ist der Tacho. Ohne K
 
 - **Aus dem Spiel:** Tempo, Drehzahl, Gang, Gas, Bremse, Tank, Öl- und Wassertemperatur, Ladedruck, Blinker, Fernlicht, Parkbremse, Schaltanzeige und die Leuchten für ESC, ABS, Öldruck und Batterie, soweit das Fahrzeug sie hat. Mit MotionSim auch Querkraft und Lenkung, berechnet aus der gefahrenen Spur.
 - **Nicht aus dem Spiel:** Reichweite und Verbrauch (geschätzt), Uhrzeit, Außentemperatur und die Karte. Das Navi kennt die BeamNG-Welt nicht und fährt mit dem Tempo des Spiels über echte Straßen. Das Tempolimit bleibt deshalb ausgeblendet.
-- **Technik:** Das Skript ([beamng.txt](beamng.txt)) installiert nichts und öffnet keinen Port nach außen. Es reicht die UDP-Pakete an eine Seite unter `http://localhost:47815` weiter, die per WebRTC direkt und verschlüsselt mit Handy oder iPad spricht. Den Kontakt vermittelt der öffentliche Dienst PeerJS. Lässt ein Netz keine Direktverbindung zu, läuft der verschlüsselte Strom über dessen Relais.
+- **Technik:** Das Skript ([beamng.txt](beamng.txt)) installiert nichts und öffnet keinen Port nach außen. Es reicht die UDP-Pakete an eine Seite unter `http://localhost:47815` weiter, die per WebRTC direkt und verschlüsselt mit Handy oder iPad spricht. Den Kontakt vermittelt der öffentliche Dienst PeerJS. Lässt ein Netz keine Direktverbindung zu, springt nach wenigen Sekunden ein Umweg über öffentliche MQTT-Vermittler ein (HiveMQ, EMQX, Mosquitto). Sie sehen nur verschlüsselte Bytes (AES-GCM), der Schlüssel entsteht aus dem Code.
+- **Bleibt es bei „PC wird gesucht“,** steht nach etwa sieben Sekunden darunter, woran es liegt: Seite mit dem QR-Code geschlossen, anderer Code oder gesperrte Netze.
 - **Grenze:** Es braucht einen Cloud-PC mit eigenem Windows. Reine Spiele-Streams wie GeForce NOW lassen kein Skript neben dem Spiel zu.
 
 ## Telemetrie im Heimnetz
