@@ -2,8 +2,8 @@
 // Maße in Metern, Ursprung in Fahrzeugmitte am Boden, x nach vorn, y nach links, z nach oben
 export const KOPF = ('nz bohr hub pleuel verd de ne le da na la halbE halbA e0 e1 e2 e3 a0 a1 a2 n1 n2 n3 n4 J reib leer rot gaenge g1 g2 g3 g4 g5 g6 g7 ia rad masse luft kupp kn0 knb haft drossel einzel plV kaV anlM anlN brenn ' +
   'zischV zischD blech mech mode kabMotor offen kabine kettO kettA duesen blR0 blR1 klR0 klR1 rohrL schn1 schn2 lad1 lad2 tu0 tu1 tu2 tu3 ta0 ta1 ta2 ta3 aufl tuV llV tuA rv jl nT kompV kompO achsV achsH glatt ' +
-  'ventM kolbM steuT fedN oktan klopfR zuendV qFakt unw1 unw2 schauf lagerT wgOffen bovArt als ladeArt getrA getrH schaltZ z1 z2 z3 z4 z5 z6 z7 achsZ reifA stollA stollN kavF griff griffQ quiA quiF radJ brArt brLoch brQ brF brM brKr kuppA blockD zweirad griffA').split(' ');
-const KASTEN = KOPF.length, ORT = KASTEN + 6, ZYL = 176, ROHRE = ZYL + 80;
+  'ventM kolbM steuT fedN oktan klopfR zuendV qFakt unw1 unw2 schauf lagerT wgOffen bovArt als ladeArt getrA getrH schaltZ z1 z2 z3 z4 z5 z6 z7 achsZ reifA stollA stollN kavF griff griffQ quiA quiF radJ brArt brLoch brQ brF brM brKr kuppA blockD zweirad griffA leerF').split(' ');
+const KASTEN = KOPF.length, ORT = KASTEN + 6, ZYL = 176, ROHRE = ZYL + 80; if (ORT + 18 > ZYL) throw new Error('Bauplan: Kopf reicht in die Zylinderdaten'); // sonst überschreibt Zylinder 1 die Richtung des zweiten Endrohrs
 export const laenge = w => w.reduce((s, p, i) => i ? s + Math.hypot(...p.map((v, k) => v - w[i-1][k])) : 0, 0);
 
 export class Bau {
@@ -34,7 +34,7 @@ export class Bau {
   }
 }
 // Werte für alles, was ein Motor nicht eigens festlegt
-const TEILWERTE = { ventM: 1, kolbM: 1, steuT: 0, fedN: 99999, oktan: 98, klopfR: 1, zuendV: 0, qFakt: 1, schauf: 6, lagerT: 0, wgOffen: 0, bovArt: 1, als: 0, ladeArt: 0, getrA: 1, getrH: 0, schaltZ: 1, z1: 13, z2: 18, z3: 23, z4: 27, z5: 31, z6: 34, z7: 37,
+const TEILWERTE = { leerF: 1, ventM: 1, kolbM: 1, steuT: 0, fedN: 99999, oktan: 98, klopfR: 1, zuendV: 0, qFakt: 1, schauf: 6, lagerT: 0, wgOffen: 0, bovArt: 1, als: 0, ladeArt: 0, getrA: 1, getrH: 0, schaltZ: 1, z1: 13, z2: 18, z3: 23, z4: 27, z5: 31, z6: 34, z7: 37,
   reifA: 1, stollA: .12, stollN: 68, quiA: .8, quiF: 880, brQ: .12, brKr: 9.5, kuppA: 0, blockD: 1 };
 // Freie Massenkräfte erster und zweiter Ordnung aus Kolbenmasse, Hubzapfen und Bankwinkel, in kg m (mal Winkelgeschwindigkeit zum Quadrat ergibt Newton). Gegengewichte nehmen die umlaufende Hälfte der ersten Ordnung weg
 export function unwucht(e, folge) {

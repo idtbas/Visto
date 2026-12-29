@@ -1,6 +1,6 @@
 # Motoren zum Anhören
 
-Klangsimulation von neun Motoren und einem selbst gebauten im Browser. Kein Ton ist aufgenommen. Alles, was man hört, entsteht in Echtzeit aus der gerechneten Gasströmung und aus Schwingungen des Motorblocks. Einstieg ist `index.html`, ohne Bauschritt und ohne Internet. Hauptgerät ist ein Tablet im Querformat mit Kopfhörern.
+Motorenwerkstatt im Browser: neun fertige Motoren, acht Vorlagen und beliebig viele eigene. Jedes Teil von der Kurbelwelle bis zum Reifen lässt sich ändern, in 3D ansehen und anhören. Kein Ton der Simulation ist aufgenommen. Alles, was man hört, entsteht in Echtzeit aus der gerechneten Gasströmung und aus Schwingungen der Bauteile. Einstieg ist `index.html`, ohne Bauschritt und ohne Internet. Hauptgerät ist ein Tablet im Querformat mit Kopfhörern.
 
 ## Die Motoren
 
@@ -15,9 +15,30 @@ Klangsimulation von neun Motoren und einem selbst gebauten im Browser. Kein Ton 
 | Fünfzylinder Turbo, 2,5 l | Audi 2.5 TFSI | 489 / 480 Nm | 306 / 294 kW |
 | Superbike, Reihenvierer, 1,0 l | BMW S 1000 RR | 120 / 113 Nm | 159 / 154 kW |
 | Cruiser V2, 1,87 l | Harley-Davidson 114 | 161 / 155 Nm | 70 / 69 kW |
-| Eigenbau | keines | 1 bis 12 Zylinder, Reihe, V oder Boxer | |
+| Eigenbau | keines | 1 bis 16 Zylinder; Reihe, V, Boxer oder W | |
 
 Alle laufen auf demselben Rechenkern. Ein Motor besteht nur aus Daten in `js/motoren.js`: Maße, Zündfolgen, Ventile, Ansaugung, Krümmer und Abgasanlagen.
+
+## Die Werkstatt
+
+Bild und Ton lesen dieselben Zahlen. Wer den Hub verstellt, bekommt längere Kurbelzapfen im Bild, andere Kräfte im Triebwerk und einen anderen Klang.
+
+| Aufgabe | Datei |
+|---|---|
+| Alle Teile mit Grenzen, Einheiten und Kurztexten; aus Änderungen wird ein vollständiger Motor | `js/baukasten.js` |
+| Acht fertige Umbauten (Formel-V10, Dragster-V8, Rallye-Fünfer, V16, VR6, Big-Bang-Vierer, Bulldog, Kreischer) | `js/vorlagen.js` |
+| Stückliste, Regler, eigene Garage, Leistungskurve | `js/bauseite.js` |
+| Leistungsprüfstand: fährt den umgebauten Motor im Hintergrund durch das Drehzahlband | `js/kurve.js` |
+| Grundkörper: Rohre, Zahnräder, Nocken, Schaufelräder, Federn, Speichen | `js/geo.js` |
+| Baugruppen aus den Maßen des Motors: Kurbeltrieb, Ventiltrieb, Lader, Krümmer, Getriebe, Räder, Bremsen, Hülle des Wagens | `js/teile3d.js` |
+| Szene, Licht, Kamera, Zerlegen, Glühen, Zeitlupe | `js/werkstatt.js` |
+| Klopfton eines angetippten Teils aus den Eigentönen eines freien Balkens | `js/klopfen.js` |
+
+- **Ohne Unterbrechung:** Bleiben die Rohre gleich, übernimmt der laufende Motor neue Zahlen zwischen zwei Rechenschritten (`zahlen` in `kern/motor.c`). Andere Rohre brauchen ein neues Netz, dann wird der Ton kurz aus- und wieder eingeblendet.
+- **Einzeln hören:** Jede Baugruppe lässt sich allein anhören. Das Mikrofon wandert dazu ans Teil und danach zurück.
+- **Vereinfacht:** Die Nockenwellen liegen bei jedem Motor oben, auch beim Cruiser und beim Dragster. Die Karosserie ist nur eine Hülle. Halter, Schläuche und Schrauben sind Zutat des Bildes und haben keinen Einfluss auf den Ton.
+
+3D-Darstellung mit [three.js](https://threejs.org) (MIT, Lizenz in `lib/LICENSE-three.txt`), unverändert mitgeliefert.
 
 ## Was gerechnet wird
 
@@ -57,7 +78,7 @@ Umschalter „Original“: `js/original.js` spielt fertige Hörproben aus `ton/`
 
 - **Veröffentlicht:** Hubraum, Bohrung, Hub, Verdichtung, Zylinderwinkel, Zündfolge, Drehmoment, Leistung und Höchstdrehzahl der Vorbilder.
 - **Angenommen:** Rohrlängen und Durchmesser, Steuerzeiten, Dämpferfüllung, Laderkennfeld, Schwungmassen, der Körperschall des Blocks und die Pegel der Nebengeräusche. Sie liegen in üblicher Größe, sind aber an keinem Fahrzeug gemessen. Steuerzeiten, Rohrmaße und Reibung wurden so abgestimmt, dass die Drehmomentkurve zum Vorbild passt.
-- **Eigenbau:** Steuerzeiten, Ventile und Rohre folgen aus Faustregeln.
+- **Eigenbau:** Steuerzeiten, Ventile und Rohre folgen aus Faustregeln, solange man sie nicht selbst einstellt.
 - **Abgleich:** Geprüft wurden Drehmoment, Leistung, Leerlauf, Fahrleistungen, Pegel und Spektren. Ein Vergleich mit Aufnahmen echter Fahrzeuge fehlt.
 
 Es ist kein Abbild bestimmter Fahrzeuge und keine Software der genannten Hersteller.
@@ -65,10 +86,10 @@ Es ist kein Abbild bestimmter Fahrzeuge und keine Software der genannten Herstel
 ## Prüfen
 
 ```
-node pruefen/motor.mjs                    # alles, etwa sechs Minuten
-node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: farbe, ruhe, leben, umbau, lader, fahrt, spiel, eigenbau, mikrofon
+node pruefen/motor.mjs                    # alles, etwa acht Minuten
+node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: farbe, ruhe, leben, umbau, lader, fahrt, spiel, baukasten, regler, mikrofon
 node pruefen/motor.mjs leben v6,r4        # nur einzelne Motoren
-node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: motoren, spielen, umbau, original
+node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: teile, motoren, spielen, umbau, werkstatt, vorlagen, original
 ```
 
 ## Quellen

@@ -1,30 +1,42 @@
-import { Klang, lade } from './klang.js';
+import { Klang, lade, NR } from './klang.js';
 import { Bild, umriss } from './bild.js';
-import { MOTOREN, EIGEN, FORMEN, eigenbau } from './motoren.js';
+import { MOTOREN } from './motoren.js';
+import { TEILE, stamm, serienwerte, umbau } from './baukasten.js';
+import { VORLAGEN } from './vorlagen.js';
+import { Bauseite } from './bauseite.js';
 import { plane } from './bauplan.js';
 import { bahn, ORTE, MEILE } from './strecke.js';
 import { zylinderBild } from './zylinder.js';
 import { Orgel, LIEDER } from './orgel.js';
 import { Original, ORIGINALE } from './original.js';
 const $ = id => document.getElementById(id), zahl = (x, n = 0) => (+x).toFixed(n).replace('.', ',').replace('-', '−'), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
-const motor = () => S.motor === 'eigen' ? eigenbau(S.bau) : MOTOREN.find(m => m.id === S.motor);
+// S.motor ist ein Serienmotor, 'eigen' oder ein Motor aus der eigenen Garage; S.um hält je Motor nur die Abweichungen von der Serie
+const basis = (id = S.motor) => S.meine[id]?.stamm || id, um = () => S.um[S.motor] || {}, VON = Object.fromEntries(TEILE.map(t => [t.k, t]));
+const motor = () => { const x = umbau(basis(), um(), S), m = S.meine[S.motor]; return m ? { ...x, name: m.name } : x; };
 // Einstellungen, die zu einem Motor gehören
-const serie = e => ({ kurbel: 0, klappe: 0, wolle: .10, kruemmer: 1, knall: .35, kat: 1, x: 0, anlage: 0, faecher: 0, weite: 1, kerzen: 0, ausfall: 0, grenze: e.daten.rot, hart: 0, pruefN: Math.round(e.daten.rot*.42/50)*50, aufl: e.serie?.aufl || 0, druck: e.serie?.druck || .6, ventil: 0 });
-const KERNW = { gas: 0, bremse: 0, an: 0, modus: 0, gang: 0, ort: 0, raum: 0, zeit: 1, wirbel: 3, mx: -4.3, my: .4, mz: 1.15, dreh: 0, typ: 0, auto: 1, pegel: 125, strasse: 0, stumm: 0, bahn: 0, fahrer: 1, orgel: 0, ...serie(MOTOREN[0]) };
+const serie = e => ({ kurbel: 0, klappe: 0, wolle: .10, kruemmer: 1, knall: .35, kat: 1, x: 0, anlage: 0, faecher: 0, weite: 1, kerzen: 0, ausfall: 0, grenze: e.daten.rot, hart: 0, pruefN: Math.round(e.daten.rot*.42/50)*50, aufl: e.serie?.aufl || 0, druck: e.serie?.druck || .6, ventil: 0, lachgas: 0, pressluft: 0 });
+const KERNW = { gas: 0, bremse: 0, an: 0, modus: 0, gang: 0, ort: 0, raum: 0, zeit: 1, wirbel: 3, mx: -4.3, my: .4, mz: 1.15, dreh: 0, typ: 0, auto: 1, pegel: 125, strasse: 0, stumm: 0, bahn: 0, fahrer: 1, orgel: 0, belag: 0, solo: 0, schlupf: 0, ...serie(MOTOREN[0]) };
 let alt = {}; try { alt = JSON.parse(localStorage.getItem('achtzylinder')) || {}; } catch {}
 const hot = await Promise.race([new Promise(f => window.claude?.hot?.ready ? window.claude.hot.ready(f) : f(window.claude?.hot?.data)), new Promise(f => setTimeout(f, 1200))]) || {};
-const FASSUNG = 5, gilt = x => x?.fassung === FASSUNG ? x : {}; // ältere gemerkte Einstellungen passen nicht zum neuen Kern
-const S = Object.assign({ ...KERNW, motor: 'v8', je: {}, bau: { ...EIGEN }, best: {}, zoom: 'wagen', reiter: 'mikro', fein: -1, quelle: 'original', szene: 0 }, gilt(alt), gilt(hot.S), { fassung: FASSUNG }, { gas: 0, bremse: 0, an: 0, zeit: 1, orgel: 0 });
+const FASSUNG = 6, gilt = x => x?.fassung === FASSUNG ? x : x?.best ? { best: x.best } : {}; // ältere gemerkte Einstellungen passen nicht zum neuen Kern
+const S = Object.assign({ ...KERNW, motor: 'v8', je: {}, um: {}, meine: {}, best: {}, zoom: 'wagen', reiter: 'mikro', gruppe: '', huelle: 'glas', fein: -1, quelle: 'bauen', szene: 0 }, gilt(alt), gilt(hot.S), { fassung: FASSUNG }, { gas: 0, bremse: 0, an: 0, zeit: 1, orgel: 0, solo: 0, lachgas: 0, pressluft: 0 }, alt.vor || {}, { vor: null });
 if (S.bahn) Object.assign(S, { bahn: 0, strasse: 0, mx: -4.3, my: .4, mz: 1.15, dreh: 0 });
 const merke = () => { try { localStorage.setItem('achtzylinder', JSON.stringify(S)); } catch {} }; window.claude?.hot?.snapshot?.(() => ({ S }));
 let e = motor(), P = plane(e, S);
-const paket = () => ({ id: S.motor === 'eigen' ? 'eigen' + e.zyl.n : S.motor, plan: P.plan, bahn: bahn(e.art === 'rad' ? 1.22 : 1.12), n: e.daten.rot });
-const klang = new Klang(Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]])), paket(), () => { P = plane(e, S); return paket(); }), bild = new Bild($('bild'), S, e, P); klang.fein = S.fein; window.__v8 = { S, klang, bild, get P() { return P; }, get e() { return e; }, get info() { return info; } };
-function setze(neu) { Object.assign(S, neu); const vor = P; klang.setze(Object.fromEntries(Object.entries(neu).filter(([k]) => k in KERNW || k === 'bau'))); if (P !== vor && !laeuft) bild.baue(e, P); bild.neu = true; zeige(); merke(); }
+const paket = () => ({ id: basis() + '/' + e.zyl.n, plan: P.plan, bahn: bahn(e.art === 'rad' ? 1.22 : 1.12), n: e.daten.rot });
+const klang = new Klang(Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]])), paket(), () => { e = motor(); P = plane(e, S); return paket(); }), bild = new Bild($('bild'), S, e, P); klang.fein = S.fein; window.__v8 = { S, klang, bild, get P() { return P; }, get e() { return e; }, get info() { return info; } };
+function setze(neu) { Object.assign(S, neu); const vor = P; klang.setze(Object.fromEntries(Object.entries(neu).filter(([k]) => k in KERNW))); if (P !== vor) umgebaut(); if (Object.keys(neu).some(k => WICHTIG.has(k))) kurveAlt = true; bild.neu = true; zeige(); merke(); }
+const WICHTIG = new Set(['druck', 'lachgas', 'pressluft', 'klappe', 'ausfall', 'kerzen']); // ändern die Leistung, aber nicht die Rohre
+function umgebaut() { if (!laeuft) bild.baue(e, P); modellAlt = kurveAlt = true; }
 
 // ---------- Originale ----------
 const szenen = () => ORIGINALE[S.motor], original = () => S.quelle === 'original' && !!szenen(), datei = new Original($('oWelle'), () => zeige());
-function quelle(q) { if (q === S.quelle && (q === 'simulation' || szenen())) return; if (q === 'original') { orgelAus(); lauf = null; tritt('gas', 0); tritt('bremse', 0); if (!szenen()) { S.quelle = q; tausche('v8'); return; } if (laeuft) { setze({ an: 0 }); klang.schlafen(true); } } else { datei.halt(); if (laeuft) klang.schlafen(false); } setze({ quelle: q }); }
+function quelle(q) { // bauen, fahren oder original
+  if (q === S.quelle && (q !== 'original' || szenen())) return; const war = original();
+  if (q === 'original') { orgelAus(); lauf = null; horche(0); tritt('gas', 0); tritt('bremse', 0); if (!szenen()) { S.quelle = q; tausche(ORIGINALE[basis()] ? basis() : 'v8'); return; } if (laeuft) { setze({ an: 0 }); klang.schlafen(true); } } else if (war) { datei.halt(); if (laeuft) klang.schlafen(false); }
+  if (q === 'bauen') { if (S.bahn || S.strasse) { lauf = null; tritt('gas', 0); tritt('bremse', 0); setze({ bahn: 0, modus: 0, ...mitfahren() }); } modellAlt = kurveAlt = true; } else if (S.quelle === 'bauen') horche(0);
+  setze({ quelle: q });
+}
 
 // ---------- Auswahlen ----------
 const QUER = [[-15, 15], [-9.3, 9.3], [-4.4, 4.4], [-12, 6.8]];
@@ -42,45 +54,76 @@ const amEnde = (v, d) => { const nah = [1, 2].find(i => gleich(PLAETZE[i][1]()))
 const mitfahren = () => ({ ...PLAETZE[0][1](), strasse: 0 }), kurs = () => S.modus === 1 && S.bahn;
 const stellen = (p, z) => { klang.springe(p); setze({ ...p, zoom: z }); };
 const zeigen = [
-  wahl('quelle', ['Original', 'Simulation'], ['original', 'simulation'], quelle, q => (original() ? 'original' : 'simulation') === q),
+  wahl('quelle', ['Bauen', 'Fahren', 'Original'], ['bauen', 'fahren', 'original'], quelle, q => S.quelle === q),
   wahl('szenen', () => (szenen() || []).map(s => s[0]), () => zahlen(szenen()?.length || 0), i => setze({ szene: i }), i => S.szene === i),
-  einfach('zoom', 'zoom', () => ['Nah', S.motor === 'eigen' || e.art !== 'rad' ? 'Wagen' : 'Bike', kurs() && S.strasse ? 'Strecke' : 'Weit'], ['nah', 'wagen', 'weit']),
+  einfach('zoom', 'zoom', () => ['Nah', e.art !== 'rad' ? 'Wagen' : 'Bike', kurs() && S.strasse ? 'Strecke' : 'Weit'], ['nah', 'wagen', 'weit']),
   wahl('plaetze', PLAETZE.map(p => p[0]), PLAETZE, ([, p, z]) => { p = p(); const neu = { strasse: 0, ...p, ...(p.strasse ? { bahn: 0 } : {}), ...(p.strasse && S.raum === 2 ? { my: -3 } : p.strasse && S.raum === 3 ? { raum: 0 } : {}) }; klang.springe(neu, p.strasse && !(S.strasse && !S.bahn) ? [[6, -45], [2, 14], [4, 2]] : []); setze({ zoom: z, ...neu }); }, p => !(S.bahn && S.strasse) && gleich(p[1]())),
   einfach('typ', 'typ', ['Kunstkopf', 'Übersteuert nie', 'Studiomikrofone', 'Handy'], [0, 3, 1, 2]), einfach('auto', 'auto', ['Automatisch', 'Von Hand'], [1, 0]),
   wahl('stumm', ['Auspuff', 'Ansaugung', 'Motor', 'Reifen'], [1, 2, 4, 8], b => { const n = S.stumm ^ b; setze({ stumm: (n & 7) === 7 && (n & 8 || S.modus !== 1) ? 0 : n }); }, b => !(S.stumm & b)),
   einfach('anlage', 'anlage', () => e.anlagen.map(a => a.name), () => zahlen(e.anlagen.length), v => amEnde(v, { kat: e.anlagen[v].kat, faecher: Math.min(e.anlagen[v].fae, e.kruemmer.length - 1), ...(e.anlagen[v].einzel && S.aufl === 2 ? { aufl: 0 } : {}) })),
-  einfach('faecher', 'faecher', () => e.kruemmer.map(k => k[0]), () => zahlen(e.kruemmer.length)), einfach('kat', 'kat', ['Serie', 'Sport', 'Ohne'], [1, 2, 0]), einfach('hart', 'hart', ['Weich', 'Hart mit Knall'], [0, 1]),
+  einfach('faecher', 'faecher', () => e.kruemmer.map(k => k[0]), () => zahlen(e.kruemmer.length)), einfach('kat', 'kat', ['Serie', 'Sport', 'Ohne'], [1, 2, 0]), einfach('belag', 'belag', VON.belag.w.map(x => x[0]), VON.belag.w.map(x => x[1])), einfach('schlupf', 'schlupf', ['An', 'Aus'], [0, 1]),
+  wahl('huelle', ['Glas', 'Zu', 'Ohne'], ['glas', 'zu', 'aus'], v => { werk?.setzeHuelle(v); setze({ huelle: v }); }, v => S.huelle === v), wahl('blick', ['Motor', 'Fahrzeug'], ['motor', 'alles'], v => { werk?.blick(v); zeige(); }, v => werk ? werk.fokus === v : v === 'motor'),
   einfach('kurbel', 'kurbel', () => e.folgen.map(q => q.name), () => zahlen(e.folgen.length)), einfach('klappe', 'klappe', ['Nach Kennfeld', 'Auf', 'Zu'], [0, 1, 2]),
-  einfach('aufl', 'aufl', ['Keine', 'Kompressor', 'Turbo'], [0, 1, 2], v => v === 2 && e.anlagen[S.anlage].einzel ? amEnde(0, { anlage: 0, kat: e.anlagen[0].kat }) : {}), einfach('ventil', 'ventil', ['Abblasventil', 'Ohne, er flattert'], [0, 1]),
   einfach('raum', 'raum', ['Freies Feld', 'Häuserschlucht', 'Tunnel', 'Tiefgarage'], [0, 1, 2, 3], v => ({ ...(v && S.bahn ? { bahn: 0, ...mitfahren() } : {}), ...(!S.bahn ? { my: klemm(S.my, ...QUER[v]), mx: v === 3 ? Math.max(S.mx, -7.8) : S.mx, mz: v === 3 ? Math.min(S.mz, 2.5) : S.mz } : {}) })),
-  einfach('zeit', 'zeit', ['Echtzeit', '1/10', '1/50', '1/200'], [1, .1, .02, .005]),
+  einfach('zeit', 'zeit', ['Echtzeit', '1/10', '1/50', '1/200'], [1, .1, .02, .005]), einfach('zeit3', 'zeit', ['Echtzeit', '1/10', '1/50', '1/200'], [1, .1, .02, .005]),
   wahl('fein', ['Automatisch', 'Normal', 'Fein', 'Sehr fein', 'Maximum'], [-1, 2, 4, 5, 6], v => { if (v === S.fein) return; S.fein = klang.fein = v; if (laeuft) klang.knoten(); setze({}); }, v => S.fein === v),
   wahl('modus', ['Stand', 'Fahren', 'Prüfstand'], [0, 1, 2], v => { orgelAus(); lauf = null; setze({ modus: v, gang: 0, ...(v !== 1 && (S.strasse || S.bahn) ? { bahn: 0, ...(S.strasse ? { ...mitfahren(), zoom: 'wagen' } : {}) } : {}) }); }, v => S.modus === v),
   einfach('gaenge', 'gang', () => ['Auto', ...e.gaenge.map((_, i) => i + 1)], () => zahlen(e.gaenge.length + 1)),
-  einfach('bauform', 'form', FORMEN, [0, 1, 2]), einfach('fahrer', 'fahrer', ['Er fährt selbst', 'Ich fahre'], [1, 0]),
+  einfach('fahrer', 'fahrer', ['Er fährt selbst', 'Ich fahre'], [1, 0]),
   wahl('bahn', ['Keine', 'Rundkurs', 'Viertelmeile'], [0, 1, 2], v => { orgelAus(); lauf = rundeAb = null; zuletzt = ''; tritt('gas', 0); tritt('bremse', 0); if (!v) { stellen({ bahn: 0, ...mitfahren() }, 'wagen'); return; } const p = { modus: 1, gang: 0, raum: 0, bahn: v, strasse: 1, fahrer: v === 1 ? 1 : 0, ...(v === 1 ? ORTE : MEILE)[0][1] }; klang.springe(p, [[8, 0], [2, 0], [4, 1]]); setze({ ...p, zoom: 'weit' }); if (v === 1) anwerfen(); }, v => (kurs() || 0) === v),
   wahl('streckenort', () => ['Mitfahren', ...(S.bahn === 2 ? MEILE : ORTE).map(o => o[0])], () => [null, ...(S.bahn === 2 ? MEILE : ORTE)], o => o ? stellen({ ...o[1], strasse: 1 }, 'weit') : stellen(mitfahren(), 'wagen'), o => o ? S.strasse && gleich({ ...o[1], strasse: 1 }) : !S.strasse) ];
-{ const el = $('bauform'); el.onclick = ev => { const b = ev.target.closest('button'); if (b) bauen({ form: +b.dataset.i }); }; }
-const mm = v => zahl(v) + ' mm', regler = [['weite', v => zahl(v*100) + ' %'], ['ausfall', v => zahl(v*100) + ' %'], ['grenze', v => zahl(v) + '/min'], ['wolle', v => zahl(v/.6*100) + ' %'], ['kruemmer', v => zahl(v*100) + ' %'], ['knall', v => zahl(v*100) + ' %'], ['pegel', v => zahl(v) + ' dB'], ['pruefN', v => zahl(v) + '/min'], ['druck', v => zahl(v, 1) + ' bar']];
+const regler = [['weite', v => zahl(v*100) + ' %'], ['wolle', v => zahl(v/.6*100) + ' %'], ['kruemmer', v => zahl(v*100) + ' %'], ['pegel', v => zahl(v) + ' dB'], ['pruefN', v => zahl(v) + '/min']];
 for (const [k, t] of regler) { const el = $(k), bau = k === 'wolle' || k === 'kruemmer' || k === 'weite'; el.addEventListener('input', () => { if (bau) el.closest('label').querySelector('output').textContent = t(+el.value); else setze({ [k]: +el.value }); }); if (bau) el.addEventListener('change', () => setze({ [k]: +el.value })); }
-const BAU = [['zyl', v => zahl(v)], ['bohr', mm], ['hub', mm], ['dreh', v => zahl(v) + '/min']]; for (const [k, t] of BAU) { const el = $('b_' + k); el.addEventListener('input', () => { el.closest('label').querySelector('output').textContent = t(+el.value); }); el.addEventListener('change', () => bauen({ [k]: +el.value })); }
 $('x').addEventListener('change', ev => setze({ x: ev.target.checked ? 1 : 0 }));
 $('kerzen').onclick = ev => { const n = +ev.target.closest('button')?.dataset.n; if (n) setze({ kerzen: S.kerzen ^ (1 << (n - 1)) }); };
-$('serie').onclick = () => setze(serie(e));
+const BAUWERT = ['aufl', 'druck', 'anlage', 'kat', 'faecher', 'weite', 'kruemmer', 'wolle', 'x', 'kurbel', 'klappe', 'kerzen', 'ausfall', 'lachgas', 'pressluft'], anders = () => { if (S.um[S.motor]) return true; const s = serie(stamm(basis(), {})); return BAUWERT.some(k => S[k] !== s[k]); };
+let vorher = null; // was „Zurück auf Serie“ weggeräumt hat, für den Rückweg
+$('serie').onclick = () => { const id = S.motor, p = platzNr(), da = vorher?.id === id && !anders() ? vorher : null; vorher = da ? null : { id, um: S.um[id], S: Object.fromEntries(Object.keys(serie(e)).map(k => [k, S[k]])) }; if (da?.um) S.um[id] = da.um; else delete S.um[id]; delete S.je[id]; Object.assign(S, serie(stamm(basis(), um())), da?.S); e = motor(); einbauen(p); };
+$('ablegen').onclick = () => { let i = 1; while (S.meine['m' + i]) i++; const id = 'm' + i, gleiche = Object.values(S.meine).filter(m => m.name.startsWith(e.name)).length; S.meine[id] = { stamm: basis(), name: e.name + (gleiche ? ' Nr. ' + (gleiche + 1) : ' Umbau') }; S.um[id] = { ...um() }; delete S.um[S.motor]; delete S.je[S.motor]; S.motor = id; e = motor(); setze({}); $('eckdaten').textContent = 'Steht jetzt als „' + S.meine[id].name + '“ in der Garage.'; };
+let sicher = 0; $('loeschen').onclick = () => { const id = S.motor, z = basis(); if (!sicher) { sicher = setTimeout(() => { sicher = 0; zeige(); }, 4000); zeige(); return; } clearTimeout(sicher); sicher = 0; tausche(z).then(() => { delete S.meine[id]; delete S.um[id]; delete S.je[id]; delete S.best[id]; zeige(); merke(); }); };
+
+// ---------- Werkstatt ----------
+let werk = null, modellAlt = true, modellAb = 0, kurveAlt = true, kurveAb = 0, klopfCtx = null; const platzNr = () => PLAETZE.findIndex(p => gleich(p[1]()));
+const teileWerte = () => { const w = um(); return { ...serienwerte(basis(), w, S), ...w }; };
+async function werkstattAuf() { if (werk || werkstattAuf.los) return; werkstattAuf.los = true; $('werkText').textContent = 'Der Motor wird aufgebaut …'; try { const { Werkstatt } = await import('./werkstatt.js'); const w = new Werkstatt($('werk')); w.beiTipp = tipp; w.modus = S.huelle; werk = w; window.__v8.werk = w; modellAlt = true; $('werkText').textContent = ''; } catch (f) { $('werkText').textContent = 'Das Modell lässt sich hier nicht zeigen: ' + f.message + ' Bauen und Hören geht trotzdem.'; } }
+function modell() { const t = performance.now(); modellAlt = false; try { werk.baue(e, P, S, teileWerte()); if (!modell.da) { modell.da = true; werk.blick(S.gruppe || 'motor', true); } } catch (f) { console.error(f); $('werkText').textContent = 'Dieser Umbau lässt sich nicht zeichnen.'; } bank.takt = Math.max(110, Math.min(600, 2.5*(performance.now() - t))); }
+function tipp(g, t) { if (!S.an && !(info?.[0] > 40)) klopfen(t); if (g !== S.gruppe) bank.oeffne(g); if (!$('auf').offsetParent) return; if ($('auf').getAttribute('aria-expanded') !== 'true') $('auf').click(); }
+async function klopfen(t) { const { klopfe } = await import('./klopfen.js'); const c = klang.ctx?.state === 'running' ? klang.ctx : klopfCtx ??= new (window.AudioContext || window.webkitAudioContext)(); if (c.state !== 'running') await c.resume(); klopfe(c, t); }
+function teil(k, v, zieht = false) { // ein Teil tauschen; ohne Wert zurück auf Serie
+  const t = VON[k]; if (t.o) { setze({ [t.o]: v, ...(k === 'aufl' && v === 2 && e.anlagen[S.anlage].einzel ? amEnde(0, { anlage: 0, kat: e.anlagen[0].kat }) : {}) }); return; }
+  const w = S.um[S.motor] ??= {}; delete w[k]; if (v !== undefined) { const G = serienwerte(basis(), w, S); if (v !== G[k === 'kroepf' ? 'kroepfN' : k]) w[k] = v; } if (!Object.keys(w).length) delete S.um[S.motor];
+  const war = e.daten.rot, n = e.zyl.n, form = e.form, platz = platzNr(); e = motor(); S.anlage = Math.min(S.anlage, e.anlagen.length - 1); S.faecher = Math.min(S.faecher, e.kruemmer.length - 1); S.kurbel = Math.min(S.kurbel, e.folgen.length - 1); S.kerzen &= (1 << e.zyl.n) - 1; const D = e.daten, nach = {}; if (S.grenze === war || S.grenze > D.rot*1.04) nach.grenze = D.rot; nach.pruefN = klemm(S.pruefN, D.leer*1.2, D.rot*.95); Object.assign(S, nach);
+  if (e.zyl.n !== n || k === 'form') { einbauen(platz); return; } P = plane(e, S); if (platz >= 0 && !S.strasse && !S.solo) { const p = PLAETZE[platz][1](); if (!gleich(p)) { Object.assign(S, p); klang.springe(p); } } klang.setze(nach); klang.umbaue(paket(), zieht); umgebaut(); bild.neu = true; zeige(); merke();
+}
+const OHR = { auspuff: () => PLAETZE[1][1](), saug: () => PLAETZE[5][1](), rad: () => punkt([e.wagen.achsen[1] + .1, e.art === 'rad' ? -.6 : -1.35, .30], 90), bremse: () => punkt([e.wagen.achsen[0], e.art === 'rad' ? -.6 : -1.35, .35], 90), wagen: () => PLAETZE[3][1]() };
+function horche(nr, g, fahrt) { // ein Teil allein: Das Mikrofon geht ganz nah heran und danach wieder an seinen Platz
+  if (!nr && !S.solo) return; if (nr) { if (!S.solo) S.vor = { mx: S.mx, my: S.my, mz: S.mz, dreh: S.dreh }; const p = (nr === 9 ? PLAETZE[4][1] : OHR[g] || PLAETZE[4][1])(); klang.springe(p); setze({ solo: nr, ...p, ...(fahrt && S.modus !== 1 ? { modus: 1, gang: 0 } : {}) }); } else { const p = S.vor || {}; S.vor = null; klang.springe(p); setze({ solo: 0, ...p }); }
+}
+const bank = new Bauseite({ S, motor: () => e, basis, um, teil, solo: horche, blick: g => werk?.blick(g), zeige: () => { zeige(); merke(); } });
+let messer = null, auftrag = 0; const serienKurve = {};
+async function messen() { // Prüfstandslauf im eigenen Faden, erst der Umbau, dann einmal die Serie zum Vergleich
+  kurveAlt = false; const nr = ++auftrag, D = e.daten, von = Math.max(D.leer*1.2, D.rot*.16), feld = q => { const f = new Float32Array(48); for (const k in KERNW) if (k in NR) f[NR[k]] = +q[k]; return f; }, id = basis(), e0 = stamm(id, {}), S0 = { ...S, ...serie(e0) }, eigen = anders();
+  bank.kurven = { neu: bank.kurven.neu, alt: eigen ? serienKurve[id] : null, bis: D.rot }; if (!eigen && serienKurve[id]) { $('ergebnis').classList.remove('misst'); bank.kurve({ neu: serienKurve[id], alt: null }); return; }
+  const roh = await lade(); if (nr !== auftrag) return; if (!messer) { try { messer = new Worker(new URL('./kurve.js', import.meta.url), { type: 'module' }); messer.onerror = () => { messer = 'nein'; kurveAlt = true; }; messer.postMessage({ kern: roh }); } catch { messer = 'nein'; } }
+  const lauf = (a, melde) => messer === 'nein' ? import('./kurve.js').then(async ({ messe }) => (await messe(new WebAssembly.Module(roh), a, () => new Promise(f => setTimeout(() => f(nr !== auftrag), 4)), melde))?.punkte) : new Promise(f => { messer.onmessage = ({ data: d }) => { if (d.nr !== a.nr) return; if (d.fertig) f(nr === auftrag ? d.punkte : null); else if (nr === auftrag) melde(d.punkte); }; messer.postMessage(a); });
+  $('ergebnis').classList.add('misst'); const neu = await lauf({ nr: nr*2, plan: P.plan, ein: feld(S), von, bis: D.rot }, punkte => { if (eigen || !bank.kurven.neu) bank.kurve({ neu: punkte }); }); if (!neu || nr !== auftrag) return; bank.kurve({ neu }); if (!eigen) serienKurve[id] = neu;
+  else if (!serienKurve[id]) { const e1 = umbau(id, {}, S0), D1 = e1.daten, q = await lauf({ nr: nr*2 + 1, plan: plane(e1, S0).plan, ein: feld(S0), von: Math.max(D1.leer*1.2, D1.rot*.16), bis: D1.rot }, () => {}); if (!q || nr !== auftrag) return; serienKurve[id] = q; bank.kurve({ alt: q }); } $('ergebnis').classList.remove('misst');
+}
 $('kalt').onclick = async () => { orgelAus(); if (!laeuft) await starten(); klang.direkt([[1, 0], [3, 1]]); setze({ an: 1, modus: 0, bahn: 0, ...(S.strasse ? mitfahren() : {}) }); };
 
 // ---------- Garage ----------
-const karten = () => { $('garage').innerHTML = [...MOTOREN, eigenbau(S.bau)].map(m => `<button data-id="${m.id}" aria-pressed="${m.id === S.motor}">${umriss(m.wagen)}<b>${m.name}</b><span>${m.eigen ? 'Zylinder, Hubraum, Drehzahl: alles deins' : m.kurz}</span></button>`).join(''); };
+const karten = () => { const k = (d, u, b, t, an) => `<button ${d}${an === undefined ? '' : ` aria-pressed="${an}"`}>${u}<b>${b}</b><span>${t}</span></button>`, M = Object.entries(S.meine), kurz = id => { try { return umbau(S.meine[id].stamm, S.um[id] || {}, { ...S, ...serie(stamm(S.meine[id].stamm, S.um[id])), ...S.je[id] }).kurz; } catch { return ''; } };
+  $('garage').innerHTML = [...MOTOREN, stamm('eigen', S.um.eigen)].map(m => k(`data-id="${m.id}"`, umriss(m.wagen), m.id === 'eigen' ? 'Von Null' : m.name, m.id === 'eigen' ? 'Ein bis 16 Zylinder, alles deins' : m.kurz + (S.um[m.id] ? ', umgebaut' : ''), m.id === S.motor)).join('') + (M.length ? '<h3>Deine Motoren</h3>' + M.map(([id, m]) => k(`data-id="${id}"`, '', m.name, kurz(id), id === S.motor)).join('') : '') + '<h3>Vorlagen zum Weiterbauen</h3>' + VORLAGEN.map((v, i) => k(`data-v="${i}"`, '', v.name, v.kurz)).join(''); };
 const garage = auf => { if (auf) karten(); $('garage').hidden = !auf; $('motorwahl').setAttribute('aria-expanded', auf); };
-$('motorwahl').onclick = () => garage($('garage').hidden); $('garage').onclick = ev => { const id = ev.target.closest('button')?.dataset.id; if (id) { garage(false); tausche(id); } else garage(false); }; addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('garage').hidden) { garage(false); $('motorwahl').focus(); } });
+$('motorwahl').onclick = () => garage($('garage').hidden); $('garage').onclick = ev => { const d = ev.target.closest('button')?.dataset; if (!d) return; garage(false); if (d.v) vorlage(VORLAGEN[d.v]); else tausche(d.id); };
+function vorlage(v) { const da = Object.entries(S.meine).find(([, m]) => m.name === v.name); let i = 1; while (S.meine['m' + i]) i++; const id = da ? da[0] : 'm' + i; if (!da) { S.meine[id] = { stamm: v.stamm, name: v.name }; S.um[id] = { ...v.um }; S.je[id] = { ...v.S }; } if (original()) S.quelle = 'bauen'; tausche(id); } addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('garage').hidden) { garage(false); $('motorwahl').focus(); } });
 async function tausche(id) { // anderer Motor samt Fahrzeug; jeder behält seine Einstellungen
-  if (id === S.motor) return; const platz = PLAETZE.findIndex(p => gleich(p[1]())); orgelAus(); lauf = null;
-  S.je[S.motor] = Object.fromEntries(Object.keys(serie(e)).map(k => [k, S[k]])); S.motor = id; e = motor(); Object.assign(S, serie(e), S.je[id], { gang: 0, szene: 0 }); if (id === 'eigen') S.reiter = 'motor'; if (original()) S.an = 0; if (laeuft) klang.schlafen(original()); await einbauen(platz);
+  if (id === S.motor) return; horche(0); const platz = platzNr(), war = S.quelle === 'original'; orgelAus(); lauf = null; tritt('gas', 0); tritt('bremse', 0);
+  S.je[S.motor] = Object.fromEntries(Object.keys(serie(e)).map(k => [k, S[k]])); S.motor = id; const e0 = stamm(basis(), um()); Object.assign(S, serie(e0), S.je[id]); e = motor(); if (!S.je[id]?.grenze) S.grenze = e.daten.rot; S.pruefN = klemm(S.pruefN, e.daten.leer*1.2, e.daten.rot*.95); Object.assign(S, { gang: 0, szene: 0 }); if (war && !ORIGINALE[id]) S.quelle = 'bauen'; if (original()) S.an = 0; if (laeuft) klang.schlafen(original()); bank.kurven = {}; await einbauen(platz);
 }
-const bauen = q => { S.bau = { ...S.bau, ...q }; const war = e.daten.rot; e = motor(); if (S.grenze === war || S.grenze > e.daten.rot*1.04) S.grenze = e.daten.rot; S.pruefN = Math.min(S.pruefN, e.daten.rot*.95); S.kerzen &= (1 << e.zyl.n) - 1; einbauen(PLAETZE.findIndex(p => gleich(p[1]()))); };
 async function einbauen(platz) {
-  P = plane(e, S); if (platz >= 0 && !S.strasse) Object.assign(S, PLAETZE[platz][1]()); tritt('gas', 0); tritt('bremse', 0); info = null; klang.rohre = null; bild.flamme = [0, 0]; bild.baue(e, P); zeige(); merke(); const pk = paket();
-  try { await klang.wechsel(pk, Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]]))); } catch (f) { $('stand').textContent = 'Der Motor ließ sich nicht laden: ' + f.message; return; } if (klang.motor === pk) zeige();
+  const n = S.an && laeuft ? info?.[0] || 0 : 0; P = plane(e, S); modellAlt = kurveAlt = true; if (platz >= 0 && !S.strasse) Object.assign(S, PLAETZE[platz][1]()); tritt('gas', 0); tritt('bremse', 0); info = null; klang.rohre = null; bild.flamme = [0, 0]; bild.baue(e, P); zeige(); merke(); const pk = paket();
+  try { await klang.wechsel(pk, Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]]))); } catch (f) { $('stand').textContent = 'Der Motor ließ sich nicht laden: ' + f.message; return; } if (klang.motor === pk) { if (n > 300) klang.direkt([[1, klemm(n, e.daten.leer, e.daten.rot*.8)], [3, 0], [5, 0]]); zeige(); }
 }
 
 // ---------- Maße des Mikrofons ----------
@@ -132,7 +175,7 @@ function rennen(a, b) {
   if (b[3] < .5) { tritt('bremse', 0); lauf = null; zeige(); }
 }
 $('sprint').onclick = async () => { if (!await anwerfen()) return; lauf = { stufe: 0 }; zuletzt = 'Startrampe: Vollgas gegen die Bremse …'; $('halten').checked = false; const p = { bahn: 2, modus: 1, gang: 0, gas: 1, bremse: 1, fahrer: 0 }; klang.springe(p, [[8, 0], [2, 0], [4, 1]]); Object.assign(S, p); tritt('gas', 1); tritt('bremse', 1); setze({}); };
-function tafel() { $('zeit_').textContent = kurs() ? zuletzt : ''; const z = [...MOTOREN, { id: 'eigen', name: 'Eigenbau' }].filter(m => S.best[m.id]), s = z.map(m => { const b = S.best[m.id], w = x => x ? zahl(x, 1) + ' s' : '–'; return `<tr><th scope="row">${m.name}</th><td>${w(b.h)}</td><td>${w(b.q)}</td><td>${w(b.runde)}</td></tr>`; }).join(''); $('besten').innerHTML = s ? `<caption>Deine Bestzeiten</caption><thead><tr><th></th><th scope="col">0–100</th><th scope="col">400 m</th><th scope="col">Runde</th></tr></thead><tbody>${s}</tbody>` : ''; }
+function tafel() { $('zeit_').textContent = kurs() ? zuletzt : ''; const z = [...MOTOREN, { id: 'eigen', name: 'Eigenbau' }, ...Object.entries(S.meine).map(([id, m]) => ({ id, name: m.name }))].filter(m => S.best[m.id]), s = z.map(m => { const b = S.best[m.id], w = x => x ? zahl(x, 1) + ' s' : '–'; return `<tr><th scope="row">${m.name}</th><td>${w(b.h)}</td><td>${w(b.q)}</td><td>${w(b.runde)}</td></tr>`; }).join(''); $('besten').innerHTML = s ? `<caption>Deine Bestzeiten</caption><thead><tr><th></th><th scope="col">0–100</th><th scope="col">400 m</th><th scope="col">Runde</th></tr></thead><tbody>${s}</tbody>` : ''; }
 
 // ---------- Motororgel ----------
 const orgel = new Orgel({ ton: n => { if (n === null) { tritt('gas', 0); return; } klang.setze({ pruefN: n }); S.pruefN = n; tritt('gas', 1); }, stand: () => zeige() });
@@ -144,36 +187,35 @@ $('lieder').onclick = async ev => { const b = ev.target.closest('button'); if (!
 
 // ---------- Anzeige ----------
 const GRENZE = [135, 138, 122, 999], TYP = ['Für AirPods und Kopfhörer: Der Schall trifft auf zwei Ohren, vermessen an einem echten Kunstkopf. Auf dem iPad im Kontrollzentrum „3D-Audio“ ausschalten, sonst wird der Raum doppelt berechnet.', 'Zwei Kondensatormikrofone, gut für Lautsprecher. Die Kapseln halten bis 138 dB durch.', 'Kleine Kapsel, dünner Klang. Macht bei 122 dB dicht und regelt die Lautstärke kräftig nach.', 'Zwei Ohren wie beim Kunstkopf, nur ohne Grenze: Nichts kratzt, nichts wird abgeschnitten, auch nicht mitten im Abgasstrahl. Der Bass bleibt satt, selbst wenn du leise hörst.'];
-const AUFL = ['Er atmet, was die Luftsäule hergibt.', 'Ein Schraubenlader am Riemen: sofort Druck, dazu das Jaulen.', 'Das Abgas treibt ihn an: braucht einen Moment, dann schiebt er. Gas weg, und die Luft muss irgendwohin.'];
 const RAUM = ['Der Boden wirft Schall zurück. Hauswände und Waldrand stehen weit weg, man hört sie nach einem Knall.', 'Hauswände 9,5 m links und rechts.', 'Betonröhre mit Wänden 4,6 m daneben und langem Nachhall.', 'Betondecke in 2,70 m Höhe, Wände hinten und links. Der Schall steht im Raum.'];
-const REITER = [['mikro', 'Mikrofon'], ['auspuff', 'Auspuff'], ['motor', 'Motor'], ['spiel', 'Spielen'], ['ort', 'Umgebung']];
+const REITER = [['mikro', 'Mikrofon'], ['spiel', 'Spielen'], ['ort', 'Umgebung']];
 $('reiter').innerHTML = REITER.map(([k, n]) => `<button role="tab" data-r="${k}" aria-controls="b-${k}">${n}</button>`).join(''); $('reiter').onclick = ev => { const r = ev.target.dataset.r; if (r) { S.reiter = r; zeige(); merke(); } };
-$('auf').onclick = () => { garage(false); const o = $('tafel').classList.toggle('offen'); $('auf').setAttribute('aria-expanded', o); $('app').classList.toggle('tafelauf', o); $('auf').textContent = o ? 'Schließen' : 'Einstellungen'; };
+$('zerlegen').addEventListener('input', ev => werk?.zerlege(+ev.target.value));
+$('auf').onclick = () => { garage(false); const o = $('tafel').classList.toggle('offen'); $('auf').setAttribute('aria-expanded', o); $('app').classList.toggle('tafelauf', o); zeige(); };
 let zylVon = '', felder = [];
 function zylinder() { // Kerzen als Tasten, dahinter das bewegte Bild
   const n = e.zyl.n, links = e.seite.filter(Boolean).length, reihen = n > 6 || links ? (links ? [zahlen(n).filter(j => e.seite[j]), zahlen(n).filter(j => !e.seite[j])] : [zahlen(n).slice(0, n >> 1), zahlen(n).slice(n >> 1)]) : [zahlen(n)], neu = S.motor + reihen.join('/'); if (neu === zylVon) return; zylVon = neu;
   const k = $('kerzen'); k.querySelectorAll('button').forEach(b => b.remove()); const sp = Math.max(...reihen.map(r => r.length)); k.style.setProperty('--sp', sp); k.classList.toggle('viele', sp > 6); reihen.forEach((r, z) => r.forEach((j, i) => { const b = document.createElement('button'); b.dataset.n = j + 1; b.textContent = j + 1; b.style.setProperty('--a', `${z + 1} / ${i + 1}`); b.style.setProperty('--s', `${2*z + (i >> 2) + 1} / ${i % 4 + 1}`); b.setAttribute('aria-label', 'Zündkerze Zylinder ' + (j + 1)); k.append(b); })); felder = [...k.querySelectorAll('button')].map(b => [b.dataset.n - 1, b]);
 }
 function zeige() {
-  const D = e.daten, A = e.anlagen[S.anlage], [g, n] = [$('grenze'), $('pruefN')]; g.min = Math.round(D.rot*.3/50)*50; g.max = Math.round(D.rot*1.04/50)*50; n.min = Math.ceil(D.leer*1.15/50)*50; n.max = Math.floor(D.rot*.99/50)*50; const skala = Math.ceil(D.rot*1.05/500)*500; $('nBand').style.setProperty('--ab', D.rot/skala*100 + '%'); $('nBand').dataset.skala = skala; zylinder();
+  const D = e.daten, A = e.anlagen[S.anlage], n = $('pruefN'); n.min = Math.ceil(D.leer*1.15/50)*50; n.max = Math.floor(D.rot*.99/50)*50; const skala = Math.ceil(D.rot*1.05/500)*500; $('nBand').style.setProperty('--ab', D.rot/skala*100 + '%'); $('nBand').dataset.skala = skala; zylinder(); $('app').dataset.quelle = S.quelle; $('auf').textContent = $('auf').getAttribute('aria-expanded') === 'true' ? 'Schließen' : S.quelle === 'bauen' ? 'Teile' : 'Einstellungen';
   $('motorwahl').innerHTML = `<b>${e.name}</b><span>${e.kurz}</span>`; $('app').dataset.motor = S.motor; $('app').dataset.art = e.art;
   zeigen.forEach(f => f()); document.querySelectorAll('#reiter button').forEach(b => b.setAttribute('aria-selected', b.dataset.r === S.reiter)); for (const [k] of REITER) $('b-' + k).hidden = S.reiter !== k;
   for (const [k, , , , , st] of MASSE) { const i = $('i-' + k); if (document.activeElement !== i) i.value = k === 'dreh' ? zahl(S[k]) + '°' : zahl(S[k], Math.abs(S[k]) >= 100 ? 1 : 2) + ' m'; }
   for (const [k, t] of regler) { const el = $(k); if (+el.value !== S[k]) el.value = S[k]; el.closest('label').querySelector('output').textContent = t(S[k]); } $('x').checked = !!S.x;
-  $('eigenK').hidden = !e.eigen; if (e.eigen) { for (const [k, t] of BAU) { $('b_' + k).value = S.bau[k]; $('b_' + k).closest('label').querySelector('output').textContent = t(S.bau[k]); } $('bauform').querySelectorAll('button').forEach((b, i) => { b.setAttribute('aria-pressed', (S.bau.zyl < 2 ? 0 : S.bau.form) === i); b.disabled = i && S.bau.zyl < 2; }); $('eigenText').textContent = `Ergibt ${zahl(P.V*1000, 2)} Liter. Steuerzeiten, Ventile und Rohre rechnet er sich passend dazu aus.`; }
   $('typText').textContent = TYP[S.typ]; $('raumText').textContent = RAUM[S.raum]; $('pegelR').hidden = !!S.auto; $('pegelText').textContent = S.typ === 3 ? S.auto ? 'Leerlauf bleibt leise, Vollgas laut. Spitzen sieht der Regler kommen und nimmt sie sanft zurück.' : 'Fester Pegel. Was darüber geht, wird sanft leiser gemacht statt abgeschnitten.' : S.auto ? 'Der Pegel wird wie von einem Tontechniker nachgeführt. Die Kapsel selbst kann trotzdem überfordert werden.' : 'Alles über diesem Pegel wird abgeschnitten. Niedriger stellen übersteuert, höher stellen macht leiser.';
   if (klang.last) { const last = Math.round(klang.anteil()*100), name = ['Sparsam', 'Sparsam', 'Normal', 'Normal bis fein', 'Fein', 'Sehr fein', 'Maximum'][klang.nummer()], zellen = klang.rohre ? klang.rohre.filter((_, i) => i & 1).reduce((a, b) => a + b, 0) : 0; $('feinText').textContent = `${S.fein < 0 ? 'Gewählt: ' + name + '. ' : ''}${(klang.stufe()[0]*48000).toLocaleString('de-DE')} Rechenschritte pro Sekunde${zellen ? ' in ' + zellen.toLocaleString('de-DE') + ' Rohrzellen' : ''}, geschätzt ${last} % eines Rechenkerns.${last > 75 ? ' Das wird knacken.' : ''}`; } else $('feinText').textContent = 'Nach dem Motorstart wird gemessen, wie fein dieses Gerät rechnen kann. Je feiner, desto schärfer das Reißen in den Höhen.';
   $('anlageText').textContent = A.text; $('faecherText').textContent = e.kruemmer[Math.min(S.faecher, e.kruemmer.length - 1)][1]; $('faecherK').hidden = !!A.einzel || e.kruemmer.length < 2; $('katK').hidden = !!A.einzel || A.art === 5 || S.anlage > 4; $('klappeK').hidden = S.anlage !== 0 || !e.klappe; $('wolleK').hidden = !!A.einzel || A.art === 5 || S.anlage === 3 || S.anlage === 5; $('xK').hidden = !e.zeigX?.includes(S.anlage) || !P.zwei;
-  $('aufText').textContent = AUFL[S.aufl]; $('druckR').hidden = !S.aufl; $('ventil').hidden = S.aufl !== 2;
-  $('hartText').textContent = S.hart ? 'Nur der Funke fällt aus. Das Gemisch explodiert im Auspuff, auch beim Hochschalten.' : 'Die Einspritzung setzt aus, es knallt nicht.'; document.querySelectorAll('#kerzen button').forEach(b => b.setAttribute('aria-pressed', !(S.kerzen >> (b.dataset.n - 1) & 1)));
-  $('kurbelK').hidden = e.folgen.length < 2; $('kurbelText').textContent = (e.folgen[S.kurbel] || e.folgen[0]).text; $('gaenge').hidden = S.modus !== 1; $('pruefR').hidden = S.modus !== 2 || !!S.orgel;
+  if (S.quelle === 'bauen') { bank.zeige(); $('soloText').textContent = S.solo ? S.solo > 9 ? 'Das Mikrofon ist ganz nah dran. Gib Gas, das Teil arbeitet nur in Fahrt.' : 'Das Mikrofon ist ganz nah dran.' : ''; $('soloText').hidden = !S.solo; { const a = anders(); $('ablegen').hidden = !a || !!S.meine[S.motor]; $('serie').hidden = !a && vorher?.id !== S.motor; $('serie').textContent = a ? 'Zurück auf Serie' : 'Umbau wiederholen'; } $('loeschen').hidden = !S.meine[S.motor]; $('loeschen').textContent = sicher ? 'Wirklich wegwerfen?' : 'Aus der Garage werfen'; }
+  document.querySelectorAll('#kerzen button').forEach(b => b.setAttribute('aria-pressed', !(S.kerzen >> (b.dataset.n - 1) & 1)));
+  $('kurbelText').textContent = (e.folgen[S.kurbel] || e.folgen[0]).text; $('gaenge').hidden = S.modus !== 1; $('pruefR').hidden = S.modus !== 2 || !!S.orgel;
   $('rundK').hidden = !kurs(); $('fahrer').hidden = S.bahn !== 1; $('sprint').hidden = S.bahn !== 2; $('sprint').disabled = !!lauf; tafel();
   $('orgelAus').hidden = !S.orgel; $('lieder').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', orgel.lied === +b.dataset.i));
-  { const o = original(); $('app').dataset.quelle = o ? 'original' : 'simulation'; $('original').hidden = $('oWahl').hidden = !o; datei.waehle(o ? szenen()[S.szene] || szenen()[0] : null); if (o) { if ($('oWagen').dataset.motor !== S.motor) { $('oWagen').dataset.motor = S.motor; $('oWagen').innerHTML = umriss(e.wagen); } $('szenen').hidden = szenen().length < 2; $('start').setAttribute('aria-pressed', datei.laeuft); $('start').firstElementChild.textContent = datei.laeuft ? 'Anhalten' : 'Abspielen'; $('stand').textContent = datei.fehler || (datei.laedt ? 'Lädt …' : zahl(datei.dauer) + ' Sekunden'); $('stand').dataset.o = 1; return; } if ($('stand').dataset.o) { delete $('stand').dataset.o; $('stand').textContent = 'Ton an, am besten mit Kopfhörern'; } }
+  { const o = original(); $('original').hidden = $('oWahl').hidden = !o; datei.waehle(o ? szenen()[S.szene] || szenen()[0] : null); if (o) { if ($('oWagen').dataset.motor !== S.motor) { $('oWagen').dataset.motor = S.motor; $('oWagen').innerHTML = umriss(e.wagen); } $('szenen').hidden = szenen().length < 2; $('start').setAttribute('aria-pressed', datei.laeuft); $('start').firstElementChild.textContent = datei.laeuft ? 'Anhalten' : 'Abspielen'; $('stand').textContent = datei.fehler || (datei.laedt ? 'Lädt …' : zahl(datei.dauer) + ' Sekunden'); $('stand').dataset.o = 1; return; } if ($('stand').dataset.o) { delete $('stand').dataset.o; $('stand').textContent = 'Ton an, am besten mit Kopfhörern'; } }
   $('start').setAttribute('aria-pressed', !!S.an); $('start').firstElementChild.textContent = S.an ? 'Motor abstellen' : 'Motor starten'; if (laeuft) $('stand').textContent = S.an ? S.orgel ? 'Der Motor spielt' : S.modus === 1 ? kurs() === 1 && S.fahrer ? 'Er dreht seine Runden' : 'Automatik fährt mit dem Gaspedal' : 'Läuft' : 'Zündung aus';
 }
 function bildlauf(t) {
-  const dt = Math.min(.1, (t - letzte)/1000); letzte = t; if (original()) { datei.zeichne(); requestAnimationFrame(bildlauf); return; } bild.zeichne(dt); if (S.reiter === 'motor' && (bildlauf.n & 1 || S.zeit < 1)) zylinderBild($('zyl'), felder, info, e, P, S, bild.f);
+  const dt = Math.min(.1, (t - letzte)/1000); letzte = t; if (original()) { datei.zeichne(); requestAnimationFrame(bildlauf); return; } if (S.quelle === 'bauen') { werkstattAuf(); if (werk) { if (modellAlt) modell(); werk.zeichne(dt, laeuft ? info : null, S); } if (kurveAlt && !bank.uhr) { kurveAb ||= t; if (t - kurveAb > 260) { kurveAb = 0; messen(); } } if (info && S.an) bank.marke(info[0]); } else bild.zeichne(dt); if (S.quelle === 'bauen' && S.gruppe === 'zuend' && (bildlauf.n & 1 || S.zeit < 1)) zylinderBild($('zyl'), felder, info, e, P, S, bild.f);
   bildlauf.n = (bildlauf.n + 1) % 6;
   if (info && bildlauf.n % 3 === 0) { const I = info; $('n').firstElementChild.textContent = zahl(Math.round(I[0]/10)*10); $('nBand').firstElementChild.style.transform = `scaleX(${klemm(I[0]/$('nBand').dataset.skala, 0, 1)})`; $('v').textContent = S.modus === 1 ? zahl(I[3]*3.6) + ' km/h, Gang ' + I[2] : ''; $('moment').textContent = I[0] > 100 ? zahl(I[4]) + ' Nm' : ''; $('lade').textContent = S.aufl && I[0] > 100 ? zahl(Math.max(0, I[43] - 1.013), 1) + ' bar' : '';
     if (S.an && !lauf && S.modus === 1 && I[50] > .5) $('stand').textContent = 'Startrampe scharf: Bremse loslassen!'; else if ($('stand').textContent.startsWith('Startrampe')) zeige();
@@ -182,5 +224,5 @@ function bildlauf(t) {
   const d = bild.naechstes().d, st = info?.[37] > 2 ? `, im Abgasstrahl mit ${zahl(info[37])} m/s` : '', inn = info?.[36] > .5 ? ', im Innenraum' : ''; const text = `${zahl(d, d > 20 ? 0 : 2)} m bis zum nächsten Endrohr, ${zahl(S.mz, 2)} m hoch${inn}${st}`; if ($('lage').textContent !== text) $('lage').textContent = text;
   requestAnimationFrame(bildlauf);
 }
-bildlauf.n = 0; new MutationObserver(() => bild.farben()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => bild.farben());
+bildlauf.n = 0; new MutationObserver(() => { bild.farben(); werk?.farben(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { bild.farben(); werk?.farben(); });
 lade().catch(() => {}); zeige(); requestAnimationFrame(bildlauf);

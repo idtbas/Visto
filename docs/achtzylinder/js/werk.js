@@ -8,6 +8,7 @@ class Achtzylinder extends AudioWorkletProcessor {
     this.uhr = 0; this.spiel = 0; this.n = 0; this.blende = 0; this.ziel = 1; this.umbau = null; this.lebt = true;
     this.port.onmessage = ({ data: d }) => {
       if (d.ein) for (const [i, w] of d.ein) this.ein[i] = w;
+      if (d.zahlen) { if (this.umbau) this.umbau = { ein: [...this.umbau.ein, ...d.zahlen.ein], plan: d.zahlen.plan }; else { for (const [i, w] of d.zahlen.ein) this.ein[i] = w; this.plan.fill(0); this.plan.set(d.zahlen.plan); x.zahlen(); } } // gleiche Rohre: ohne Lücke
       if (d.umbau) { this.umbau = { ein: [...(this.umbau?.ein || []), ...d.umbau.ein], plan: d.umbau.plan }; this.ziel = 0; }
       if (d.sprung) { this.sprung = this.sprung ? { ein: [...this.sprung.ein, ...d.sprung.ein], setze: [...this.sprung.setze, ...d.sprung.setze] } : d.sprung; this.ziel = 0; } // Ortswechsel: kurz ausblenden, umsetzen, einblenden
       if (d.setze) for (const [i, w] of d.setze) x.setze(i, w);
