@@ -2,14 +2,8 @@
 #include "ohr.h"
 #define LV 65536
 #define BL 128
-#ifndef KABMOTOR
-#define KABMOTOR .45f         // wie viel Motorgeräusch durch die Spritzwand kommt
-#endif
 #ifndef NQ
 #define NQ 4                 // Schallquellen außen; danach kommen zwei Reihen für den Innenraum
-#endif
-#ifndef KASTEN
-#define KASTEN { -2.2f, -.86f, .20f }, { 2.12f, .86f, 1.22f } // Wagenkörper, hinten rechts unten bis vorn links oben
 #endif
 static f linie[NQ + 2][LV]; static int lp_;                     // Quellen: Endrohr rechts (Zylinder 1-4), links (5-8), Ansaugung, Motorblock, Innenraum hinten, vorn
 typedef struct { int q; f d0[2], d1[2], g0[2], g1[2], k, z[2]; f h[2][64], alt[2][64]; int an; } Weg;
@@ -26,7 +20,7 @@ static f roh[NQ];
 static void kabineStart(void) { static const f h[6] = { 71, 118, 142, 186, 236, 305 }; for (int k = 0; k < 6; k++) { f w = 2*PI*h[k]/fs, d = ex(-w*.08f); kabR[k] = (Reso){ 2*d*cosinus(w), -d*d, w*w, 0, 0 }; } }
 
 static f imWagen(f x0, f y0, f z0, f x1, f y1, f z1) { // Länge des Schallwegs, die durch den Wagenkörper führt
-  static const f ka[2][3] = { KASTEN }; const f *lo = ka[0], *hi = ka[1]; f a[3] = { x0, y0, z0 }, b[3] = { x1 - x0, y1 - y0, z1 - z0 }, t0 = 0, t1 = 1;
+  const f *lo = plan + K_KA0, *hi = lo + 3; /* Wagenkörper, hinten rechts unten bis vorn links oben */ f a[3] = { x0, y0, z0 }, b[3] = { x1 - x0, y1 - y0, z1 - z0 }, t0 = 0, t1 = 1;
   for (int k = 0; k < 3; k++) { f d = betrag(b[k]) < 1e-5f ? 1e-5f : b[k], p_ = (lo[k] - a[k])/d, q = (hi[k] - a[k])/d; if (p_ > q) { f h = p_; p_ = q; q = h; } t0 = maxi(t0, p_); t1 = mini(t1, q); }
   return t1 > t0 ? (t1 - t0)*wurzel(b[0]*b[0] + b[1]*b[1] + b[2]*b[2]) : 0;
 }
@@ -40,23 +34,25 @@ static void ohrFilter(f *h, f az, f el, f misch) { // Zwischenwert aus vier Mess
   for (int k = 0; k < 64; k++) h[k] = h[k]*(1 - misch) + w0*p0[k] + w1*p1[k] + w2*p2[k] + w3*p3[k];
 }
 static void wege(int laenge) {
-  int raum = (int)ein[P_RAUM], typ = (int)ein[P_TYP], strasse = ein[P_STRASSE] > .5f; f dtB = laenge/fs;
+  int raum = (int)ein[P_RAUM], typ = (int)ein[P_TYP], strasse = ein[P_STRASSE] > .5f, bahn_ = ein[P_BAHN] > .5f && ein[P_MODUS] > .5f && ein[P_MODUS] < 1.5f; f dtB = laenge/fs;
   // Das Mikrofon wird bewegt, nicht versetzt: gleitende Fahrt, höchstens 12 m/s
   f zx = ein[P_MX], zy = ein[P_MY], zz = maxi(ein[P_MZ], .05f), s_ = hoerNeu ? 1 : 1 - ex(-dtB/.09f), m_ = 12*dtB;
   if (hoerNeu) { mikX = zx; mikY = zy; mikZ = zz; mikD = ein[P_DREH]; } else { mikX += grenze((zx - mikX)*s_, -m_, m_); mikY += grenze((zy - mikY)*s_, -m_, m_); mikZ += grenze((zz - mikZ)*s_, -m_, m_); f dd = um(ein[P_DREH] - mikD); mikD += dd*s_; }
-  f ferne = strasse ? 1 - stufe(betrag(autoX), 72, 88) : 1;
+  f ferne = strasse && !bahn_ ? 1 - stufe(betrag(autoX), 72, 88) : 1;
   f mx = mikX, my = mikY, mz = mikZ; int neu_ = hoerNeu; hoerNeu = 0;
-  if (strasse) { autoX += tempo*dtB; if (autoX > 90 && tempo > 1) { autoX = -90; neu_ = 1; } mx -= autoX; } else autoX = -60; // Mikrofon steht an der Straße, der Wagen fährt vorbei
-  innen = strasse ? 0 : stufe(mx, -1.25f, -1.05f)*(1 - stufe(mx, .85f, 1.05f))*(1 - stufe(betrag(my), .62f, .78f))*stufe(mz, .35f, .5f)*(1 - stufe(mz, 1.2f, 1.35f));
+  f kopf = mikD; static int warBahn; if (bahn_ != warBahn) { warBahn = bahn_; neu_ = 1; }
+  if (bahn_ && strasse) { f c = cosinus(bW*PI/180), s = sinus(bW*PI/180), ax = mx - bX, ay = my - bY; mx = ax*c + ay*s; my = -ax*s + ay*c; kopf = um(mikD - bW); } // Strecke: das Mikrofon steht fest, gerechnet wird aus Sicht des Wagens
+  else if (strasse) { autoX += tempo*dtB; if (autoX > 90 && tempo > 1) { autoX = -90; neu_ = 1; } mx -= autoX; } else autoX = -60; // Mikrofon steht an der Straße, der Wagen fährt vorbei
+  innen = strasse || K(KABINE) < .5f ? 0 : stufe(mx, -1.25f, -1.05f)*(1 - stufe(mx, .85f, 1.05f))*(1 - stufe(betrag(my), .62f, .78f))*stufe(mz, .35f, .5f)*(1 - stufe(mz, 1.2f, 1.35f));
   const f *qx = qX, *qy = qY, *qz = qZ;
   f wand = raum == 2 ? 4.6f : 9.5f, rw = raum == 0 ? 0 : raum == 1 ? .72f : .93f; int spiegel = raum == 0 ? 2 : raum == 1 ? 4 : 6; const f decke = 2.7f; /* Tiefgarage: Betondecke dicht über dem Wagen */ nWeg = NQ*spiegel;
-  f si = sinus(mikD*PI/180), co = cosinus(mikD*PI/180); const f oa = typ == 0 ? .0875f : typ == 1 ? .085f : .07f;
+  f si = sinus(kopf*PI/180), co = cosinus(kopf*PI/180); const f oa = typ == 0 ? .0875f : typ == 1 ? .085f : .07f;
   for (int q = 0; q < NQ; q++) for (int s = 0; s < spiegel; s++) {
     Weg *w = &weg[q*spiegel + s]; f x = qx[q], y = qy[q], z = qz[q], g = 1, k = 1;
     if (s == 1) { z = -z; g = .74f; k = .70f; } else if (raum == 3 && s) { if (s == 2) { z = 2*decke - z; g = .93f; k = .75f; } else if (s == 3) { z = z + 2*decke; g = .74f*.93f; k = .5f; } else if (s == 4) { y = 14 - y; g = .9f; k = .7f; } else { x = -16 - x; g = .9f; k = .7f; } } else if (s == 2) { y = 2*wand - y; g = rw; k = .7f; } else if (s == 3) { y = -2*wand - y; g = rw; k = .7f; } else if (s == 4) { y = 4*wand + y; g = rw*rw; k = .5f; } else if (s == 5) { y = -4*wand + y; g = rw*rw; k = .5f; }
     f dx = x - mx, dy = y - my, dz = z - mz, d = wurzel(dx*dx + dy*dy + dz*dz); if (d < .05f) d = .05f;
     if (q != 3) { f sch = stufe(imWagen(qx[q] + (q < 2 ? .03f*qR[q][0] : .02f), qy[q] + (q < 2 ? .03f*qR[q][1] : 0), qz[q], mx, my, mz), .05f, 1.6f); k *= 1 - .86f*sch; g *= 1 - .5f*sch; }
-    else { f nah = 1 - stufe(d, .9f, 2.2f); k *= mische(.32f, 1, nah); g *= mische(.42f, 1, nah); } // Motorblock: unter der Haube hell, draußen dumpf
+    else if (K(OFFEN) < .5f) { f nah = 1 - stufe(d, .9f, 2.2f); k *= mische(.32f, 1, nah); g *= mische(.42f, 1, nah); } // Motorblock: unter der Haube hell, draußen dumpf
     k *= (1 - .97f*innen)/(1 + d*.006f); g *= 1 - innen;
     // Richtung im Kopfsystem
     f vx = dx*co + dy*si, vy = -dx*si + dy*co, az = winkel(vy, vx), el = grenze(dz/d*57.3f*(1 + .17f*dz*dz/(d*d)), -40, 40);
@@ -80,7 +76,7 @@ static void wege(int laenge) {
 // Schallquellen des Innenraums je Abtastwert: Karosserie dämmt, Hohlraum dröhnt je nach Sitzplatz
 static void kabine(void) {
   f x = roh[0] + roh[1], i = roh[2]; const f c1 = 1 - ex(-2*PI*210/fs), c2 = 1 - ex(-2*PI*950/fs), c3 = 1 - ex(-2*PI*1700/fs);
-  kaLP[0] += (x - kaLP[0])*c1; kaLP[1] += (kaLP[0] - kaLP[1])*c1; kaLP[2] += (i - kaLP[2])*c2; kaLP[3] += (kaLP[2] - kaLP[3])*c2; kaLP[4] += (roh[3]*KABMOTOR - kaLP[4])*c3; kaLP[5] += (x - kaLP[5])*c2;
+  kaLP[0] += (x - kaLP[0])*c1; kaLP[1] += (kaLP[0] - kaLP[1])*c1; kaLP[2] += (i - kaLP[2])*c2; kaLP[3] += (kaLP[2] - kaLP[3])*c2; kaLP[4] += (roh[3]*K(KABMOTOR) - kaLP[4])*c3; kaLP[5] += (x - kaLP[5])*c2;
   f an = kaLP[1]*.026f + kaLP[3]*.14f + kaLP[4]*.03f, xi = grenze((mikX + 1.3f)/2.5f, 0, 1), r0 = 0; static const f ord[6] = { 1, 2, 0, 3, 1, 4 };
   for (int k = 0; k < 6; k++) { Reso *q = &kabR[k]; f y = an*q->c + q->a*q->x + q->b*q->y; q->y = q->x; q->x = y; r0 += y*(k == 2 ? grenze(mikY/.7f, -1, 1) : cosinus(PI*ord[k]*xi)); }
   f v = tempo/30, w = zufall(); wiA[0][2] += (w - wiA[0][2])*.02f; wiA[1][2] += (wiA[0][2] - wiA[1][2])*.05f; f rollen = v*v*wiA[1][2]*2.0f;

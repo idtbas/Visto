@@ -1,0 +1,13 @@
+// Schnitt durch alle Zylinder: Kolben, Ventile, Druck und Flamme im Augenblick
+const um = x => x - 720*Math.floor(x/720 + .5), hebung = (d, h) => { const x = 1 - (d/h)**2; return x > 0 ? x*x : 0; };
+export function zylinderBild(cv, felder, I, e, P, S, f) {
+  const r = Math.min(devicePixelRatio || 1, 2), b = cv.getBoundingClientRect(); if (!b.width) return; if (cv.width !== Math.round(b.width*r) || cv.height !== Math.round(b.height*r)) { cv.width = Math.round(b.width*r); cv.height = Math.round(b.height*r); }
+  const c = cv.getContext('2d'), v = e.ventile, th0 = I ? I[1] : 40, a = P.hub/2, l = e.zyl.pleuel; c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, b.width, b.height);
+  for (const [j, k] of felder) { const x0 = k.offsetLeft + 6, w = k.offsetWidth - 12, y0 = k.offsetTop + 6, h = k.offsetHeight - 32, th = um(th0 - P.phi[j]), s = Math.sin(th*Math.PI/180), co = Math.cos(th*Math.PI/180), weg = (a + l - a*co - Math.sqrt(l*l - a*a*s*s))/P.hub, br = Math.min(w, 46), x = x0 + (w - br)/2, yK = y0 + 17, hub = h - 17 - 26, tot = 4, yP = yK + tot + weg*(hub - tot);
+    const p = I ? I[64 + j] : 101325, T = I ? I[88 + j] : 300, funke = I ? I[76 + j] : 0, st = Math.min(1, Math.log10(Math.max(p, 1e4)/1e5)/1.9), aus = S.kerzen >> j & 1;
+    c.fillStyle = funke > .4 ? '#ff9a2e' : p < 9.4e4 ? `color-mix(in srgb, ${f.blau} ${Math.round(Math.min(1, (1.0133e5 - p)/5e4)*70)}%, ${f.flaeche})` : `color-mix(in srgb, ${f.rot} ${Math.round(Math.max(0, st)*90)}%, ${f.flaeche})`; c.fillRect(x, yK, br, yP - yK);
+    c.fillStyle = f.wagen; c.strokeStyle = f.tinte2; c.lineWidth = 1.5; c.fillRect(x + 1, yP, br - 2, 16); c.strokeRect(x + 1.5, yP, br - 3, 16); c.beginPath(); c.moveTo(x + br/2, yP + 10); c.lineTo(x + br/2 + s*br*.26, y0 + h + 4); c.lineWidth = 3; c.stroke();
+    c.lineWidth = 2; c.strokeStyle = f.tinte; c.beginPath(); c.moveTo(x, y0 + h); c.lineTo(x, yK); c.lineTo(x + br, yK); c.lineTo(x + br, y0 + h); c.stroke();
+    const hE = hebung(um(th - (360 - (I ? I[52] : 118))), v.halbA), hI = hebung(um(th - (360 + (I ? I[51] : 118))), v.halbE); for (const [m, q, farbe] of [[.27, hI, f.blau], [.73, hE, f.rot]]) { const vx = x + br*m, vy = yK + 1 + q*Math.min(9, hub*.16); c.strokeStyle = q > .02 ? farbe : f.tinte; c.lineWidth = 2; c.beginPath(); c.moveTo(vx, vy - 13); c.lineTo(vx, vy); c.stroke(); c.lineWidth = 3; c.beginPath(); c.moveTo(vx - br*.16, vy); c.lineTo(vx + br*.16, vy); c.stroke(); }
+    if (aus) { c.strokeStyle = f.rot; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 2, y0 + 8); c.lineTo(x + br + 2, y0 + h - 8); c.moveTo(x + br + 2, y0 + 8); c.lineTo(x - 2, y0 + h - 8); c.stroke(); } }
+}

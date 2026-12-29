@@ -1,58 +1,65 @@
 # Motoren zum Anhören
 
-Klangsimulation zweier Motoren im Browser: ein sportlicher V8 und der 3.0 TDI aus dem Audi A6 4F. Kein Ton ist aufgenommen. Alles, was man hört, entsteht in Echtzeit aus der gerechneten Gasströmung, aus Schwingungen des Motorblocks und aus der Drehzahl der Nebenaggregate. Einstieg ist `index.html`, ohne Bauschritt und ohne Internet. Hauptgerät ist ein Tablet im Querformat mit Kopfhörern.
+Klangsimulation von acht Motoren und einem selbst gebauten im Browser. Kein Ton ist aufgenommen. Alles, was man hört, entsteht in Echtzeit aus der gerechneten Gasströmung und aus Schwingungen des Motorblocks. Einstieg ist `index.html`, ohne Bauschritt und ohne Internet. Hauptgerät ist ein Tablet im Querformat mit Kopfhörern.
+
+## Die Motoren
+
+| Motor | Vorbild für die Maße | Drehmoment gerechnet / Werk | Leistung gerechnet / Werk |
+|---|---|---|---|
+| V8, 4,2 l | Audi RS4 (B7) | 426 / 430 Nm | 322 / 309 kW |
+| V6, 3,2 l | Alfa Romeo 3.2 V6 24V | 304 / 300 Nm | 193 / 184 kW |
+| V10, 5,2 l | Audi R8 5.2 FSI | 539 / 540 Nm | 421 / 397 kW |
+| V12, 6,5 l | Lamborghini 6.5 V12 | 672 / 690 Nm | 542 / 515 kW |
+| Boxer 6, 4,0 l | Porsche 911 GT3 | 460 / 460 Nm | 396 / 368 kW |
+| Fünfzylinder Turbo, 2,5 l | Audi 2.5 TFSI | 490 / 480 Nm | 316 / 294 kW |
+| Superbike, Reihenvierer, 1,0 l | BMW S 1000 RR | 119 / 113 Nm | 159 / 154 kW |
+| Cruiser V2, 1,87 l | Harley-Davidson 114 | 160 / 155 Nm | 71 / 69 kW |
+| Eigenbau | keines | 1 bis 12 Zylinder, Reihe, V oder Boxer | |
+
+Alle laufen auf demselben Rechenkern. Ein Motor besteht nur aus Daten in `js/motoren.js`: Maße, Zündfolgen, Ventile, Ansaugung, Krümmer und Abgasanlagen.
 
 ## Was gerechnet wird
 
-Schrittweite je nach Gerät 1/48000 s oder die Hälfte davon.
+Schrittweite je nach Gerät 1/48000 s bis 1/192000 s.
 
 | Teil | Modell | Datei |
 |---|---|---|
 | Rohre | Eindimensionale Gasdynamik (Euler-Gleichungen, zweite Ordnung) mit Querschnitt, Wandreibung, Wärme, Stoßfronten, Absorption in den Dämpfern | `kern/gas.c` |
-| V8 | 4,2 l, 90°, Kreuz- oder Flachwelle, Ventile, Verbrennung, unverbranntes Gemisch im Auspuff samt Zündung, 7 Abgasanlagen, 3 Krümmer | `kern/motor.c` |
-| Diesel | 3,0 l V6, bis zu 4 Einspritzungen je Takt, Zündverzug, vorgemischte und gesteuerte Verbrennung, Lader mit verstellbaren Leitschaufeln, Ladeluftkühler, Abgasrückführung, Oxidationskatalysator, Partikelfilter | `kern/tdi.c` |
-| Antrieb | Steuergerät mit Leerlaufregler, Wandler mit Überbrückung, 6 Gänge, Fahrwiderstände | `kern/motor.c`, `kern/tdi.c` |
-| Nebenaggregate (Diesel) | siehe unten | `kern/neben.c` |
+| Zylinder | Ventile, Verbrennung, Restgas, unverbranntes Gemisch im Auspuff samt Zündung | `kern/motor.c` |
+| Aufladung | Schraubenkompressor mit Umluftklappe; Turbolader mit Wastegate, Kennfeld samt Pumpgrenze, Ladeluftkühler und Abblasventil | `kern/lader.c` |
+| Antrieb | Steuergerät mit Leerlaufregler, Kupplung, 6 Gänge, Fahrwiderstände, Fahrer für den Rundkurs | `kern/motor.c` |
 | Rohröffnungen | Abstrahlung, Beugung, Strahlrauschen | `kern/muendung.c` |
 | Hören | Laufzeit und Dopplereffekt, Boden, Häuserschlucht, Tunnel, Tiefgarage, Innenraum, Kunstkopf mit gemessenen Ohrkurven, Mikrofonarten mit Übersteuern | `kern/hoeren.c`, `kern/ohr.h` |
 
-Oberfläche: `js/app.js`, Zeichnung `js/bild.js`, Tonausgabe `js/klang.js` und `js/werk.js` (AudioWorklet). `js/kern.js` und `js/kern_tdi.js` sind die übersetzten Rechenkerne, erzeugt mit `sh kern/bau.sh` (clang und wasm-ld).
-
-## Was am Diesel außer der Verbrennung klingt
-
-Jede Quelle hängt an ihrer eigenen Drehzahl.
-
-- Lader: Unwucht, Ölfilm, Schaufeln, Strömung, Pumpen beim Gaswegnehmen
-- Hochdruckpumpe, Injektoren, Ventiltrieb, Ketten
-- Klimakompressor mit 7 Kolben, Kältemittel, Gebläse innen
-- Generator, Servopumpe, zwei Kühlerlüfter mit Nachlauf, Kraftstoffpumpe im Tank
-- Anlasser mit Magnetschalter, Ritzel und Auslauf
-- Zahneingriff von Getriebe und Achsantrieb, Lastwechselruck, Bremsen, Reifen
-- Kompressor der Luftfederung mit Abblasen
-- nach dem Abstellen: Stellmotoren und knisternder Auspuff
-- Partikelfilter freibrennen: späte Einspritzung, höherer Leerlauf
+`js/bauplan.js` übersetzt einen Motor in Rohre, Knoten und Öffnungen für den Kern. Oberfläche: `js/app.js`, Zeichnung `js/bild.js`, `js/wagen.js` und `js/zylinder.js`, Strecke `js/strecke.js`, Motororgel `js/orgel.js`, Tonausgabe `js/klang.js` und `js/werk.js` (AudioWorklet). `js/kern.js` ist der übersetzte Rechenkern, erzeugt mit `sh kern/bau.sh` (clang und wasm-ld).
 
 ## Was belegt ist und was nicht
 
-- **Veröffentlicht:** Hubraum, Bohrung, Hub, Verdichtung, Zylinderwinkel, Zündfolge, Drehmoment und Leistung beider Vorbilder, Einspritzdruck, Übersetzungen, Fahrzeugmasse, Aufbau der Abgasanlage des A6, Zähnezahlen des Getriebes.
-- **Angenommen:** Rohrlängen und Durchmesser, Dämpferfüllung, Laderkennfeld, Riemenübersetzungen, Schaufel- und Zähnezahlen der Nebenaggregate, Körperschall des Blocks und die Pegel aller Nebengeräusche. Sie liegen in üblicher Größe, sind aber nicht am Fahrzeug gemessen.
-- **Abgleich:** Drehmoment, Leistung, Leerlauf, Beschleunigung und Vorbeifahrpegel liegen bei den veröffentlichten Werten. Der Klang wurde mit Messungen (Spektren, Pegel) geprüft. Ein Vergleich mit einer Aufnahme eines echten A6 fehlt.
+- **Veröffentlicht:** Hubraum, Bohrung, Hub, Verdichtung, Zylinderwinkel, Zündfolge, Drehmoment, Leistung und Höchstdrehzahl der Vorbilder.
+- **Angenommen:** Rohrlängen und Durchmesser, Steuerzeiten, Dämpferfüllung, Laderkennfeld, Schwungmassen und der Körperschall des Blocks. Sie liegen in üblicher Größe, sind aber an keinem Fahrzeug gemessen. Steuerzeiten, Rohrmaße und Reibung wurden so abgestimmt, dass die Drehmomentkurve zum Vorbild passt.
+- **Eigenbau:** Steuerzeiten, Ventile und Rohre folgen aus Faustregeln.
+- **Abgleich:** Geprüft wurden Drehmoment, Leistung, Leerlauf, Fahrleistungen, Pegel und Spektren. Ein Vergleich mit Aufnahmen echter Fahrzeuge fehlt.
 
-Es ist kein Abbild eines bestimmten Wagens und keine Software von Audi.
+Es ist kein Abbild bestimmter Fahrzeuge und keine Software der genannten Hersteller.
 
 ## Prüfen
 
 ```
-node pruefen/motor.mjs 1          # V8: Drehmoment, Leerlauf, Mikrofon
-node pruefen/motor.mjs 2          # V8: Abgasanlagen, Fehlzündungen, Räume
-node pruefen/motor.mjs 3          # Diesel: Drehmoment, Leerlauf, 0 auf 100
-node pruefen/motor.mjs 4          # Diesel: Klimaanlage, Anlasser, Freibrennen, Ruhe im Stand
-node pruefen/seite.mjs bilder v8      # Browser (braucht playwright), auch: diesel, masse
+node pruefen/motor.mjs                    # alles, etwa vier Minuten
+node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: leben, umbau, lader, fahrt, spiel, eigenbau, mikrofon
+node pruefen/motor.mjs leben v6,r4        # nur einzelne Motoren
+node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: motoren, spielen, umbau
 ```
 
 ## Quellen
 
 - V8: [Selbststudienprogramm 377](https://www.volkspage.net/technik/ssp/ssp/SSP_377.pdf), [Datenblatt RS4](https://www.auto-data.net/en/audi-rs4-avant-8e-b7-4.2-fsi-v8-32v-420hp-quattro-4531)
-- Diesel: [Selbststudienprogramm 325](https://www.volkspage.net/technik/ssp/ssp/SSP_325.pdf), [Selbststudienprogramm 350](https://www.vaglinks.com/Docs/SSP/VWUSA.COM_SSP_350_3.0L_V6_TDI_engine.pdf), [Datenblatt A6 3.0 TDI](https://www.auto-data.net/de/audi-a6-4f-c6-3.0-tdi-v6-233hp-quattro-dpf-tiptronic-4655)
-- Getriebe: [ZF 6HP](https://en.wikipedia.org/wiki/ZF_6HP_transmission)
+- V6: [Alfa Romeo V6](https://en.wikipedia.org/wiki/Alfa_Romeo_V6_engine), [Datenblatt 156 GTA](https://auto-data.net/en/alfa-romeo-156-gta-3.2-i-v6-24v-250hp-1493)
+- V10: [Audi MediaCenter, R8](https://www.audi-mediacenter.com/en/the-new-audi-r8-updated-dynamics-for-the-high-performance-sports-car-11734/engine-11738), [Selbststudienprogramm 923603](https://www.vaglinks.com/Docs/SSP/VWUSA.COM_SSP_923603_5.2lL_V10_FSI_Engine.pdf)
+- V12: [Lamborghini V12](https://en.wikipedia.org/wiki/Lamborghini_V12)
+- Boxer: [Datenblatt 911 GT3](https://www.autoevolution.com/engine/porsche-911-gt3-2017-40-6mt-500-hp.html), [Porsche, 992 GT3](https://media.porsche.com/mediakit/911-gt3-touring-package/specifications/pdk/PAG-992-911GT3-TP-PDK-WLTP-EN.pdf)
+- Fünfzylinder: [Audi MediaCenter, RS 3](https://www.audi-mediacenter.com/en/high-performance-redefined-audi-rs-3-sportback-and-rs-3-sedan-14310/the-engine-legendary-five-cylinder-14313)
+- Superbike: [BMW Motorrad, S 1000 RR](https://www.bmw-motorrad.co.uk/en/models/sport/s1000rr/technicaldata.html)
+- Cruiser: [Milwaukee-Eight](https://www.wikipedia.org/wiki/Harley-Davidson_Milwaukee-Eight_engine)
+- Zündfolgen: [Firing order](https://en.wikipedia.org/wiki/Firing_order)
 - Ohrkurven: KEMAR-Messungen von Bill Gardner und Keith Martin, MIT Media Lab, 1994

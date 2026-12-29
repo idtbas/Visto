@@ -1,29 +1,34 @@
-// Achtzylinder: eindimensionale Gasdynamik in allen Rohren, acht Zylinder, Kurbeltrieb, Steuergerät.
-// Der Klang ist die Gasströmung an den Mündungen, nichts davon ist aufgenommen oder vorgegeben.
+// Verbrennungsmotor nach Bauplan: eindimensionale Gasdynamik in allen Rohren, ein bis zwölf Zylinder, Kurbeltrieb, Steuergerät, wahlweise mit Kompressor oder Turbolader.
+// Der Klang ist die Gasströmung an den Mündungen, nichts davon ist aufgenommen oder vorgegeben. Den Bauplan schreibt js/bauplan.js.
 #include "gas.c"
 
-// ---------- Motor ----------
-#define BOHR .0845f
-#define HUB .0928f
-#define PLEUEL .154f
-#define VDICHT 12.5f
-#define AK (PI/4*BOHR*BOHR)
-#define VH (AK*HUB)
-#define VC (VH/(VDICHT - 1))
-typedef struct { f m, U, p, T, V, x, fr; f zs, zd, qe, wb, bm, wz, pivc, Vivc, Tivc; f phi; int bank, zuend, brennt; f roh; f gut, me, mi, lE, lI, seit; } Zyl;
-static Zyl Z[8];
-static const f KREUZ[8] = { 0, 630, 450, 180, 90, 360, 540, 270 };  // Zündwinkel Zylinder 1..8: 1-5-4-8-6-3-7-2
-static const f FLACH[8] = { 0, 540, 180, 360, 90, 630, 270, 450 };  // 1-5-3-7-4-8-2-6
-static f theta, om, J = .21f;      // Kurbelwinkel in Grad (0..720), Winkelgeschwindigkeit
+// ---------- Bauplan: feste Kopfwerte, dann je Zylinder 5 Werte, dann Rohre, Verzweigungen, Mündungen. Reihenfolge wie KOPF in js/bauplan.js ----------
+#define MZ 12
+enum { K_NZ, K_BOHR, K_HUB, K_PLEUEL, K_VERD, K_DE, K_NE, K_LE, K_DA, K_NA, K_LA, K_HALBE, K_HALBA, K_E0, K_E1, K_E2, K_E3, K_A0, K_A1, K_A2, K_N1, K_N2, K_N3, K_N4,
+  K_J, K_REIB, K_LEER, K_ROT, K_GAENGE, K_G1, K_G2, K_G3, K_G4, K_G5, K_G6, K_IA, K_RAD, K_MASSE, K_LUFT, K_KUPP, K_KN0, K_KNB, K_HAFT, K_DROSSEL, K_EINZEL, K_PLV, K_KAV, K_ANLM, K_ANLN, K_BRENN,
+  K_ZISCHV, K_ZISCHD, K_BLECH, K_MECH, K_MODE, K_KABMOTOR, K_OFFEN, K_KABINE, K_KETTO, K_KETTA, K_DUESEN, K_BLR0, K_BLR1, K_KLR0, K_KLR1, K_ROHRL, K_SCHN1, K_SCHN2, K_LAD1, K_LAD2, K_TU0, K_TU1, K_TA0, K_TA1,
+  K_AUFL, K_TUV, K_LLV, K_TUA, K_RV, K_JL, K_NT, K_KOMPV, K_KOMPO,
+  K_KA0, K_KA1, K_KA2, K_KA3, K_KA4, K_KA5, K_QX0, K_QY0 = K_QX0 + 4, K_QZ0 = K_QY0 + 4, K_QR0 = K_QZ0 + 4, K_ZYL = 112, K_ROHRE = K_ZYL + 5*MZ };
+static f plan[4096];
+EXPORT(plan) f *plan_(void) { return plan; }
+#define K(x) plan[K_##x]
+#define BOHR K(BOHR)
+#define HUB K(HUB)
+#define PLEUEL K(PLEUEL)
+static f AK, VH, VC, VG, lA;       // Kolbenfläche, Hubraum und Restraum je Zylinder, ganzer Hubraum, Größe gegenüber 4,2 Litern
+static int nz = 8;
+typedef struct { f m, U, p, T, V, x, fr; f zs, zd, qe, wb, bm, wz; f phi, cp_, sp_; int bank, brennt; f roh; f gut, lE, lI, seit, funke; } Zyl;
+static Zyl Z[MZ];
+static f theta, om;                // Kurbelwinkel in Grad (0..720), Winkelgeschwindigkeit
 static f einL, ausL;               // Nockenwellen: Winkel des größten Hubs, ein nach OT, aus vor OT
-static int kr[8], sr[8], sek[4], sammler[2], vkat[2], mr1[2], hkat[2], mr2[2], vsd[2], mr3[2], esd[2], tipA[2], tipB[2], rohrL, schn1, schn2;
+static int kr[MZ], sr[MZ], rohrL, schn1, schn2, lad1, lad2, tuE[2], tuA[2], blR[2], klR[2], aufl;
 static f plM, plU, plP, plT, plV, kaM, kaU, kaP, kaT, kaV; // Sammler der Saugseite, Luftfilterkasten
+static f llM, llU, llP, llT, llV, tuM[2], tuU[2], tuP[2], tuT[2]; // Ladeluftkühler (beim Kompressor: Raum vor dem Gebläse), Sammelstellen vor den Turbinen
 static f drossel, drosselA;        // Stellung 0..1, wirksame Fläche
-static f gasM;                     // Moment aus Gasdruck
-static f kaltF;
+static f gasM, ladM, bremsW;               // Moment aus Gasdruck, Antrieb des Kompressors
 
 // Einstellungen von außen
-enum { P_GAS, P_BREMSE, P_AN, P_MODUS, P_GANG, P_ORT, P_RAUM, P_KURBEL, P_KLAPPE, P_WOLLE, P_KAT, P_KRUEMMER, P_KNALL, P_PEGEL, P_PRUEFN, P_ZEIT, P_MISCH, P_TEMPO, P_X, P_LAUT, P_WIRBEL, P_MX, P_MY, P_MZ, P_DREH, P_TYP, P_AUTO, P_GAIN, P_STRASSE, P_ANLAGE, P_FAECHER, P_WEITE, P_KERZEN, P_AUSFALL, P_GRENZE, P_HART, P_ANZ = 48 };
+enum { P_GAS, P_BREMSE, P_AN, P_MODUS, P_GANG, P_ORT, P_RAUM, P_KURBEL, P_KLAPPE, P_WOLLE, P_KAT, P_KRUEMMER, P_KNALL, P_PEGEL, P_PRUEFN, P_ZEIT, P_MISCH, P_TEMPO, P_X, P_LAUT, P_WIRBEL, P_MX, P_MY, P_MZ, P_DREH, P_TYP, P_AUTO, P_GAIN, P_STRASSE, P_ANLAGE, P_FAECHER, P_WEITE, P_KERZEN, P_AUSFALL, P_GRENZE, P_HART, P_DRUCK, P_VENTIL, P_STUMM, P_BAHN, P_FAHRER, P_ORGEL, P_ANZ = 48 };
 static f ein[P_ANZ];
 EXPORT(ein) f *ein_(void) { return ein; }
 
@@ -31,57 +36,25 @@ static f hebung(f d, f halb) { f x = d/halb; x = 1 - x*x; return x > 0 ? x*x : 0
 INL f um(f x) { return x - 720*boden(x/720 + .5f); } // -360..360
 
 typedef struct { int i; f a, b, k, D, c; } Wirbel;  // Verwirbelung: Zelle, Filterzustände, Stärke, Durchmesser
-static Wirbel W[40]; static int nW;
-static void wirbel(int ro, f x, f k) { Rohr *q = &R[ro]; int i = q->s + (int)(x*(q->n - 1)); W[nW++] = (Wirbel){ i, 0, 0, k, 2*wurzel(A[i]/PI), 0 }; }
-static f vA[8], vB[8]; // Rauschen der Ventilspalte
-static f zisch[2], zischE[2], zischL[2][512], zz[2][4]; static int zischI; // Schallleistung der Ventilspalte je Bank für den Weg oberhalb der Gitterauflösung
-
-// Die Anlagen: 0 Serie mit Klappen, 1 Sport, 2 Rennen, 3 offene Rohre, 4 Sidepipes, 5 offene Krümmer, 6 acht Einzelrohre
-// Fächer: 0 vier in zwei in eins, 1 vier in eins, 2 über Kreuz (alle 180 Grad ein Stoß je Sammler), 3 keiner
-static int anl, fae, kette[2][8], kettN[2], xK, zischV; static f zischD;
+static Wirbel W[72]; static int nW;
+static void wirbel(int ro, f x, f k) { if (nW >= 72) return; Rohr *q = &R[ro]; int i = q->s + (int)(x*(q->n - 1)); W[nW++] = (Wirbel){ i, 0, 0, k, 2*wurzel(A[i]/PI), 0 }; }
+static f vA[MZ], vB[MZ]; // Rauschen der Ventilspalte
+static f zisch[2], zischE[2], zischL[2][512], zz[2][4]; static int zischI; // Schallleistung der Ventilspalte je Strang für den Weg oberhalb der Gitterauflösung
 static f qX[4], qY[4], qZ[4], qR[2][3];              // Orte der Schallquellen und Richtung des Abgasstrahls
-static const int GRU[3][2][4] = { { {0,1,2,3}, {4,5,6,7} }, { {0,1,2,3}, {4,5,6,7} }, { {0,3,5,6}, {4,7,2,1} } };
+static int knAnf, muAnf;                             // wo im Plan Verzweigungen und Mündungen stehen
 static void katalysator(int ro, int art) { // 1 Serie: enge Kanäle, 2 Sport: weite Kanäle
   f w = art == 1 ? 2600.f : 750.f, a = art == 1 ? .82f : .90f; R[ro].kat = art;
   for (int k = 0; k < R[ro].n; k++) { int i = R[ro].s + k; rlin[i] = w; hk[i] = 25.f; A[i] *= a; vi[i] /= a; } for (int k = 0; k <= R[ro].n; k++) Af[R[ro].s + k] *= a;
 }
 static void netz(void) {
-  f kl = ein[P_KRUEMMER], w = ein[P_WEITE], wo = ein[P_WOLLE], lg = 0; if (kl < .3f) kl = 1; if (w < .5f) w = 1; int ka = (int)(ein[P_KAT] + .5f);
-  anl = (int)ein[P_ANLAGE]; fae = anl == 6 ? 3 : (int)ein[P_FAECHER]; nR = nZ = nW = 0; xK = -1; kettN[0] = kettN[1] = 0;
-  static const f lu1[8] = { .43f, .37f, .34f, .40f, .41f, .35f, .36f, .42f }; // ungleich lange Rohre des Fächerkrümmers
-  static const f lu2[8] = { .74f, .70f, .79f, .68f, .77f, .71f, .66f, .75f };  // über Kreuz: lange Wege zur anderen Seite
-  for (int k = 0; k < 8; k++) kr[k] = fae == 0 ? rohr(.085f + lu1[k]*kl, .036f, .0405f, 0, 860) : fae == 1 ? rohr(.085f + (lu1[k] + .26f)*kl, .036f, .043f, 0, 850) : fae == 2 ? rohr(.085f + lu2[k]*kl, .036f, .043f, 0, 840) : rohr(.085f + (lu1[k]*.4f + .45f)*kl, .036f, .046f, 0, 820);
-  if (fae == 0) for (int k = 0; k < 4; k++) sek[k] = rohr(.30f*kl, .047f, .050f, 0, 820);
-  for (int b = 0; b < 2; b++) {
-    #define KT(L, D0, D1, T) (kette[b][kettN[b]] = rohr(L, D0, D1, 0, T), kette[b][kettN[b]++])
-    int q;
-    if (anl == 0) {
-      sammler[b] = KT(.12f, .060f, .062f*w, 800); q = KT(.09f, .098f, .098f, 900); if (ka) katalysator(q, ka); KT(b ? .36f : .33f, .062f*w, .062f*w, 700); q = KT(.13f, .108f, .108f, 850); if (ka) katalysator(q, ka);
-      KT(b ? .62f : .58f, .062f*w, .062f*w, 600); vsd[b] = KT(.48f, .062f*w, .062f*w, 540); xK = 5; KT(b ? 1.02f : 1.10f, .062f*w, .060f*w, 480);
-      esd[b] = rohr(.42f, .062f*w, .062f*w, 0, 440); tipA[b] = rohr(.26f, .052f*w, .056f*w, 0, 400); tipB[b] = rohr(.68f, .056f*w, .058f*w, 0, 420); // freier Weg am Dämpfer vorbei, an seinem Ende sitzt die Klappe
-      if (wo > .02f) { daempfer(vsd[b], .034f, 520.f, .035f, wo); daempfer(esd[b], .062f, 480.f, .035f, mini(1, 2.5f*wo)); }
-    } else if (anl < 4) { // Sport, Rennen, offen: ein gerader Strang je Seite
-      f D = (anl == 1 ? .066f : anl == 2 ? .072f : .068f)*w; sammler[b] = KT(anl == 2 ? .22f : .15f, .058f, D, 820); q = ka ? KT(.10f, .100f, .100f, 900) : KT(.10f, D, D, 800); if (ka) katalysator(q, ka);
-      KT(b ? .95f : .90f, D, D, 660); vsd[b] = KT(.42f, D, D, 580); xK = 3; KT(b ? 1.05f : 1.12f, D, D*.98f, 520); esd[b] = KT(anl == 2 ? .30f : .45f, D, D, 470); KT(.20f, D, anl == 3 ? D : D*1.12f, 430);
-      if (anl == 1 && wo > .02f) { daempfer(vsd[b], .028f, 520.f, .035f, wo*.8f); daempfer(esd[b], .040f, 500.f, .035f, mini(1, 1.6f*wo)); }
-      if (anl == 2 && wo > .02f) daempfer(esd[b], .034f, 520.f, .035f, mini(1, 1.5f*wo));
-    } else if (anl == 4) {
-      f D = .064f*w; sammler[b] = KT(.16f, .058f, D, 820); q = ka ? KT(.10f, .098f, .098f, 900) : KT(.10f, D, D, 800); if (ka) katalysator(q, ka); KT(b ? .34f : .38f, D, D, 700); q = KT(.78f, D, D, 600); KT(.12f, D, D*1.05f, 520); if (wo > .02f) daempfer(q, .020f, 520.f, .035f, mini(1, 1.3f*wo));
-    } else if (anl == 5) { f D = .066f*w; sammler[b] = KT(.16f, .058f, D, 830); KT(b ? .22f : .26f, D, D*1.06f, 760); }
-    for (int k = 0; k < kettN[b]; k++) { int c = kette[b][k]; if (!R[c].kat) { wirbel(c, k ? .5f : .3f, k ? .055f : .10f); if (R[c].L > .8f) wirbel(c, .8f, .055f); } if (!b) lg += R[c].L; }
-    if (anl == 0) { wirbel(esd[b], .5f, .06f); wirbel(tipA[b], .5f, .07f); wirbel(tipB[b], .5f, .07f); lg += .34f; }
-  }
-  zischV = (int)((lg + R[kr[0]].L)/560*fs); if (zischV > 500) zischV = 500; static const f zd[7] = { 1, 1.3f, 2.0f, 3.2f, 2.6f, 4.5f, 6.f }; zischD = zd[anl]*(anl < 3 || anl == 4 ? ex(-3.2f*wo) : 1)*(ka == 1 ? 1 : ka == 2 ? 1.25f : 1.5f);
-  // Orte: Mitte der Mündungen je Seite (0 rechts, 1 links), Ansaugung, Motorblock
-  static const f ox[7] = { -2.32f, -2.32f, -2.34f, -2.30f, -.80f, .42f, 1.52f }, oy[7] = { .55f, .55f, .42f, .50f, .98f, .44f, 1.02f }, oz[7] = { .32f, .32f, .33f, .30f, .24f, .17f, .52f };
-  for (int b = 0; b < 2; b++) { f s = b ? 1 : -1; qX[b] = ox[anl]; qY[b] = s*oy[anl]; qZ[b] = oz[anl]; qR[b][0] = anl < 4 ? -1 : anl == 4 ? -.6f : anl == 5 ? -.9f : -.2f; qR[b][1] = s*(anl < 4 ? 0 : anl == 4 ? .8f : anl == 5 ? .1f : .75f); qR[b][2] = anl == 6 ? .63f : anl == 5 ? -.42f : 0; }
-  qX[2] = 2.16f; qY[2] = .45f; qZ[2] = .58f; qX[3] = 1.35f; qY[3] = 0; qZ[3] = .66f;
-  zA = nZ;
-  for (int k = 0; k < 8; k++) sr[k] = rohr(.335f, .048f, .0425f, 2, 315);
-  rohrL = rohr(.62f, .092f, .086f, 1, 300); schn1 = rohr(.52f, .066f, .072f, 1, 296); schn2 = rohr(.16f, .074f, .080f, 1, 296);
-  zE = nZ;
-  if (fae == 0) for (int k = 0; k < 4; k++) wirbel(sek[k], .15f, .08f);
-  wirbel(rohrL, .8f, .05f); wirbel(schn1, .5f, .06f); wirbel(schn2, .5f, .06f);
+  nR = nZ = nW = 0; nz = (int)K(NZ); AK = PI/4*BOHR*BOHR; VH = AK*HUB; VC = VH/(K(VERD) - 1); VG = VH*nz; lA = VG/4.163e-3f; aufl = (int)K(AUFL);
+  const f *q = plan + K_ROHRE; int n = (int)*q++; zA = 0;
+  for (int k = 0; k < n; k++, q += 14) { int luft = (int)q[3]; if (luft && !zA) zA = nZ; int i = rohr(q[0], q[1], q[2], luft, q[4]);
+    if (q[5] > .5f) katalysator(i, (int)q[5]); if (q[9] > .001f) daempfer(i, q[6], q[7], q[8], q[9]); if (q[11] > 0) wirbel(i, q[10], q[11]); if (q[13] > 0) wirbel(i, q[12], q[13]); }
+  zE = nZ; knAnf = (int)(q - plan); n = (int)*q++; for (int k = 0; k < n; k++) q += 1 + 2*(int)q[0]; muAnf = (int)(q - plan);
+  rohrL = (int)K(ROHRL); schn1 = (int)K(SCHN1); schn2 = (int)K(SCHN2); lad1 = (int)K(LAD1); lad2 = (int)K(LAD2); for (int b = 0; b < 2; b++) { tuE[b] = (int)plan[K_TU0 + b]; tuA[b] = (int)plan[K_TA0 + b]; blR[b] = (int)plan[K_BLR0 + b]; klR[b] = (int)plan[K_KLR0 + b]; for (int i = 0; i < 3; i++) qR[b][i] = plan[K_QR0 + 3*b + i]; }
+  for (int i = 0; i < 4; i++) { qX[i] = plan[K_QX0 + i]; qY[i] = plan[K_QY0 + i]; qZ[i] = plan[K_QZ0 + i]; }
+  for (int j = 0; j < nz; j++) { const f *y = plan + K_ZYL + 5*j; Z[j].phi = y[0]; Z[j].bank = (int)y[1]; Z[j].gut = y[2]; kr[j] = (int)y[3]; sr[j] = (int)y[4]; Z[j].cp_ = cosinus(y[0]*PI/180); Z[j].sp_ = sinus(y[0]*PI/180); }
   for (int k = 0; k < nR; k++) { f g = R[k].luft ? GF : GA, c = maxi(R[k].dx/dt*.93f - 180, 420), T = R[k].luft == 1 ? 900 : mini(2400, c*c/(g*RG)); for (int i = R[k].s - 1; i <= R[k].s + R[k].n; i++) { tmz[i] = RG*T/(g - 1); tv[i] = R[k].dx/dt*.96f; ldm[i] = dt/lm[i]; lnn[i] = 1/(1 + dt*lr[i]/lm[i]); ry[i] = Y[i] = fy[i] = gl[i] = 0; dA_[i] = i < R[k].s || i == R[k].s + R[k].n ? 0 : 2*(Af[i+1] - Af[i])/(Af[i+1] + Af[i]); za_[i] = .12f/wurzel(maxi(A[i], 1e-5f)/PI); } } gem = 0; for (int k = 0; k < MAXR; k++) hatY[k] = 0;
 }
 
@@ -92,11 +65,10 @@ static void netz(void) {
 #define CV1 .16f
 INL f uvonT(f T) { return T*(CV0 + .5f*CV1*T); }
 INL f Tvonu(f x) { return (-CV0 + wurzel(CV0*CV0 + 2*CV1*maxi(x, 1e4f)))/CV1; }
-static f sinT, cosT, wNm;            // Kurbelwinkel, Umfang
-static f winkelVerst, lambda, zuendAus; static int schub; static u32 zaehler;
-static f stoss[8]; static f mechA, mechB;    // Körperschall: Gasdruck, Schläge
-static f mZug, brennP, restgas, fuell; static int arbeitsspiele;
-static f streuK[8];
+static f sinT, cosT;                 // Kurbelwinkel
+static f winkelVerst, zuendAus; static int schub, startB; static u32 zaehler;
+static f stoss[MZ]; static f mechA;  // Körperschall: Gasdruck, Schläge
+static f restgas, fuell;
 
 static void beginnBrand(Zyl *z) {
   f frisch = z->m*(1 - z->x), rest = z->x; restgas += .05f*(rest - restgas); fuell += .02f*(frisch/(1.2f*VH) - fuell);
@@ -104,30 +76,29 @@ static void beginnBrand(Zyl *z) {
   int j = (int)(z - Z), aus = schub || ein[P_AN] < .5f || zaehler < (u32)(fs*teil*.35f); f wurf = zufall()*.5f + .5f, kn = ein[P_KNALL];
   z->roh = 0; int knall = kn > .02f && schub && om > 200 && ein[P_AN] > .5f;
   if (((int)ein[P_KERZEN] >> j) & 1 || zufall()*.5f + .5f < ein[P_AUSFALL]) { z->roh = aus && !knall ? 0 : 1; return; } // kein Funke: das Gemisch geht unverbrannt in den Auspuff
-  if (zuendAus > 0 && wurf < zuendAus) { z->roh = ein[P_HART] > .5f; return; }            // Begrenzer: weich ohne Kraftstoff, hart ohne Funken
+  if (zuendAus > 0 && wurf < zuendAus) { z->roh = ein[P_HART] > .5f || (startB && wurf < .6f); return; }            // Begrenzer: weich ohne Kraftstoff, hart ohne Funken
   if (knall) { aus = wurf > .20f + .55f*kn; if (!aus && zufall() < .1f) { z->roh = 1; return; } }
   if (aus) return;
   f s = .95f + 1.6f*stufe(rest, .05f, .30f); // Streuung wächst mit dem Restgas
-  f spaet = winkelVerst + (knall ? 38 : 0);
-  z->zd = (50 + 52*rest*rest*2.2f + 9*stufe(om, 300, 850))*(1 + .062f*s*glocke())*(1 + .25f*stufe(spaet, 10, 40));
+  f spaet = winkelVerst + (knall ? 38 : 0) + 7*maxi(0, plP - P0)*1e-5f; // unter Ladedruck zündet er später, damit es nicht klopft
+  z->zd = K(BRENN)*(50 + 52*rest*rest*2.2f + 9*stufe(om, 300, 850))*(1 + .062f*s*glocke())*(1 + .25f*stufe(spaet, 10, 40));
   z->zs = 8 + spaet - .518f*z->zd + 1.8f*s*glocke();
   z->qe = frisch*2.87e6f*.97f*(1 + .017f*s*glocke())*z->gut*mini(1, 1 - (rest - .38f)*2.5f);
   z->brennt = 1; z->wb = 0;
 }
 
-static f PI_v[8], Tau_[8];
+static f vE1, vE2, vA1, vA2, seitF; // Ventilflächen je Meter Hub und am Sitz
+static void ventile(void) { vE1 = K(NE)*PI*K(DE)*K(LE)*.66f; vE2 = K(NE)*PI/4*K(DE)*K(DE)*.72f; vA1 = K(NA)*PI*K(DA)*K(LA)*.66f; vA2 = K(NA)*PI/4*K(DA)*K(DA)*.74f; }
 INL void zylinder(int j, f dth) {
-  Zyl *z = &Z[j]; f th = um(theta - z->phi);
-  int viertel = ((int)(z->phi/90 + .5f)) & 3; f s, c; // Winkel um Vielfache von 90° versetzt
-  if (viertel == 0) { s = sinT; c = cosT; } else if (viertel == 1) { s = -cosT; c = sinT; } else if (viertel == 2) { s = -sinT; c = -cosT; } else { s = cosT; c = -sinT; }
+  Zyl *z = &Z[j]; f th = um(theta - z->phi), s = sinT*z->cp_ - cosT*z->sp_, c = cosT*z->cp_ + sinT*z->sp_;
   const f a = HUB/2, l = PLEUEL; f q = wurzel(l*l - a*a*s*s);
   f V = VC + AK*(a + l - a*c - q), dV = AK*(a*s + a*a*s*c/q); // je rad
   f VA = z->V; z->V = V;
   // Ventile
-  f dE = um(th - (360 - ausL)), dI = um(th - (360 + einL)), hE = hebung(dE, 132), hI = hebung(dI, 138), dmE = 0, dmI = 0, dU = 0, dmx = 0;
+  f dE = um(th - (360 - ausL)), dI = um(th - (360 + einL)), hE = hebung(dE, K(HALBA)), hI = hebung(dI, K(HALBE)), dmE = 0, dmI = 0, dU = 0, dmx = 0;
   Ende Ee = ende(kr[j], 0), Ei = ende(sr[j], 1); const f Zz = dt*GA*RG*z->T/V; // der Zylinderdruck gibt schon während des Schritts nach, sonst schwingt die Luftsäule im Stand ewig weiter
   if (hE > 1e-4f) {
-    f hu = .011f*hE, a1 = 2*PI*.028f*hu*.66f, a2 = 2*PI/4*.028f*.028f*.74f, ar = a1*a2/wurzel(a1*a1 + a2*a2);
+    f a1 = vA1*hE, a2 = vA2, ar = a1*a2/wurzel(a1*a1 + a2*a2);
     f ZE = Ee.Z, mo; Ee.Z += Zz; mo = duese(&Ee, z->p, z->T, ar, GA); Ee.Z = ZE; const f cp = GA/(GA - 1)*RG;
     f vsp = mini(betrag(mo)/(Ee.r*ar), 750.f), ra = zufall();
     vA[j] += (ra - vA[j])*.55f; mo *= 1 + .22f*vA[j]*vsp/750.f; zisch[z->bank] += betrag(mo)*vsp*vsp;                   // Wirbel im Ventilspalt
@@ -136,7 +107,7 @@ INL void zylinder(int j, f dth) {
     dmE = mo; if (mo > 0) { dU -= mo*(uvonT(z->T) + RG*z->T); dmx -= mo*z->x; } else { f Tr = h/cp; dU -= mo*(uvonT(Tr) + RG*Tr); dmx -= mo; }
   } else { f ps = Ee.P; rand_(kr[j], 0, &Ee, 0, ps, 0); }
   if (hI > 1e-4f) {
-    f hu = .011f*hI, a1 = 2*PI*.03385f*hu*.66f, a2 = 2*PI/4*.03385f*.03385f*.72f, ar = a1*a2/wurzel(a1*a1 + a2*a2);
+    f a1 = vE1*hI, a2 = vE2, ar = a1*a2/wurzel(a1*a1 + a2*a2);
     f ZE = Ei.Z, mo; Ei.Z += Zz; mo = duese(&Ei, z->p, z->T, ar, GF); Ei.Z = ZE; const f cp = GF/(GF - 1)*RG;                 // positiv: zurück ins Saugrohr
     f vsp = mini(betrag(mo)/(Ei.r*ar), 340.f); vB[j] += (zufall() - vB[j])*.5f; mo *= 1 + .06f*vB[j]*vsp/340.f*1.6f;
     f h = rand_(sr[j], 1, &Ei, -mo, Ei.P + Ei.Z*mo, cp*z->T);
@@ -152,7 +123,7 @@ INL void zylinder(int j, f dth) {
   // Verbrennung
   f dQ = 0;
   if (z->brennt && th > z->zs && th < 200) {
-    f y = (th - z->zs)/z->zd; if (y < 1.25f) { f x = 1 - ex(-5*y*y*y); dQ = (x - z->wb)*z->qe; z->x += (x - z->wb)*(1 - z->x)*.999f; z->wb = x; } else { z->brennt = 0; z->x = 1; }
+    f y = (th - z->zs)/z->zd; if (y < 1.25f) { f x = 1 - ex(-5*y*y*y); dQ = (x - z->wb)*z->qe; z->x += (x - z->wb)*(1 - z->x)*.999f; z->wb = x; z->funke = 1; } else { z->brennt = 0; z->x = 1; }
   }
   // Energie
   f m0 = z->m, mn = maxi(m0 + dt*(dmI - dmE), 1e-7f); z->x = grenze((z->x*m0 + dt*dmx)/mn, 0, 1); z->m = mn;
@@ -167,76 +138,94 @@ INL void zylinder(int j, f dth) {
   gasM += (pn - P0)*dV;
 }
 
+// ---------- Strecke: Punkte alle ds Meter mit Ort und höchster Geschwindigkeit; der Wagen lenkt immer selbst ----------
+#define BMAX 1600
+static f bahn[2 + 3*BMAX]; EXPORT(bahn) f *bahn_(void) { return bahn; }
+static f bS, bX, bY, bW, bV = 20;      // Weg, Ort, Blickrichtung in Grad, erlaubtes Tempo
+static f winkel(f y, f x);
+static void bahnOrt(void) {
+  int n = (int)bahn[0]; if (n < 8) return; const f *q = bahn + 2; f x = bS/bahn[1]; x -= n*boden(x/n); int i = (int)x % n, j = (i + 1) % n, h = (i + n - 1) % n, k = (i + 2) % n; f t = x - (int)x;
+  bX = mische(q[3*i], q[3*j], t); bY = mische(q[3*i+1], q[3*j+1], t);
+  f ax = mische(q[3*j] - q[3*h], q[3*k] - q[3*i], t), ay = mische(q[3*j+1] - q[3*h+1], q[3*k+1] - q[3*i+1], t); bW = winkel(ay, ax);
+}
+static f bahnTempo(f s) { int n = (int)bahn[0]; if (n < 8) return 20; f x = s/bahn[1]; x -= n*boden(x/n); int i = (int)x % n; return mische(bahn[4 + 3*i], bahn[4 + 3*((i + 1) % n)], x - (int)x); }
+
 // ---------- Steuergerät, Fahrer, Antriebsstrang (1000-mal je Sekunde) ----------
-static f nIst, nSoll, nVor, nD, leerI, zeit, seitStart, gang, tempo, kupp, wellW, wellM, schaltT, zielGang, hatGas, last, klappe, ausRollen, anlasser, kaltT, begrenzt, sperrT, lastM;
-static const f IG[7] = { 0, 3.667f, 2.211f, 1.520f, 1.133f, .919f, .778f };
-#define IA 4.111f
-#define RAD .325f
-#define MASSE 1800.f
-static f blendeA(f x) { f a = 6.f + 78.f*x; f k = PI/180; f b = 1 - cosinus(a*k)/cosinus(6*k); return PI/4*.09f*.09f*.80f*maxi(b, 0); }
-static void setzeGang(f g) { zielGang = grenze(g, 1, 6); schaltT = zielGang > gang ? .16f : .24f; }
+static f nIst, nSoll, nVor, nD, leerI, zeit, seitStart, gang, tempo, kupp, wellW, wellM, schaltT, zielGang, hatGas, klappe, anlasser, kaltT, begrenzt, sperrT, lastM, haft, tempoV, beschl, wastegate, wgI;
+static f IG[7], fang;
+static f blendeA(f x) { f d = K(DROSSEL), a = 6.f + 78.f*x; f k = PI/180; f b = 1 - cosinus(a*k)/cosinus(6*k); return PI/4*d*d*.80f*maxi(b, 0); }
+static void setzeGang(f g) { zielGang = grenze(g, 1, K(GAENGE)); schaltT = zielGang > gang ? .16f : .24f; }
 static void geraet(void) {
-  const f d = .001f; zeit += d; nIst = om*30/PI; nD += ((nIst - nVor)/d - nD)*.02f; nVor = nIst; f an = ein[P_AN], gas = grenze(ein[P_GAS], 0, 1); int fahrt = ein[P_MODUS] > .5f && ein[P_MODUS] < 1.5f;
+  const int einz = K(EINZEL) > .5f; const f d = .001f, IA = K(IA), RAD = K(RAD), rot = K(ROT), nL = K(LEER), skL = nL/760, skR = rot/8250; zeit += d; nIst = om*30/PI; nD += ((nIst - nVor)/d - nD)*.02f; nVor = nIst; f an = ein[P_AN], gas = grenze(ein[P_GAS], 0, 1), br = ein[P_BREMSE]; int fahrt = ein[P_MODUS] > .5f && ein[P_MODUS] < 1.5f, rennen = fahrt && ein[P_BAHN] > .5f;
+  // Fahrer auf der Strecke
+  if (rennen && ein[P_BAHN] > 1.5f) { bS += tempo*d; bX = bS; bY = bW = 0; } // Viertelmeile: einfach geradeaus
+  else if (rennen) { bS += tempo*d; if (bS > bahn[0]*bahn[1]) bS -= bahn[0]*bahn[1]; bahnOrt(); bV = bahnTempo(bS + tempo*.12f);
+    if (ein[P_FAHRER] > .5f && an > .5f) { f e = bV - tempo; static f fg, fb; f zg = e > .4f ? grenze(.30f + e*.16f, 0, 1) : 0, zb = e < -.5f ? grenze(-e*.32f, 0, 1) : 0; if (nIst < .8f*nL) zg = zb = 0; fg += grenze(zg - fg, -14*d, 5*d); fb += grenze(zb - fb, -12*d, 12*d); gas = fg; br = fb; } }
+  bremsW = br;
   // Starten
-  if (an > .5f && nIst < 420 && seitStart < 4) { anlasser += (1 - anlasser)*.03f; seitStart += d; } else { anlasser *= .97f; if (anlasser < .01f) anlasser = 0; }
-  if (an < .5f) seitStart = 0; if (nIst > 500) seitStart = 5; else if (nIst < 150 && an > .5f && seitStart >= 4 && (seitStart += d) > 5.8f) seitStart = 0;
-  kaltT = an > .5f && nIst > 500 ? maxi(kaltT - d/14, 0) : mini(kaltT + d/40, 1);
+  if (an > .5f && nIst < .553f*nL && seitStart < 4) { anlasser += (1 - anlasser)*.03f; seitStart += d; } else { anlasser *= .97f; if (anlasser < .01f) anlasser = 0; }
+  if (an < .5f) seitStart = 0; if (nIst > .658f*nL) seitStart = 5; else if (nIst < 150 && an > .5f && seitStart >= 4 && (seitStart += d) > 5.8f) seitStart = 0;
+  kaltT = an > .5f && nIst > .658f*nL ? maxi(kaltT - d/14, 0) : mini(kaltT + d/40, 1);
   // Fahrpedal, Gangwechsel
-  f pedal = gas;
+  f pedal = gas; startB = 0; beschl += ((tempo - tempoV)/d - beschl)*.03f; tempoV = tempo;
   if (fahrt) {
     if (schaltT > 0) {
       schaltT -= d; f ziel = tempo/RAD*IG[(int)zielGang]*IA*30/PI;
       if (zielGang > gang) pedal = mini(gas, .02f); else pedal = nIst < ziel + 60 ? maxi(gas, .5f) : 0;
       kupp = 0; if (schaltT <= 0 || (zielGang < gang && nIst > ziel - 40 && schaltT < .16f)) { gang = zielGang; schaltT = 0; sperrT = .35f; }
     } else {
-      sperrT -= d; f nr = tempo/RAD*IG[(int)gang]*IA*30/PI, soll = nr > 1150 ? 1 : grenze((nIst - 900 + 500*gas)/1500, 0, 1)*stufe(gas + tempo*.3f, .01f, .2f);
-      if (gang == 1 && ein[P_BREMSE] > .1f && nr < 900) soll = 0; if (gang > 1) soll = 1;
-      kupp += grenze(soll - kupp, -8*d, (nr > 1150 ? 9 : 3)*d);
+      sperrT -= d; f nr = tempo/RAD*IG[(int)gang]*IA*30/PI, nf = 1.513f*nL, soll = nr > nf ? 1 : grenze((nIst - K(KN0) + 500*skL*gas)/K(KNB), 0, 1)*stufe(gas + tempo*.3f, .01f, .2f);
+      if (gang == 1 && br > .1f && nr < 1.18f*nL) { soll = 0; startB = gas > .6f && tempo < 1; } if (gang > 1) soll = 1;
+      kupp += grenze(soll - kupp, -8*d, (nr > nf ? 9 : 3)*d);
       if (ein[P_GANG] < .5f && sperrT < 0) { // selbst schalten
-        f hoch_ = 2300 + 5750*gas*gas*(1.6f - .6f*gas), runter = 1250 + 3600*gas*gas;
-        if (nr > hoch_ && gang < 6 && kupp > .9f) setzeGang(gang + 1);
-        else if (gang > 1 && nr < runter && nr*IG[(int)gang - 1]/IG[(int)gang] < 7700) setzeGang(gang - 1);
+        f hoch_ = rot*(rennen ? .60f + .375f*stufe(gas, .1f, .6f) : .2788f + .697f*gas*gas*(1.6f - .6f*gas)), runter = rot*(rennen ? .40f + .12f*gas : .1515f + .4364f*gas*gas), sch = nr*IG[(int)gang - 1]/IG[(int)gang];
+        if (rennen && br > .15f) runter = rot; // beim Anbremsen so früh zurück, wie es die Drehzahl erlaubt
+        if (nr > hoch_ && gang < K(GAENGE) && kupp > .9f) setzeGang(gang + 1);
+        else if (gang > 1 && nr < runter && sch < rot*(rennen ? .84f : .9333f)) setzeGang(gang - 1);
       }
     }
-    if (ein[P_GANG] > .5f && schaltT <= 0 && (int)ein[P_GANG] != (int)gang) { f zg = ein[P_GANG]; if (tempo/RAD*IG[(int)zg]*IA*30/PI < 8400) setzeGang(zg); }
-  } else { kupp = 0; if (tempo > 0) tempo = maxi(0, tempo - 6*d); gang = 1; schaltT = 0; }
+    if (ein[P_GANG] > .5f && schaltT <= 0 && (int)ein[P_GANG] != (int)gang) { f zg = mini(ein[P_GANG], K(GAENGE)); if (zg != gang && tempo/RAD*IG[(int)zg]*IA*30/PI < 1.018f*rot) setzeGang(zg); }
+    haft = grenze(haft + (beschl - K(HAFT))*d*(beschl > K(HAFT) ? 1.2f : .25f), 0, .8f); if (tempo > .5f) pedal = mini(pedal, 1 - haft); // Vorderrad oder Reifen am Limit: Gas etwas zurück
+  } else { kupp = 0; haft = 0; if (tempo > 0) tempo = maxi(0, tempo - 6*d); gang = 1; schaltT = 0; }
   hatGas += (pedal - hatGas)*.035f;                     // Stellmotor der Drosselklappe
   // Leerlauf
-  nSoll = 760 + 420*kaltT*kaltT; f fehl = nSoll - nIst - grenze(nD, -4000, 4000)*.10f;
-  int leer = pedal < .015f && nIst < nSoll + 1100 && !(fahrt && kupp > .5f && tempo > 3);
-  if (leer && nIst > 400) { f roh_ = nSoll - nIst; if (roh_ < -150) leerI -= 14e-6f*d; else if (betrag(nD) < 700) leerI += grenze(roh_, -80, 80)*d*5e-8f; leerI = grenze(leerI, 9e-6f, 32e-6f); }
+  int rollt = fahrt && kupp > .5f && tempo > 3; nSoll = nL + 420*skL*kaltT*kaltT; f traege = K(J)/(VG*50.4f), fehl = (nSoll - nIst - grenze(nD, -4000, 4000)*.10f*traege)/skL; // leichte Schwungmasse: dieselbe Drehzahländerung bedeutet weniger Drehmoment
+  int leer = pedal < .015f && nIst < nSoll + 1.447f*nL && !rollt;
+  if (leer && nIst > .526f*nL) { f roh_ = (nSoll - nIst)/skL; if (roh_ < -150) leerI -= 14e-6f*d*lA; else if (betrag(nD) < 700) leerI += grenze(roh_, -80, 80)*d*5e-8f*lA; leerI = grenze(leerI, (einz ? 1e-6f : 5e-6f)*lA, 36e-6f*lA); }
   // Abfangen: der Motor soll weich auf Leerlauf sinken, nicht hindurchfallen
-  static f fang; f fz = pedal < .015f && nIst < 2900 && nIst > 500 && !(fahrt && kupp > .5f && tempo > 3) ? grenze((-(nIst - nSoll)*2.6f - 120 - nD)*2.2e-8f, 0, 42e-6f) : 0; fang += (fz - fang)*(fz > fang ? .08f : .012f);
-  f aL = leerI + (leer ? grenze(fehl*7e-8f, -9e-6f, 40e-6f) : nIst < 3200 && pedal < .015f ? 14e-6f : 3e-6f) + fang + (nIst < 450 ? 45e-6f : 0) + 9e-6f*kaltT + (schub ? maxi(ein[P_KNALL] - .35f, 0)*120e-6f : 0); // Knallprogramm: im Schub etwas Luft
-  drosselA = (aL + blendeA(hatGas))*(an > .5f ? 1 : .02f); drossel = hatGas;
+  f fz = pedal < .015f && nIst < 3.816f*nL && nIst > .658f*nL && !rollt ? grenze((-(nIst - nSoll)*2.6f/skL - 120 - nD*traege/skL)*2.2e-8f, 0, 42e-6f)*lA : 0; fang += (fz - fang)*(fz > fang ? .08f : .012f);
+  f aL = leerI + lA*((leer ? grenze(fehl*7e-8f, -9e-6f, 40e-6f) : nIst < 4.21f*nL && pedal < .015f ? 14e-6f : 3e-6f) + (nIst < .592f*nL ? 45e-6f : 0) + 9e-6f*kaltT + (schub ? maxi(ein[P_KNALL] - .35f, 0)*120e-6f : 0)) + fang; // Knallprogramm: im Schub etwas Luft
+  drosselA = (maxi(aL, .3e-6f*lA) + blendeA(hatGas))*(an > .5f ? 1 : .02f); drossel = hatGas;
   // Schubabschaltung
-  if (pedal > .02f || nIst < 1900 || an < .5f) schub = 0; else if (nIst > 2300 && hatGas < .03f) schub = 1;
+  if (pedal > .02f || nIst < 2.5f*nL || an < .5f) schub = 0; else if (nIst > 3.026f*nL && hatGas < .03f) schub = 1;
   if (schaltT > 0 && zielGang > gang) zuendAus = 1; else {
-    f gr = ein[P_GRENZE] > 1000 ? ein[P_GRENZE] : 8250, hy = ein[P_HART] > .5f ? 260 : 130; if (nIst > gr) begrenzt = 1; else if (nIst < gr - hy) begrenzt = 0; zuendAus = begrenzt > 0 ? (nIst > gr + 50 || ein[P_HART] > .5f ? 1 : .75f) : 0; }
-  f spaet = leer ? grenze(13 - fehl*.07f, 0, 28) + 6*kaltT : 0; if (nIst > 1200 && hatGas > .6f) spaet = 2.5f*(1 - stufe(nIst, 1500, 5000));
+    f gr = ein[P_GRENZE] > 1000 ? ein[P_GRENZE] : rot, hy = (ein[P_HART] > .5f || startB ? 260 : 130)*skR; if (startB) gr = mini(gr, .56f*rot); if (nIst > gr) begrenzt = 1; else if (nIst < gr - hy) begrenzt = 0; zuendAus = begrenzt > 0 ? (nIst > gr + 50*skR || ein[P_HART] > .5f || startB ? 1 : .75f) : 0; }
+  f spaet = leer ? grenze(13 - fehl*.07f, 0, 28) + 6*kaltT : 0; if (nIst > 1200*skR && hatGas > .6f) spaet = 2.5f*(1 - stufe(nIst, 1500*skR, 5000*skR));
   winkelVerst += (spaet - winkelVerst)*.3f;
   // Nockenwellen
-  f lz = stufe(hatGas, .02f, .25f), n1 = stufe(nIst, 1200, 3200), n2 = stufe(nIst, 4500, 7800);
-  f zE_ = mische(126, mische(mische(114, 102, n1), 117, n2), lz), zA_ = mische(122, mische(114, 119, n2), lz);
+  f lz = stufe(hatGas, .02f, .25f), n1 = stufe(nIst, K(N1), K(N2)), n2 = stufe(nIst, K(N3), K(N4));
+  f zE_ = mische(K(E0), mische(mische(K(E1), K(E2), n1), K(E3), n2), lz), zA_ = mische(K(A0), mische(K(A1), K(A2), n2), lz);
   einL += (zE_ - einL)*.02f; ausL += (zA_ - ausL)*.02f;
+  // Ladedruck: das Wastegate öffnet, sobald der Wunschdruck erreicht ist
+  if (aufl == 2) { f ziel = P0 + ein[P_DRUCK]*1e5f*stufe(hatGas, .1f, .7f), fe_ = (llP - ziel)*1e-5f; wgI = grenze(wgI + fe_*d*3, 0, 1); wastegate += (grenze(wgI + fe_*4, 0, 1) - wastegate)*.05f; }
   // Abgasklappen: 0 Kennfeld, 1 auf, 2 zu
-  f kz = ein[P_KLAPPE] > 1.5f ? 0 : ein[P_KLAPPE] > .5f ? 1 : (nIst > 3200 || hatGas > .45f) ? 1 : 0; klappe += grenze(kz - klappe, -4*d, 4*d);
-  if (anl) klappe = 1; else for (int b = 0; b < 2; b++) { int i = R[tipB[b]].s + R[tipB[b]].n - 7; f zu = (1 - klappe)*(1 - klappe); rq[i+1] = rq[i+4] + zu*zu*9e3f; rlin[i+1] = zu*zu*zu*9e4f; }
+  f kz = ein[P_KLAPPE] > 1.5f ? 0 : ein[P_KLAPPE] > .5f ? 1 : (nIst > .388f*rot || hatGas > .45f) ? 1 : 0; klappe += grenze(kz - klappe, -4*d, 4*d);
+  if (klR[0] < 0) klappe = 1; for (int b = 0; b < 2; b++) if (klR[b] >= 0) { int i = R[klR[b]].s + R[klR[b]].n - 7; if (i < R[klR[b]].s) i = R[klR[b]].s; f zu = (1 - klappe)*(1 - klappe); rq[i+1] = rq[i+4] + zu*zu*9e3f; rlin[i+1] = zu*zu*zu*9e4f; }
 }
-static f reibm(void) { f cm = 2*HUB*om/(2*PI); return (.42f + .045f*cm + .0014f*cm*cm + .35f*kaltT)*1e5f*8*VH/(4*PI); }
+static f reibm(void) { f cm = 2*HUB*om/(2*PI); return (.42f + .045f*cm + .0014f*cm*cm + .35f*kaltT)*K(REIB)*1e5f*VG/(4*PI); }
 
 static void kurbel(void) {
-  f M_ = gasM - reibm()*stufe(om, 0, 6);
-  if (anlasser > 0) M_ += anlasser*maxi(0, 330*(1 - om/33));
+  const f J = K(J), IA = K(IA), RAD = K(RAD), MASSE = K(MASSE), kM = K(KUPP); f M_ = gasM - ladM - reibm()*stufe(om, 0, 6);
+  if (anlasser > 0) M_ += anlasser*maxi(0, K(ANLM)*(1 - om/K(ANLN)));
   int modus = (int)ein[P_MODUS];
   if (modus == 1) {
-    f i = IG[(int)gang]*IA, wr = tempo/RAD*i; wellW += dt*(om - wr); f mk = 520*kupp*kupp;
-    f w = 420*wellW + 5.5f*(om - wr); if (w > mk) { w = mk; wellW = (mk - 5.5f*(om - wr))/420; } if (w < -mk) { w = -mk; wellW = (-mk - 5.5f*(om - wr))/420; }
-    wellM = w; M_ -= w; f br = ein[P_BREMSE]*9.5f*MASSE*(tempo > .05f ? 1 : tempo*20);
-    tempo += dt*((w*i/RAD*.93f) - br - (tempo > .1f ? 230 : 0) - .40f*tempo*tempo)/(MASSE*(1 + .04f*IG[(int)gang])); if (tempo < 0) tempo = 0;
+    f i = IG[(int)gang]*IA, wr = tempo/RAD*i; wellW += dt*(om - wr); f mk = kM*kupp*kupp, st = .8077f*kM, da = .01058f*kM;
+    f w = st*wellW + da*(om - wr); if (w > mk) { w = mk; wellW = (mk - da*(om - wr))/st; } if (w < -mk) { w = -mk; wellW = (-mk - da*(om - wr))/st; }
+    wellM = w; M_ -= w; f br = bremsW*9.5f*MASSE*(tempo > .05f ? 1 : tempo*20);
+    tempo += dt*((w*i/RAD*.93f) - br - (tempo > .1f ? .128f*MASSE : 0) - K(LUFT)*tempo*tempo)/(MASSE*(1 + .04f*IG[(int)gang])); if (tempo < 0) tempo = 0;
   }
-  lastM += (gasM - reibm() - lastM)*dt*3;
-  if (modus == 2) { om += dt*((gasM - reibm() - lastM)/J + (ein[P_PRUEFN]*PI/30 - om)*14); } // Prüfstand hält die Drehzahl, einzelne Zündungen bleiben spürbar
+  lastM += (gasM - ladM - reibm() - lastM)*dt*3;
+  if (modus == 2) { const f dN = ein[P_PRUEFN]*PI/30 - om; static f orgI; orgI = ein[P_ORGEL] > .5f ? grenze(orgI + dt*grenze(dN, -9, 9)*900, -6000, 6000) : 0; om += dt*((gasM - ladM - reibm() - lastM)/J + dN*(ein[P_ORGEL] > .5f ? 80 : 14) + orgI); if (om < 0) om = 0; } // Prüfstand hält die Drehzahl, einzelne Zündungen bleiben spürbar
   else { om += dt*M_/J; if (om < 0) om = 0; }
   theta += om*dt*180/PI; if (theta >= 720) theta -= 720;
 }
@@ -262,9 +251,9 @@ static void nachbrennen(void) {
   if (gem == 0) for (int k = 0; k < MAXR; k++) hatY[k] = 0;
 }
 
+#include "lader.c"
+
 // ---------- ein Teilschritt ----------
-#define KSV (1.33f)
-static f sumPrim;
 static void schritt(void) {
   zaehler++;
   gas(1, zA, GA); gas(zA + 1, zE, GF);
@@ -274,33 +263,27 @@ static void schritt(void) {
   if (!(stTakt++ & 3)) strecken();
   ALLE(steigung) ALLE(fluss)
   sinT = sinus(theta*PI/180); cosT = cosinus(theta*PI/180); f dth = om*dt*180/PI; gasM = 0;
-  for (int j = 0; j < 8; j++) zylinder(j, dth);
-  if (fae == 0) { // 4 in 2 in 1: zusammen gehen die Zylinder, deren Stöße am weitesten auseinander liegen
-    static const int paar[4][2] = { {0,2}, {1,3}, {4,5}, {6,7} };
-    for (int k = 0; k < 4; k++) { int ro[3] = { kr[paar[k][0]], kr[paar[k][1]], sek[k] }, re[3] = { 1, 1, 0 }; knoten(3, ro, re); }
-    for (int b = 0; b < 2; b++) { int ro[3] = { sek[2*b], sek[2*b+1], sammler[b] }, re[3] = { 1, 1, 0 }; knoten(3, ro, re); }
-  } else if (fae < 3) for (int b = 0; b < 2; b++) { const int *g = GRU[fae][b]; int ro[5] = { kr[g[0]], kr[g[1]], kr[g[2]], kr[g[3]], sammler[b] }, re[5] = { 1, 1, 1, 1, 0 }; knoten(5, ro, re); }
-  int xa = ein[P_X] > .5f && xK >= 0;
-  for (int b = 0; b < 2; b++) {
-    for (int k = 0; k < kettN[b] - 1; k++) if (!(xa && k == xK)) { int ro[2] = { kette[b][k], kette[b][k+1] }, re[2] = { 1, 0 }; knoten(2, ro, re); }
-    if (anl == 0) { { int ro[3] = { kette[b][6], esd[b], tipB[b] }, re[3] = { 1, 0, 0 }; knoten(3, ro, re); } { int ro[2] = { esd[b], tipA[b] }, re[2] = { 1, 0 }; knoten(2, ro, re); } }
-  }
-  if (xa) { int ro[4] = { kette[0][xK], kette[1][xK], kette[0][xK+1], kette[1][xK+1] }, re[4] = { 1, 1, 0, 0 }; knoten(4, ro, re); }
+  for (int j = 0; j < nz; j++) zylinder(j, dth);
+  { const f *q = plan + knAnf; int n = (int)*q++; for (int k = 0; k < n; k++) { int c = (int)*q++, ro[8], re[8]; for (int i = 0; i < c; i++) { ro[i] = (int)*q++; re[i] = (int)*q++; } knoten(c, ro, re); } }
+  if (aufl == 2) turbinen();
   // Saugseite: Behälter Sammler und Luftfilterkasten
-  const f cpF = GF/(GF - 1)*RG; f dm = 0, dh = 0;
-  for (int j = 0; j < 8; j++) { Ende E = ende(sr[j], 0); f mo = duese(&E, plP, plT, E.A*.96f, GF); if (mo < 0) mo = maxi((plP - E.P)/E.Z, -1.f);
-    f h = rand_(sr[j], 0, &E, -mo, E.P + E.Z*mo, cpF*plT); dm -= mo; dh -= mo*(mo > 0 ? cpF*plT : h); }
-  { Ende E = ende(rohrL, 1); f a = mini(drosselA, E.A*.95f), mo; // Drosselklappe, m aus dem Rohr heraus in den Sammler
-    if (E.P > plP) { f K = 2*E.r*a*a; mo = .5f*(-K*E.Z + wurzel(K*K*E.Z*E.Z + 4*K*(E.P - plP))); f mm = a*E.p/wurzel(RG*T0)*.676f; if (mo > mm) mo = mm; }
-    else mo = -duese(&E, plP, plT, a, GF);
-    f h = rand_(rohrL, 1, &E, mo, E.P - E.Z*mo, cpF*plT); dm += mo; dh += mo*(mo > 0 ? h : cpF*plT); }
-  plM += dt*dm; plU += dt*dh; plT = plU/(plM*RG/(GF - 1)); plT += dt*2*(310 - plT); plU = plM*RG/(GF - 1)*plT; plP = plM*RG*plT/plV;
+  const f cpF = GF/(GF - 1)*RG; f dm = 0, dh = 0; const int einzel = K(EINZEL) > .5f; f Z0; // Wie bei den Zylindern gibt der Behälterdruck schon im selben Schritt nach (NACH), sonst schwingt die Luft im Stand von selbst
+#define NACH(T_, V_) (dt*GF*RG*(T_)/(V_))
+  for (int j = 0; j < nz; j++) { Ende E = ende(sr[j], 0); Z0 = E.Z; E.Z += NACH(plT, plV); f a = einzel ? mini(E.A*.96f, drosselA/nz) : E.A*.96f, mo = duese(&E, plP, plT, a, GF); if (mo < 0) { f mm = (plP - E.P)/E.Z; if (einzel) { f K_ = 2*E.r*a*a; mm = -.5f*(-K_*E.Z + wurzel(K_*K_*E.Z*E.Z + 4*K_*maxi(0, E.P - plP))); } mo = maxi(mm, -1.f); }
+    E.Z = Z0; f h = rand_(sr[j], 0, &E, -mo, E.P + E.Z*mo, cpF*plT); dm -= mo; dh -= mo*(mo > 0 ? cpF*plT : h); }
+  { int ro = aufl == 2 ? lad2 : rohrL; f *zP = aufl == 1 ? &llP : &plP, *zT = aufl == 1 ? &llT : &plT, d2 = 0, h2 = 0; Ende E = ende(ro, 1); Z0 = E.Z; E.Z += aufl == 1 ? NACH(llT, llV) : NACH(plT, plV); f a = einzel && aufl != 1 ? E.A*.95f : mini(drosselA, E.A*.95f), mo; // Drosselklappe, m aus dem Rohr heraus in den Sammler
+    if (E.P > *zP) { f K_ = 2*E.r*a*a; mo = .5f*(-K_*E.Z + wurzel(K_*K_*E.Z*E.Z + 4*K_*(E.P - *zP))); f mm = a*E.p/wurzel(RG*T0)*.676f; if (mo > mm) mo = mm; }
+    else mo = -duese(&E, *zP, *zT, a, GF);
+    E.Z = Z0; f h = rand_(ro, 1, &E, mo, E.P - E.Z*mo, cpF**zT); d2 = mo; h2 = mo*(mo > 0 ? h : cpF**zT);
+    if (aufl == 1) kompressor(d2, h2, &dm, &dh); else { dm += d2; dh += h2; } }
+  plM += dt*dm; plU += dt*dh; plT = plU/(plM*RG/(GF - 1)); plT += dt*(aufl == 1 ? 30 : 2)*(310 - plT); plU = plM*RG/(GF - 1)*plT; plP = plM*RG*plT/plV;
   dm = dh = 0;
-  { Ende E = ende(rohrL, 0); f mo = kaP > E.P ? duese(&E, kaP, kaT, E.A*.9f, GF) : (kaP - E.P)/E.Z; f h = rand_(rohrL, 0, &E, -mo, E.P + E.Z*mo, cpF*kaT); dm -= mo; dh -= mo*(mo > 0 ? cpF*kaT : h); }
-  f auf = stufe(nIst, 4800, 5400); // Leistungsklappe öffnet ab 5000
-  for (int t = 0; t < 2; t++) { int ro = t ? schn2 : schn1; Ende E = ende(ro, 1); f mo = 0; // heraus in den Kasten
-    f a = E.A*(t ? .02f + .9f*auf : .92f); if (E.P > kaP) { f K = 2*E.r*a*a; mo = .5f*(-K*E.Z + wurzel(K*K*E.Z*E.Z + 4*K*(E.P - kaP))); } else mo = -duese(&E, kaP, kaT, a, GF);
-    f h = rand_(ro, 1, &E, mo, E.P - E.Z*mo, cpF*kaT); dm += mo; dh += mo*(mo > 0 ? h : cpF*kaT); }
+  if (aufl == 2) verdichter(&dm, &dh);
+  { Ende E = ende(rohrL, 0); Z0 = E.Z; E.Z += NACH(kaT, kaV); f mo = kaP > E.P ? duese(&E, kaP, kaT, E.A*.9f, GF) : (kaP - E.P)/E.Z; E.Z = Z0; f h = rand_(rohrL, 0, &E, -mo, E.P + E.Z*mo, cpF*kaT); dm -= mo; dh -= mo*(mo > 0 ? cpF*kaT : h); }
+  f auf = stufe(nIst, .582f*K(ROT), .6545f*K(ROT)); // Leistungsklappe öffnet bei hoher Drehzahl
+  for (int t = 0; t < 2; t++) { int ro = t ? schn2 : schn1; if (ro < 0) continue; Ende E = ende(ro, 1); Z0 = E.Z; E.Z += NACH(kaT, kaV); f mo = 0; // heraus in den Kasten
+    f a = E.A*(t ? .02f + .9f*auf : .92f); if (E.P > kaP) { f K_ = 2*E.r*a*a; mo = .5f*(-K_*E.Z + wurzel(K_*K_*E.Z*E.Z + 4*K_*(E.P - kaP))); } else mo = -duese(&E, kaP, kaT, a, GF);
+    E.Z = Z0; f h = rand_(ro, 1, &E, mo, E.P - E.Z*mo, cpF*kaT); dm += mo; dh += mo*(mo > 0 ? h : cpF*kaT); }
   kaM += dt*dm; kaU += dt*dh; kaT = kaU/(kaM*RG/(GF - 1)); kaT += dt*3*(300 - kaT); kaU = kaM*RG/(GF - 1)*kaT; kaP = kaM*RG*kaT/kaV;
   uS[0] *= 1 - dt*4000; uS[1] *= 1 - dt*4000; for (int k = 0; k < nM; k++) { f d = mund(&M[k]); quelle[M[k].seite] += d; }
   if (gem) for (int k = 0; k < nR && !R[k].luft; k++) { int a = R[k].s, b = a + R[k].n; for (int i = a; i <= b; i++) fy[i] = fm[i]*(fm[i] > 0 ? Y[i-1] : Y[i]); }
@@ -315,12 +298,12 @@ static void schritt(void) {
 
 // ---------- Körperschall: Eigenschwingungen von Block, Deckeln und Ölwanne, angeregt von Gasdruck und Schlägen ----------
 #define NM 24
-static f mo1[NM], mo2[NM], mB1[NM], mB2[NM], mG[NM], mS[NM], mW[8][NM], mechAl, wZ[8], hdZ; static f mechAus[2];
+static f mo1[NM], mo2[NM], mB1[NM], mB2[NM], mG[NM], mS[NM], mW[8][NM], wZ[MZ], hdZ; static f mechAus[2];
 static void koerperStart(void) {
   static const f hz[NM] = { 265, 410, 590, 745, 930, 1120, 1290, 1480, 1710, 1930, 2210, 2480, 2790, 3120, 3510, 3890, 4320, 4790, 5360, 6020, 6790, 7650, 8700, 9900 };
   zufallsstand = 977231u;
-  for (int k = 0; k < NM; k++) { f w = 2*PI*hz[k]*(1 + .03f*zufall())/fs, d = .028f + .012f*zufall(), a = ex(-d*w); mB1[k] = 2*a*cosinus(w); mB2[k] = -a*a; f n = w;
-    f u_ = mini(1, hz[k]/1150); mG[k] = n*u_*u_*u_*mini(1, 3000/hz[k]); mS[k] = n*stufe(hz[k], 300, 2600); for (int j = 0; j < 8; j++) mW[j][k] = zufall(); }
+  for (int k = 0; k < NM; k++) { f h0 = mini(hz[k]*K(MODE), 14000), w = 2*PI*h0*(1 + .03f*zufall())/fs, d = .028f + .012f*zufall(), a = ex(-d*w); mB1[k] = 2*a*cosinus(w); mB2[k] = -a*a; f n = w;
+    f u_ = mini(1, h0/1150); mG[k] = n*u_*u_*u_*mini(1, 3000/h0); mS[k] = n*stufe(h0, 300, 2600); for (int j = 0; j < 8; j++) mW[j][k] = zufall(); }
 }
 #define NB 14
 static f bl1[2][NB], bl2[2][NB], blA[2][NB], blB[2][NB], blG[2][NB], blech[2]; // Blech der Krümmer und Töpfe: Druckstöße lassen es klingen
@@ -329,62 +312,63 @@ static void blechStart(void) {
   for (int b = 0; b < 2; b++) for (int k = 0; k < NB; k++) { f w = 2*PI*hz[k]*(1 + .07f*zufall())/fs, d = .017f + .007f*zufall(), a = ex(-d*w); blA[b][k] = 2*a*cosinus(w); blB[b][k] = -a*a; blG[b][k] = (.6f + .4f*zufall())/w*(k & 1 ? 1 : -1)*hoch(hz[k]/1500, 1.5f)*mini(1, 5000/hz[k]); bl1[b][k] = bl2[b][k] = 0; }
 }
 #define P_BLECH 0.85e-5f // Annahme: bei der Serie rund 15 dB leiser als das Endrohr
+static f blM[2];
 static void blechKlang(void) {
-  for (int b = 0; b < 2; b++) { Rohr *q = &R[sammler[b]]; int h = anl == 6 ? kr[b*4] : sammler[b]; q = &R[h]; f x = p[q->s + 1] + p[q->s + q->n/2] - 2*P0, l = 0;
+  for (int b = 0; b < 2; b++) { if (blR[b] < 0) { blech[b] = 0; continue; } Rohr *q = &R[blR[b]]; f x = p[q->s + 1] + p[q->s + q->n/2] - 2*P0, l = 0; if (aufl == 2) { blM[b] += (x - blM[b])*3e-4f; x -= blM[b]; }
     for (int k = 0; k < NB; k++) { f y = x*blG[b][k] + blA[b][k]*bl1[b][k] + blB[b][k]*bl2[b][k]; l += y - 2*bl1[b][k] + bl2[b][k]; bl2[b][k] = bl1[b][k]; bl1[b][k] = y; }
-    blech[b] = l*P_BLECH*(anl == 0 ? .7f : 1); }
+    blech[b] = l*P_BLECH*K(BLECH); }
 }
 static void koerper(void) {
   f g = mechA*1.1e-6f; mechA = 0; f l = 0, rr_ = 0, ein_[NM]; for (int k = 0; k < NM; k++) ein_[k] = g*mG[k]*mW[0][k];
-  for (int j = 0; j < 8; j++) {
+  const f dF = .055f*K(DUESEN), hF = .045f*K(DUESEN);
+  for (int j = 0; j < nz; j++) {
     f a = um(theta - Z[j].phi), v = wZ[j]; wZ[j] = a; // Einspritzdüse öffnet und schließt im Ansaugtakt
     f auf = -285, zu = -285 + mini(70, 12 + 60*fuell*om/800); f t = 0; if (ein[P_AN] > .5f && !schub && om > 20) { if (v < auf && a >= auf) t = 1; if (v < zu && a >= zu) t = -.7f; }
-    f s = stoss[j]*.065f; stoss[j] = 0; if (s > 0 || t != 0) for (int k = 0; k < NM; k++) ein_[k] += s*mS[k]*mW[j][k] + t*.055f*mS[k]*mS[k]*2*mW[(j + 3) & 7][k];
+    f s = stoss[j]*.065f; stoss[j] = 0; if (s > 0 || t != 0) for (int k = 0; k < NM; k++) ein_[k] += s*mS[k]*mW[j & 7][k] + t*dF*mS[k]*mS[k]*2*mW[(j + 3) & 7][k];
   }
-  f hp = theta/240; hp -= boden(hp); if (hp < hdZ) for (int k = 0; k < NM; k++) ein_[k] += .045f*mS[k]*mW[5][k]; hdZ = hp; // Hochdruckpumpe
+  f hp = theta/240; hp -= boden(hp); if (hp < hdZ) for (int k = 0; k < NM; k++) ein_[k] += hF*mS[k]*mW[5][k]; hdZ = hp; // Hochdruckpumpe
   for (int k = 0; k < NM; k++) { f y = ein_[k] + mB1[k]*mo1[k] + mB2[k]*mo2[k]; mo2[k] = mo1[k]; mo1[k] = y; if (k & 1) l += y; else rr_ += y; }
-  f kett = sinus(theta*PI/180*21)*om*om*0.9e-8f, sta = 0; // Steuerkette
+  f kett = K(KETTO)*om*30/PI/60 < fs*.42f ? sinus(theta*PI/180*K(KETTO))*om*om*0.9e-8f*K(KETTA) : 0, sta = 0; // Steuerkette, bei Motorrädern auch der geradverzahnte Primärtrieb
   if (anlasser > .01f) { f w = theta*PI/180; sta = anlasser*(.030f*sinus(w*13) + .050f*sinus(w*39 + .4f) + .028f*sinus(w*78) + .02f*zufall())*(1 + 2.5f*grenze(1 - om/28, 0, 1)); }
   mechAus[0] = l*.75f + rr_*.35f + kett + sta; mechAus[1] = l*.35f + rr_*.75f + kett + sta;
 }
 
 #include "hoeren.c"
 #define P_HISS 4.8e-3f
-static int stummB; static f strN[2][2]; static f faltK[31]; static f faltP[3][32]; static int faltI;
+static f strN[2][2]; static f faltK[31]; static f faltP[3][32]; static int faltI;
 static void probe(void) { // ein Abtastwert Schall an den Quellen, Schalldruck in 1 m Abstand
   for (int s = 0; s < teil; s++) { quelle[0] = quelle[1] = quelle[2] = 0; schritt(); for (int q = 0; q < 3; q++) faltP[q][faltI] = quelle[q]; faltI = (faltI + 1) & 31; }
   koerper(); blechKlang(); const f k0 = 1.2f/(4*PI);
-  for (int q = 0; q < 3; q++) { f y = 0; if (teil == 1) y = faltP[q][(faltI - 1) & 31]; else for (int i = 0; i < 31; i++) y += faltK[i]*faltP[q][(faltI - 1 - i) & 31]; roh[q] = y*k0; linie[q][lp_] = roh[q]; }
+  for (int q = 0; q < 3; q++) { f y = 0; if (teil == 1) y = faltP[q][(faltI - 1) & 31]; else for (int i = 0; i < 31; i++) y += faltK[i]*faltP[q][(faltI - 1 - i) & 31]; roh[q] = y*k0; }
   // Ventilzischen über 3 kHz: läuft als Rauschen durch die Anlage, Dämpfer und Klappe schwächen es
-  f zk = P_HISS*(.45f + .55f*klappe)*zischD/wurzel(teil);
-  for (int b = 0; b < 2; b++) { zischE[b] += (zisch[b] - zischE[b])*.05f; zisch[b] = 0; zischL[b][zischI & 511] = zischE[b]; f w = zufall()*wurzel(zischL[b][(zischI - zischV) & 511])*zk, *q = zz[b]; q[0] += (w - q[0])*.30f; w -= q[0]; q[1] += (w - q[1])*.42f; q[2] += (q[1] - q[2])*.62f; roh[b] += q[2];
+  f zk = P_HISS*(.45f + .55f*klappe)*K(ZISCHD)/wurzel(teil); int zv = (int)(K(ZISCHV)*fs);
+  for (int b = 0; b < 2; b++) { zischE[b] += (zisch[b] - zischE[b])*.05f; zisch[b] = 0; zischL[b][zischI & 511] = zischE[b]; if (aS[b] <= 0) { roh[b] = 0; continue; } f w = zufall()*wurzel(zischL[b][(zischI - zv) & 511])*zk, *q = zz[b]; q[0] += (w - q[0])*.30f; w -= q[0]; q[1] += (w - q[1])*.42f; q[2] += (q[1] - q[2])*.62f; roh[b] += q[2];
     f us = mini(uS[b], 420), u4 = us/343, D = 1.128f*wurzel(aS[b]); u4 *= u4; u4 *= u4; f c1 = mini(.9f, 2*PI*.45f*us/(D*fs)), ja = 257*D*u4*2.2f/wurzel(c1 + .02f); f *J_ = strN[b]; J_[0] += (zufall() - J_[0])*c1; J_[1] += (J_[0] - J_[1])*c1*.18f; roh[b] += (J_[0] - J_[1])*ja; // Strahllärm nach Lighthill: wächst mit der vierten Potenz der Geschwindigkeit
-    if (!stummB) roh[b] += .5f*blech[b]; linie[b][lp_] = roh[b]; }
+    roh[b] += .5f*blech[b]; }
   zischI++;
-  roh[3] = 1.1f*(mechAus[0] + mechAus[1]) + (stummB ? 0 : blech[0] + blech[1]); if (ein[P_ORT] > 6.5f) roh[2] = blech[0], roh[3] = blech[1]; linie[3][lp_] = roh[3]; kabine(); lp_ = (lp_ + 1) & (LV - 1);
+  roh[3] = 1.1f*K(MECH)*(mechAus[0] + mechAus[1]) + blech[0] + blech[1]; if (aufl) laderTon(&roh[2], &roh[3]);
+  int st = (int)ein[P_STUMM]; if (st & 1) roh[0] = roh[1] = 0; if (st & 2) roh[2] = 0; if (st & 4) { roh[3] = 0; mechAus[0] = mechAus[1] = 0; } // einzelne Schallquellen weghören
+  for (int q = 0; q < NQ; q++) linie[q][lp_] = roh[q]; kabine(); lp_ = (lp_ + 1) & (LV - 1);
 }
 
 #include "felder.c"
-static void wellen(void) { const f *w = ein[P_KURBEL] > .5f ? FLACH : KREUZ; for (int j = 0; j < 8; j++) Z[j].phi = w[j]; }
-static void zylStart(void) { for (int j = 0; j < 8; j++) { Zyl *z = &Z[j]; f th = um(theta - z->phi)*PI/180, a = HUB/2, s = sinus(th), c = cosinus(th);
-    z->V = VC + AK*(a + PLEUEL - a*c - wurzel(PLEUEL*PLEUEL - a*a*s*s)); z->p = P0; z->T = 330; z->m = P0*z->V/(RG*330); z->U = z->m*uvonT(330); z->x = 0; z->brennt = 0; z->bank = fae == 2 ? (j == 0 || j == 3 || j == 5 || j == 6 ? 0 : 1) : j/4; z->roh = 0; z->bm = 0; z->wz = 1; } }
-EXPORT(umbau) void umbau_(void) { // Rohrnetz neu bauen, Motor läuft weiter
-  netz(); wellen(); zylStart(); nM = 0; aS[0] = aS[1] = 0; flamme[0] = flamme[1] = 0;
-  #define MUND(ROHR, ENDE, SEITE) { M[nM] = (Mund){ ROHR, ENDE, SEITE, 0, 0, 0 }; if (SEITE < 2) aS[SEITE] += Af[R[ROHR].s + R[ROHR].n]; nM++; }
-  if (anl == 6) { for (int j = 0; j < 8; j++) MUND(kr[j], 1, j/4) } else for (int b = 0; b < 2; b++) { if (anl == 0) { MUND(tipA[b], 1, b) MUND(tipB[b], 1, b) } else MUND(kette[b][kettN[b]-1], 1, b) }
-  MUND(schn1, 0, 2) MUND(schn2, 0, 2)
-  plV = .0072f; plP = P0; plT = 300; plM = P0*plV/(RG*300); plU = plM*RG/(GF - 1)*300; kaV = .010f; kaP = P0; kaT = 295; kaM = P0*kaV/(RG*295); kaU = kaM*RG/(GF - 1)*295;
+static void zylStart(void) { for (int j = 0; j < nz; j++) { Zyl *z = &Z[j]; f th = um(theta - z->phi)*PI/180, a = HUB/2, s = sinus(th), c = cosinus(th);
+    z->V = VC + AK*(a + PLEUEL - a*c - wurzel(PLEUEL*PLEUEL - a*a*s*s)); z->p = P0; z->T = 330; z->m = P0*z->V/(RG*330); z->U = z->m*uvonT(330); z->x = 0; z->brennt = 0; z->roh = 0; z->bm = 0; z->wz = 1; } }
+INL void fuelle(f *M_, f *U_, f *P_, f *T_, f V, f T, f g) { *P_ = P0; *T_ = T; *M_ = P0*V/(RG*T); *U_ = *M_*RG/(g - 1)*T; }
+EXPORT(umbau) void umbau_(void) { // Rohrnetz nach dem Bauplan neu bauen, der Motor läuft weiter
+  netz(); ventile(); zylStart(); nM = 0; aS[0] = aS[1] = 0; flamme[0] = flamme[1] = 0; IG[0] = 0; for (int i = 0; i < 6; i++) IG[i + 1] = plan[K_G1 + i];
+  const f *q = plan + muAnf; int n = (int)*q++; for (int k = 0; k < n; k++, q += 3) { int ro = (int)q[0], re = (int)q[1], s = (int)q[2]; M[nM++] = (Mund){ ro, re, s, 0, 0, 0 }; if (s < 2) aS[s] += Af[R[ro].s + R[ro].n]; }
+  plV = K(PLV); kaV = K(KAV); llV = maxi(K(LLV), .0015f); fuelle(&plM, &plU, &plP, &plT, plV, 300, GF); fuelle(&kaM, &kaU, &kaP, &kaT, kaV, 295, GF); fuelle(&llM, &llU, &llP, &llT, llV, 300, GF); for (int b = 0; b < 2; b++) fuelle(&tuM[b], &tuU[b], &tuP[b], &tuT[b], maxi(K(TUV), 5e-4f), 700, GA); ladM = 0; laderStart();
 }
 EXPORT(start) void start_(f rate, int unterteilung, f koernung) {
-  fs = rate; teil = unterteilung; fein = koernung; dt = 1/(fs*teil); theta = 40; om = 0; gang = 1; zielGang = 1; tempo = 0; kaltT = 1; einL = 118; ausL = 118; klappe = 1; leerI = 14e-6f; seitStart = 0; zeit = 0; zaehler = 0;
-  static const f g[8] = { 1.006f, .991f, 1.012f, .997f, .988f, 1.009f, 1.001f, .995f }; for (int j = 0; j < 8; j++) Z[j].gut = g[j]; // Streuung der Einspritzdüsen
-  ein[P_KRUEMMER] = ein[P_KRUEMMER] < .3f ? 1 : ein[P_KRUEMMER]; umbau_(); blechStart(); koerperStart(); kabineStart();
+  fs = rate; teil = unterteilung; fein = koernung; dt = 1/(fs*teil); theta = 40; om = 0; gang = 1; zielGang = 1; tempo = 0; kaltT = 1; einL = 118; ausL = 118; klappe = 1; seitStart = 0; zeit = 0; zaehler = 0;
+  umbau_(); leerI = 14e-6f*lA; blechStart(); koerperStart(); kabineStart();
   f s = 0; for (int i = 0; i < 31; i++) { f x = (i - 15)*.5f*.93f, h = x == 0 ? 1 : sinus(PI*x)/(PI*x), w = .42f + .5f*cosinus(PI*(i - 15)/16) + .08f*cosinus(2*PI*(i - 15)/16); faltK[i] = h*w; s += faltK[i]; } for (int i = 0; i < 31; i++) faltK[i] /= s;
 }
-EXPORT(setze) void setze_(int was, f x) { if (was == 0) theta = x; if (was == 1) om = x*PI/30; if (was == 2) tempo = x; if (was == 3) kaltT = x; if (was == 4) gang = zielGang = x; if (was == 5) { seitStart = 5; zaehler = (u32)(fs*teil); } if (was == 6) autoX = x; if (was == 7) hoerNeu = 1; }
-#define NZYL 8
+EXPORT(setze) void setze_(int was, f x) { if (was == 0) theta = x; if (was == 1) om = x*PI/30; if (was == 2) tempo = x; if (was == 3) kaltT = x; if (was == 4) gang = zielGang = x; if (was == 5) { seitStart = 5; zaehler = (u32)(fs*teil); } if (was == 6) autoX = x; if (was == 7) hoerNeu = 1; if (was == 8) { bS = x; if (ein[P_BAHN] > 1.5f) { bX = x; bY = bW = 0; } else bahnOrt(); } }
 static void stillen(void) { // nach einem Rechenfehler alle Klangspeicher leeren
     for (int o = 0; o < 2; o++) { strN[o][0] = strN[o][1] = zischE[o] = strahlU[o] = uS[o] = flamme[o] = 0; for (int i = 0; i < 4; i++) zz[o][i] = 0; for (int i = 0; i < 512; i++) zischL[o][i] = 0; } for (int q = 0; q < 3; q++) { for (int i = 0; i < 32; i++) faltP[q][i] = 0; for (int i = 0; i < 1024; i++) hd_[q][i] = 0; } for (int i = 0; i < 4; i++) hs_[i] = 0; blechStart();
 }
-static void mehrInfo(void) { info[17] = leerI*1e6f; info[18] = winkelVerst; }
+static void mehrInfo(void) { info[17] = leerI*1e6f; info[18] = winkelVerst; info[42] = lader; info[43] = plP*1e-5f; info[44] = bX; info[45] = bY; info[46] = bW; info[47] = bS; info[48] = hatGas; info[49] = bremsW; info[50] = startB; info[51] = einL; info[52] = ausL; info[53] = wastegate; info[54] = llP*1e-5f; info[55] = abblas; info[56] = zeit; info[57] = drosselA; info[58] = fang;
+  for (int j = 0; j < MZ; j++) { Zyl *z = &Z[j]; info[64 + j] = j < nz ? z->p : P0; info[76 + j] = z->funke; info[88 + j] = z->T; z->funke *= .5f; if (z->brennt && z->wb > .01f && z->wb < .97f) z->funke = 1; } }
 #include "schnittstelle.c"

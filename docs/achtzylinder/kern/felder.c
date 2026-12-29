@@ -1,5 +1,5 @@
 // ---------- Schnittstelle ----------
-static f aus[256*2]; static f info[64]; static f zp, zl[4], zr2[4];
+static f aus[256*2]; static f info[128]; static f zp, zl[4], zr2[4];
 EXPORT(aus) f *aus_(void) { return aus; }
 EXPORT(info) f *info_(void) { return info; }
 EXPORT(druck) f *druck_(void) { return p; }

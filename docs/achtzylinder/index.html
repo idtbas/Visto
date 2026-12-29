@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <title>Motoren zum Anhören</title>
-<meta name="claude:search" content="Klangsimulation zweier Motoren: sportlicher V8 und Audi A6 4F 3.0 TDI. Der Ton entsteht live aus der berechneten Gasströmung in Zylindern, Rohren, Dämpfern, Lader und Ansaugung. Man gibt Gas, fährt, setzt das Mikrofon frei um und in das Auto, hört über Kunstkopf, Studiomikrofone oder Handy, bringt es zum Übersteuern, baut Auspuffanlage, Krümmer und Kurbelwelle um, klemmt Zündkerzen oder Injektoren ab, löst Fehlzündungen aus und ändert die Voreinspritzung. Beim Diesel laufen Klimakompressor, Lüfter, Pumpen, Anlasser und Luftfederung hörbar mit.">
+<meta name="claude:search" content="Klangsimulation von Motoren: V8, V6, V10, V12, Boxer, Fünfzylinder Turbo, Superbike, Cruiser V2 und ein Eigenbau mit 1 bis 12 Zylindern. Der Ton entsteht live aus der berechneten Gasströmung in Zylindern, Rohren und Dämpfern. Man gibt Gas, stellt das Mikrofon frei auf, tauscht Auspuff und Kurbelwelle, rüstet Kompressor oder Turbo nach, löst Fehlzündungen aus, fährt Rundkurs und Viertelmeile auf Zeit und spielt Melodien auf der Motororgel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="css/app.css">
 <link rel="modulepreload" href="js/klang.js">
 </head>
 <body>
 <main id="app">
-  <section id="buehne" aria-label="Wagen von oben und von der Seite mit Mikrofon">
+  <section id="buehne" aria-label="Fahrzeug von oben und von der Seite mit Mikrofon">
     <canvas id="bild" tabindex="0" role="application" aria-label="Mikrofon verschieben: ziehen oder Pfeiltasten. Obere Hälfte Draufsicht, untere Hälfte Seitenansicht für die Höhe."></canvas>
     <div id="oben">
-      <div class="wahl" id="motorwahl" role="group" aria-label="Motor"></div>
+      <button id="motorwahl" aria-expanded="false" aria-controls="garage"></button>
       <div class="wahl" id="zoom" role="group" aria-label="Ausschnitt"></div>
       <button class="kn nurklein" id="auf" aria-expanded="false">Einstellungen</button>
     </div>
     <p id="lage" aria-live="polite"></p>
+    <div id="garage" role="group" aria-label="Motor aussuchen" hidden></div>
   </section>
 
   <aside id="tafel">
@@ -33,31 +34,46 @@
       <div class="wahl" id="auto"></div>
       <label class="regler" id="pegelR"><span>Anschlag bei <output></output></span><input type="range" id="pegel" min="85" max="150" step="1"></label>
       <p id="pegelText"></p>
+      <h2>Was ist zu hören?</h2>
+      <div class="wahl" id="stumm"></div>
+      <p>Einzeln abschalten, um zu hören, was woher kommt.</p>
     </div>
     <div class="blatt" id="b-auspuff" hidden>
-      <h2>Abgasanlage</h2><div class="wahl umbruch v8" id="anlage"></div><div class="wahl umbruch tdi" id="anlageD"></div><p id="anlageText"></p>
-      <div id="faecherK" class="v8"><h2>Krümmer</h2><div class="wahl" id="faecher"></div><p id="faecherText"></p></div>
-      <div id="katK" class="v8"><h2>Katalysatoren</h2><div class="wahl" id="kat"></div></div>
-      <div id="klappeK" class="v8"><h2>Abgasklappen</h2><div class="wahl" id="klappe"></div></div>
+      <h2>Abgasanlage</h2><div class="wahl umbruch" id="anlage"></div><p id="anlageText"></p>
+      <div id="faecherK"><h2>Krümmer</h2><div class="wahl" id="faecher"></div><p id="faecherText"></p></div>
+      <div id="katK"><h2>Katalysatoren</h2><div class="wahl" id="kat"></div></div>
+      <div id="klappeK"><h2>Abgasklappen</h2><div class="wahl" id="klappe"></div></div>
       <label class="regler"><span>Rohrweite <output></output></span><input type="range" id="weite" min=".8" max="1.4" step=".02"></label>
-      <label class="regler v8"><span>Länge der Krümmerrohre <output></output></span><input type="range" id="kruemmer" min=".5" max="1.6" step=".05"></label>
+      <label class="regler"><span>Länge der Krümmerrohre <output></output></span><input type="range" id="kruemmer" min=".5" max="1.6" step=".05"></label>
       <label class="regler" id="wolleK"><span>Dämmwolle in den Dämpfern <output></output></span><input type="range" id="wolle" min="0" max=".6" step=".01"></label>
-      <label class="schalter v8" id="xK"><input type="checkbox" id="x"> X-Verbindung zwischen den Strängen</label>
+      <label class="schalter" id="xK"><input type="checkbox" id="x"> X-Verbindung zwischen den Strängen</label>
     </div>
     <div class="blatt" id="b-motor" hidden>
-      <h2 class="v8">Zündkerzen</h2><h2 class="tdi">Injektoren</h2><div id="kerzen" role="group" aria-label="Zylinder"></div><p class="v8">Tippen klemmt den Zylinder ab. Sein Gemisch geht unverbrannt in den Auspuff und zündet dort irgendwann.</p><p class="tdi">Tippen steckt den Injektor ab. Der Zylinder verdichtet nur noch Luft, der Motor schüttelt sich.</p>
-      <div class="tdi"><h2>Voreinspritzung</h2><div class="wahl umbruch" id="vor"></div><p id="vorText"></p></div>
-      <label class="regler v8"><span>Zufällige Fehlzündungen <output></output></span><input type="range" id="ausfall" min="0" max=".5" step=".01"></label>
-      <label class="regler v8"><span>Schubknallen <output></output></span><input type="range" id="knall" min="0" max="1" step=".05"></label>
-      <h2>Drehzahlbegrenzer</h2><div class="wahl v8" id="hart"></div><p id="hartText" class="v8"></p>
-      <label class="regler"><span>Greift bei <output></output></span><input type="range" id="grenze" min="2000" max="8600" step="50"></label>
-      <div class="v8"><h2>Kurbelwelle</h2><div class="wahl" id="kurbel"></div><p id="kurbelText"></p></div>
-      <div class="tdi"><h2>Drumherum</h2>
-        <label class="schalter"><input type="checkbox" id="klima"> Klimaanlage</label><p>Der Kompressor bremst den Motor, vorn laufen die Lüfter an, innen rauscht das Gebläse.</p>
-        <label class="schalter"><input type="checkbox" id="luft"> Luftfederung pumpt</label><p>Ein kleiner Kompressor am Heck brummt. Beim Ausschalten bläst er ab.</p>
-        <label class="schalter"><input type="checkbox" id="brennen"> Partikelfilter freibrennen</label><p>Späte Einspritzungen heizen den Filter. Leerlauf um 1000/min, dumpferer Klang.</p></div>
-      <div class="tdi"><h2>Gerade eben</h2><dl id="laderText"></dl></div>
+      <div id="eigenK"><h2>Dein Motor</h2>
+        <label class="regler"><span>Zylinder <output></output></span><input type="range" id="b_zyl" min="1" max="12" step="1"></label>
+        <div class="wahl" id="bauform"></div>
+        <label class="regler"><span>Bohrung <output></output></span><input type="range" id="b_bohr" min="50" max="120" step="1"></label>
+        <label class="regler"><span>Hub <output></output></span><input type="range" id="b_hub" min="40" max="125" step="1"></label>
+        <label class="regler"><span>Höchstdrehzahl <output></output></span><input type="range" id="b_dreh" min="4000" max="17000" step="100"></label>
+        <p id="eigenText"></p></div>
+      <div><h2>Zylinder</h2><div id="kerzen" role="group" aria-label="Zündkerzen"><canvas id="zyl" aria-hidden="true"></canvas></div><p>Tippen klemmt die Zündkerze ab. In Zeitlupe siehst du jeden Takt.</p></div>
+      <div><h2>Aufladung</h2><div class="wahl" id="aufl"></div><p id="aufText"></p>
+        <label class="regler" id="druckR"><span>Ladedruck <output></output></span><input type="range" id="druck" min=".2" max="2" step=".1"></label>
+        <div class="wahl" id="ventil"></div></div>
+      <div id="kurbelK"><h2>Zündfolge</h2><div class="wahl umbruch" id="kurbel"></div><p id="kurbelText"></p></div>
+      <div><h2>Fehlzündungen</h2>
+        <label class="regler"><span>Zufällige Aussetzer <output></output></span><input type="range" id="ausfall" min="0" max=".5" step=".01"></label>
+        <label class="regler"><span>Schubknallen <output></output></span><input type="range" id="knall" min="0" max="1" step=".05"></label></div>
+      <div><h2>Drehzahlbegrenzer</h2><div class="wahl" id="hart"></div><p id="hartText"></p>
+        <label class="regler"><span>Greift bei <output></output></span><input type="range" id="grenze" min="2000" max="8600" step="50"></label></div>
       <button class="kn" id="serie">Alles zurück auf Serie</button>
+    </div>
+    <div class="blatt" id="b-spiel" hidden>
+      <div><h2>Rennstrecke</h2><div class="wahl" id="bahn"></div>
+        <div id="rundK"><div class="wahl" id="fahrer"></div><button class="kn" id="sprint">Start mit Vollgas</button><h3>Wo stehst du?</h3><div class="wahl umbruch" id="streckenort"></div></div>
+        <p id="zeit_" aria-live="polite"></p><table id="besten"></table></div>
+      <div><h2>Motororgel</h2><p>Jeder Ton ist eine Drehzahl. Drück eine Taste oder lass ihn ein Lied spielen.</p>
+        <div id="tasten"></div><div class="wahl umbruch" id="lieder"></div><button class="kn" id="orgelAus">Orgel ausschalten</button></div>
     </div>
     <div class="blatt" id="b-ort" hidden>
       <h2>Umgebung</h2><div class="wahl umbruch" id="raum"></div><p id="raumText"></p>
