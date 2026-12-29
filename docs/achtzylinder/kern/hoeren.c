@@ -1,9 +1,10 @@
 // ---------- Mikrofon, Ausbreitung, Raum. Alles in Pascal; Wagen steht im Ursprung, x nach vorn, y nach links, z nach oben ----------
-#include "ohr.h"
+#include "ohr_klang.h"
 #define LV 65536
 #define BL 128
 static f linie[NQ + 2][LV]; static int lp_;                     // Reihenfolge wie bei NQ in motor.c, danach Innenraum hinten und vorn
-typedef struct { int q; f d0[2], d1[2], g0[2], g1[2], k, z[2]; f h[2][64], alt[2][64]; int an; } Weg;
+static f linS[2][NQ+2][LV], stP[2][NQ+2][3][256];          // dieselben Quellen nach einer Spiegelung an rauhem Boden oder rauher Wand, für jedes Ohr anders verstreut
+typedef struct { int q, st; f d0[2], d1[2], g0[2], g1[2], k, z[2]; f h[2][64], alt[2][64]; int an; } Weg;
 static Weg weg[6*NQ + 4]; static int nWeg;
 static f mikX = -5.2f, mikY = .4f, mikZ = 1.2f, mikD, autoX = -60, innen; static int hoerNeu = 1;
 static f hall[8][8192], hz_[8], hd_[3][1024], hv_[3], hs_[4]; static int hp_;
@@ -13,6 +14,16 @@ typedef struct { f a, b, c, x, y; } Reso;
 static Reso kabR[6]; static f kaLP[8];
 static f strahl[2], strahlU[2], wiA[2][3], fahrtW;         // Abgasstrahl am Mikrofon
 static f roh[NQ];
+// Eine Glasplatte würde den Schall als scharfes zweites Bild zurückwerfen und feste Töne auslöschen (klingt nach Blechdose). Asphalt und Mauern streuen:
+// tiefe Töne kommen geschlossen zurück, darüber verteilt sich dieselbe Energie über einige Millisekunden
+#define SPAET 48 // so viele Abtastwerte braucht die Trennung in tief und hoch; der Weg der Spiegelung wird um dasselbe Stück gekürzt
+static f stX[NQ+2][64], stY[NQ+2][64]; static double st1[NQ+2], st2[NQ+2];
+static void streuen(int q, f x) {
+  static const int L[2][3] = { { 43, 101, 179 }, { 53, 89, 197 } }; static const f g[3] = { .60f, -.55f, .50f }; const int a = lp_ & 63, b_ = (lp_ - SPAET) & 63; f x0 = stX[q][b_];
+  st1[q] += x - x0; stX[q][a] = x; f m1 = (f)(st1[q]/SPAET); st2[q] += m1 - stY[q][b_]; stY[q][a] = m1; f tief = (f)(st2[q]/SPAET), h = .85f*(stX[q][(lp_ - SPAET + 1) & 63] - tief); // zweimal gleitend gemittelt: trennt um 300 Hz, ohne die Phase zu verbiegen
+  if (!a) { double u = 0, v = 0; for (int i = 0; i < SPAET; i++) { u += stX[q][(lp_ - i) & 63]; v += stY[q][(lp_ - i) & 63]; } st1[q] = u; st2[q] = v; }
+  for (int o = 0; o < 2; o++) { f y = h; for (int k = 0; k < 3; k++) { f *b = stP[o][q][k], v = b[(lp_ - L[o][k]) & 255], w = y - g[k]*v; b[lp_ & 255] = w; y = v + g[k]*w; } linS[o][q][lp_] = tief + y; }
+}
 static int leise[NQ];             // Abtastwerte, seit eine Quelle zuletzt etwas von sich gab; stumme Quellen werden nicht gerechnet
 static f boe[NQ][2][3];            // Wind und Wärme in der Luft: Pegel, Höhen und Laufzeit schwanken auf langen Wegen
 #define ZWEI_OHREN(t) ((t) == 0 || (t) == 3)
@@ -62,17 +73,17 @@ static void wege(int laenge) {
     if (q < 2) { f kd = keule(q, -(dx*qR[q][0]*rx_ + dy*qR[q][1]*ry_ + dz*qR[q][2]*rz_)/d); k = 1/(1/maxi(k, .012f) + 1/kd - 1); } // zwei Filter hintereinander: die Zeitkonstanten zählen zusammen
     // Richtung im Kopfsystem
     f vx = dx*co + dy*si, vy = -dx*si + dy*co, az = winkel(vy, vx), el = grenze(dz/d*57.3f*(1 + .17f*dz*dz/(d*d)), -40, 40);
-    w->q = q; w->k = grenze(k, .012f, 1);
+    w->q = q; w->st = s > 0; w->k = grenze(k, .012f, 1);
     for (int o = 0; o < 2; o++) {
       f sg = o ? -1 : 1, de, ge = 1; // Weg zu jedem Ohr
       if (ohren) { f sw = grenze(vy*sg/d, -1, 1); f ex_ = vx, ey = vy - sg*oa; de = wurzel(ex_*ex_ + ey*ey + dz*dz); if (sw < 0) { f as = -sw; de += oa*(as*as*as*.16f + as*.29f); } ohrFilter(w->h[o], o ? -az : az, el, neu_ || !w->an ? 1 : .25f); }
       else { f ex_ = vx, ey = vy - sg*oa; de = wurzel(ex_*ex_ + ey*ey + dz*dz); if (typ == 1) { f c = cosinus((az - sg*55)*PI/180); ge = .5f + .5f*c; ge = mische(1, ge, .85f); } }
-      if (de < .05f) de = .05f; f lz = mini(de/343*fs + lz0, LV - BL - 8), gn = g*ge*ferne/de;
+      if (de < .05f) de = .05f; f lz = grenze(de/343*fs + lz0 - (s ? SPAET - 1 : 0), 4, LV - BL - 8), gn = g*ge*ferne/de;
       if (neu_ || !w->an) { w->d0[o] = lz; w->g0[o] = gn; } else { w->d0[o] = w->d1[o]; w->g0[o] = w->g1[o]; } w->d1[o] = lz; w->g1[o] = gn;
     }
     w->an = 1;
   } }
-  for (int s = 0; s < 2; s++) { Weg *w = &weg[6*NQ + s]; w->q = NQ + s; w->k = 1; f az = um((s ? -14 : 162) - mikD); // im Innenraum: Auspuff von hinten, Motor von vorn
+  for (int s = 0; s < 2; s++) { Weg *w = &weg[6*NQ + s]; w->q = NQ + s; w->st = 0; w->k = 1; f az = um((s ? -14 : 162) - mikD); // im Innenraum: Auspuff von hinten, Motor von vorn
     for (int o = 0; o < 2; o++) { f sg = o ? -1 : 1, lz = 60 - sg*sinus(az*PI/180)*12*(ohren ? 1 : .6f), gn = innen; if (ohren) ohrFilter(w->h[o], o ? -az : az, 0, .25f); if (neu_ || !w->an) { w->d0[o] = lz; w->g0[o] = gn; } else { w->d0[o] = w->d1[o]; w->g0[o] = w->g1[o]; } w->d1[o] = lz; w->g1[o] = gn; } w->an = 1; }
   // Abgasstrahl: wie schnell ist das Gas noch, wo das Mikrofon hängt?
   for (int b = 0; b < 2; b++) { f ax = mx - qx[b], ay = my - qy[b], az = mz - qz[b], x = ax*qR[b][0] + ay*qR[b][1] + az*qR[b][2], br = .045f + .11f*maxi(x, 0), q2 = (ax*ax + ay*ay + az*az - x*x)/(br*br); strahlU[b] += (uS[b]*.6f - strahlU[b])*.08f;
@@ -86,7 +97,7 @@ static void kabine(void) {
   f an = kaLP[1]*.026f + kaLP[3]*.14f + kaLP[4]*.03f, xi = grenze((mikX + 1.3f)/2.5f, 0, 1), r0 = 0; static const f ord[6] = { 1, 2, 0, 3, 1, 4 };
   for (int k = 0; k < 6; k++) { Reso *q = &kabR[k]; f y = an*q->c + q->a*q->x + q->b*q->y; q->y = q->x; q->x = y; r0 += y*(k == 2 ? grenze(mikY/.7f, -1, 1) : cosinus(PI*ord[k]*xi)); }
   f v = tempo/30, w = zufall(); wiA[0][2] += (w - wiA[0][2])*.02f; wiA[1][2] += (wiA[0][2] - wiA[1][2])*.05f; f rollen = v*v*wiA[1][2]*2.0f;
-  linie[NQ][lp_] = kaLP[1]*.021f + kaLP[5]*.0080f + r0 + rollen + nIH; linie[NQ+1][lp_] = kaLP[3]*.30f + kaLP[4]*.17f + r0*.8f + mechAus[0]*.008f + rollen*.7f + nIV;
+  linie[NQ][lp_] = kaLP[1]*.021f + kaLP[5]*.0080f + r0 + rollen + nIH; linie[NQ+1][lp_] = kaLP[3]*.30f + kaLP[4]*.17f + r0*.8f + mechAus[0]*.008f + rollen*.7f + nIV; if (innen > .001f) { streuen(NQ, linie[NQ][lp_]); streuen(NQ+1, linie[NQ+1][lp_]); }
 }
 static f ohrL[2][BL + 8], tmp[64 + BL];
 INL f punkt(const f *a, const f *b) { f s = 0;
@@ -95,8 +106,8 @@ INL f punkt(const f *a, const f *b) { f s = 0;
 static void hoere(int n) { // n neue Abtastwerte liegen vor lp_
   int typ = (int)ein[P_TYP], ohren = ZWEI_OHREN(typ), raum = (int)ein[P_RAUM], start = lp_ - n; f in_ = 1.f/n;
   for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) ohrL[o][i] = 0;
-  for (int wi = 0; wi < 6*NQ + 2; wi++) { if (wi >= nWeg && wi < 6*NQ) continue; Weg *w = &weg[wi]; if (wi >= 6*NQ ? innen < .001f : innen > .999f || !w->an) continue; const f *b = linie[w->q];
-    for (int o = 0; o < 2; o++) {
+  for (int wi = 0; wi < 6*NQ + 2; wi++) { if (wi >= nWeg && wi < 6*NQ) continue; Weg *w = &weg[wi]; if (wi >= 6*NQ ? innen < .001f : innen > .999f || !w->an) continue;
+    for (int o = 0; o < 2; o++) { const f *b = w->st ? linS[o][w->q] : linie[w->q];
       f d = w->d0[o], dd = (w->d1[o] - d)*in_, g = w->g0[o], dg = (w->g1[o] - g)*in_, z = w->z[o], k = w->k; f *t = tmp + 63;
       for (int i = 0; i < n; i++) { d += dd; g += dg; f po = start + i - d; int j = (int)boden(po); f x = po - j, a0 = b[(j - 1) & (LV-1)], a1 = b[j & (LV-1)], a2 = b[(j + 1) & (LV-1)], a3 = b[(j + 2) & (LV-1)];
         f c1 = .5f*(a2 - a0), c2 = a0 - 2.5f*a1 + 2*a2 - .5f*a3, c3 = .5f*(a3 - a0) + 1.5f*(a1 - a2); z += ((((c3*x + c2)*x + c1)*x + a1) - z)*k; t[i] = z*g; }
@@ -104,9 +115,7 @@ static void hoere(int n) { // n neue Abtastwerte liegen vor lp_
       if (ohren) { for (int i = 0; i < 63; i++) tmp[i] = w->alt[o][i]; f rueck[64]; for (int i = 0; i < 64; i++) rueck[i] = w->h[o][63 - i]; for (int i = 0; i < n; i++) ohrL[o][i] += punkt(tmp + i, rueck); for (int i = 0; i < 63; i++) w->alt[o][i] = tmp[n + i]; }
       else for (int i = 0; i < n; i++) ohrL[o][i] += t[i];
     } }
-  if (innen > .001f) { // erste Reflexionen an Scheiben und Dach, je Ohr verschieden
-    static const int tl[2][6] = { { 61, 97, 143, 211, 287, 401 }, { 53, 109, 131, 229, 263, 433 } }; static const f tg[6] = { .34f, -.28f, .25f, -.20f, .15f, -.10f };
-    for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { f s = 0; for (int k = 0; k < 6; k++) { int j = start + i - 60 - tl[o][k]; s += tg[k]*(linie[NQ][j & (LV-1)] + (k & 1 ? -1 : 1)*linie[NQ+1][j & (LV-1)]); } ohrL[o][i] += s*innen; } }
+  if (innen > .001f) for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { int j = (start + i - 58 - 23*o) & (LV-1); ohrL[o][i] += .46f*innen*(linS[o][NQ][j] + (o ? -1 : 1)*linS[o][NQ+1][j]); } // Scheiben, Dach und Sitze werfen den Schall dicht gestreut zurück
   if (innen < .99f) { // Nachhall des Raums. Im freien Feld: Hauswände und Waldrand in 35 bis 90 m, die man nur hört, wenn es knallt oder der Motor verstummt
     const int *L = hl[raum]; const f da = hallD[raum], gl = hallG[raum]*(1 - innen), cs = 1 - ex(-2*PI*480/fs); f ruck[8]; for (int k = 0; k < 8; k++) ruck[k] = hoch(10, -3*L[k]/(fs*hallT[raum]));
     static const int fern[4] = { 9820, 13370, 18210, 25330 }; static const f fg[4] = { .75f, -.55f, .60f, .42f }; static const int dl[3] = { 137, 389, 811 };
@@ -141,14 +150,16 @@ INL void messen(int o, f p_, f sk) { // Schallpegelmesser: dB(A), Zeitbewertung 
 // über genau diese 8 ms gemittelt wird, kann am Ausgang nie etwas anstoßen, und die Wellenform bleibt unverzerrt.
 #define VOR 192
 static struct { f v[2][512], h, halt, satt, m, r, t[2], b[2], w[2]; double s1, s2; f g1[VOR], g2[VOR]; int i, j, an; } rein;
+// Im Kopfhörer hört man leiser, als es am Wagen wirklich war, und leise verliert das Ohr den Bass (ISO 226: 30 dB leiser kosten bei 63 Hz rund 8 dB, bei 125 Hz 6, bei 250 Hz 3). Das wird ausgeglichen
+static void bassAusgleich(void) { f db = 4.343f*ln(maxi(spl, 1e-12f)/4e-10f); rein.satt += (1.9f*stufe(db, 68, 108) - rein.satt)*.02f; }
 static void ohneGrenze(int n) {
-  const f sk = 1 - ex(-1/(fs*.125f)), hc = 1 - ex(-2*PI*16/fs), hb_ = 1 - ex(-2*PI*90/fs), hw = 1 - ex(-2*PI*160/fs), k_ = 1/(fs*.5f), ml = 1/(fs*.06f), rh = 1/(fs*.08f), rr_ = 1/(fs*1.1f), au = ein[P_AUTO], fest = .92f/(1.41421f*2e-5f*hoch(10, ein[P_GAIN]*.05f));
-  f db = 4.343f*ln(maxi(spl, 1e-12f)/4e-10f); rein.satt += (.85f*stufe(db, 70, 106) - rein.satt)*.02f; // Leiser gehört, als es wirklich war, verliert der Bass (ISO 226); das wird ausgeglichen
+  const f sk = 1 - ex(-1/(fs*.125f)), hc = 1 - ex(-2*PI*16/fs), hb_ = 1 - ex(-2*PI*110/fs), hw = 1 - ex(-2*PI*160/fs), k_ = 1/(fs*.5f), ml = 1/(fs*.06f), rh = 1/(fs*.08f), rr_ = 1/(fs*.75f), au = ein[P_AUTO], fest = .92f/(1.41421f*2e-5f*hoch(10, ein[P_GAIN]*.05f));
+  bassAusgleich();
   for (int i = 0; i < n; i++) { f h = 0, e2 = 0; rein.i = (rein.i + 1) & 511;
     for (int o = 0; o < 2; o++) { f x = ohrL[o][i]; messen(o, x, sk); rein.t[o] += (x - rein.t[o])*hc; x -= rein.t[o]; rein.b[o] += (x - rein.b[o])*hb_; x += rein.satt*rein.b[o]; rein.v[o][rein.i] = x; h = maxi(h, betrag(x)); rein.w[o] += (x - rein.w[o])*hw; x -= .8f*rein.w[o]; e2 += .5f*x*x; }
     rein.m += (mini(e2, 60*rein.m + 1e-4f) - rein.m)*ml; rein.r += (rein.m - rein.r)*(rein.m > rein.r ? rh : rr_); // Lautheit; ein einzelner Knall zählt darin kaum, sonst wäre der Motor danach sekundenlang leise
     if (h >= rein.h) { rein.h = h; rein.halt = h*h > 90*rein.r ? .03f*fs : .13f*fs; } else if (rein.halt > 0) { rein.halt--; if (h > .9f*rein.h) rein.halt = maxi(rein.halt, 2*VOR); } else if (h > .9f*rein.h) rein.halt = 2*VOR; else { f u_ = rein.h*rein.h/(90*rein.r + 1e-6f); rein.h *= 1 - k_*(1 + 7*grenze(u_ - 1, 0, 1)); }
-    f g = fest; if (au > .5f) { f w = wurzel(rein.r + 1e-7f); g = mini(.150f*hoch(w*.2f, .30f), .22f)/w; } // zehn Dezibel mehr in Wirklichkeit sind drei am Ohr: Vollgas bleibt immer lauter als Leerlauf
+    f g = fest; if (au > .5f) { f w = wurzel(rein.r + 1e-7f); g = mini(.150f*hoch(w*.2f, .25f), .22f)/w; } // zehn Dezibel mehr in Wirklichkeit sind zweieinhalb am Ohr: Vollgas bleibt immer lauter als Leerlauf
     { f y = mini(rein.h*g/.92f, 1e6f); y *= y*y; y *= y; g *= hoch(1 + y, -.1666667f); } // Spitzen
     if (!rein.an) { rein.an = 1; rein.s1 = rein.s2 = 0; for (int k = 0; k < VOR; k++) { rein.g1[k] = rein.g2[k] = g; rein.s1 += g; rein.s2 += g; } }
     if (++rein.j >= VOR) { rein.j = 0; rein.s1 = rein.s2 = 0; for (int k = 0; k < VOR; k++) { rein.s1 += rein.g1[k]; rein.s2 += rein.g2[k]; } }
@@ -160,14 +171,14 @@ static void mikrofon(int n) {
   int typ = (int)ein[P_TYP]; if (typ == 3) { ohneGrenze(n); return; } rein.an = 0; static const f grenzP[3] = { 159, 224, 36 }, rausch[3] = { 1.2e-4f, 1.0e-4f, 9e-4f }, tief[3] = { 18, 28, 95 }; // Pa am Anschlag: 135, 138 und 122 dB
   f gp = grenzP[typ], hc = 1 - ex(-2*PI*tief[typ]/fs), au = ein[P_AUTO]; const f sk = 1 - ex(-1/(fs*.125f));
   f ag = 1 - ex(-1/(fs*(typ == 2 ? .004f : .015f))), ab = 1 - ex(-1/(fs*(typ == 2 ? .35f : .7f))), expo = typ == 2 ? .50f : .55f, p0a = typ == 2 ? 2 : 8, fest = 1/(1.41421f*2e-5f*hoch(10, ein[P_GAIN]*.05f));
-  const f hz60 = ex(-1/(fs*.03f));
+  const f hz60 = ex(-1/(fs*.03f)), hb_ = 1 - ex(-2*PI*110/fs); if (typ == 0) bassAusgleich();
   for (int i = 0; i < n; i++) { f v[2], h = 0;
     for (int o = 0; o < 2; o++) {
       f p_ = ohrL[o][i]; messen(o, p_, sk);
       hpA[o][0] += (p_ - hpA[o][0])*hc; f x = p_ - hpA[o][0]; if (typ == 2) { hpA[o][1] += (x - hpA[o][1])*hc; x -= hpA[o][1]; const f w = 2*PI*7800/fs; f re = x*.30f + 2*.80f*cosinus(w)*res1[o] - .64f*res2[o]; res2[o] = res1[o]; res1[o] = re; x = x*.8f + re*.7f; }
       x = x/gp; x = x/(1 + .02f*x*x) + .035f*x*x/(1 + .1f*x*x); // Membran wird bei großem Hub steifer, einseitig
       f y1 = hart(x, kx[o]); kx[o] = x; if (betrag(x) > 1) uebKap = 1; hpA[o][2] += (y1 - hpA[o][2])*.0009f; y1 -= hpA[o][2]; // Koppelkondensator lädt sich beim Übersteuern auf
-      v[o] = y1*gp + rausch[typ]*glocke(); h = maxi(h, betrag(v[o])); }
+      v[o] = y1*gp + rausch[typ]*glocke(); if (typ == 0) { rein.b[o] += (v[o] - rein.b[o])*hb_; v[o] += rein.satt*rein.b[o]; } h = maxi(h, betrag(v[o])); }
     f gr; if (au > .5f) { pegel += (h - pegel)*(h > pegel ? ag : ab); f q_ = maxi(pegel, .004f), s = hoch(q_/p0a, expo); gr = .9f*s/(1 + s)/q_; // leise bleibt leiser als laut, nur weniger als in Wirklichkeit
       spitzH = maxi(h*gr, spitzH*hz60); f zg = spitzH > .80f ? (.80f + .16f*(1 - .80f/spitzH))/spitzH : 1; dAn += (zg - dAn)*(zg < dAn ? .05f : .0008f); gr *= dAn; } else { gr = fest; dAn = 1; }
     vorI = (vorI + 1) & 127; for (int o = 0; o < 2; o++) { f x = v[o]; vorL[o][vorI] = x; if (au > .5f) x = vorL[o][(vorI - 96) & 127]; x *= gr; f y = hart(x, kg[o]); kg[o] = x; if (betrag(x) > 1.02f) uebDig = 1; mikAus[o][i] = y; } }

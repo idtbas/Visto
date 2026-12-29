@@ -17,9 +17,14 @@ static f r[N], m[N], e[N], u[N], p[N], dr[N], du[N], dp[N];
 static f rl[N], ul[N], pl[N], rr[N], ur[N], pr[N];
 static f fm[N], fi[N], fe[N];                         // Flüsse mal Fläche an der linken Seite der Zelle
 static f dA_[N], za_[N];                              // Flächenänderung je Zelle; Zähigkeit der Luft an der Rohrwand (Kirchhoff, unterer Wert)
+static f um1[N], zh_[N], zhA;                          // träger Teil der Strömung je Zelle; Reibung schneller Schwingungen an der Rohrwand
+static f k3[N];                                       // Anteil der Korrektur dritter Ordnung: innen ein Drittel, an Rohrenden null
 static f A[N], Af[N], vi[N], hb[N];                   // Fläche, Seitenfläche, dt/Volumen, dt/(2 dx)
 static f rq[N], rlin[N], hk[N], Tw[N];                // Reibung quadratisch und linear, Wärmeübergang, Wandtemperatur
 static f lu[N], lw[N], lpc[N], lk[N], lr[N], lm[N], ldm[N], lnn[N];   // Dämpferwand: Anteil, Geschwindigkeit, Druck in der Packung
+#ifndef K3
+#define K3 .3333333f
+#endif
 typedef struct { int s, n; f L, dx, d0, d1, Tw; int luft, kat; } Rohr;
 static Rohr R[MAXR]; static int nR, nZ, zA, zE;       // Abgaszellen 1..zA, Luftzellen zA+1..zE
 static f fs, dt, fein; static int teil;
@@ -35,7 +40,7 @@ static int rohr(f L, f d0, f d1, int luft, f Twand) { // luft: 1 Frischluft, 2 S
     int i = q->s + k; f x = grenze((k + .5f)/n, 0, 1), d = mische(d0, d1, x), T = luft ? T0 : Twand;
     A[i] = PI/4*d*d; r[i] = P0/(RG*T); m[i] = 0; e[i] = P0/((luft ? GF : GA) - 1); p[i] = P0; u[i] = 0;
     rq[i] = 4*.0065f/d*.5f; rlin[i] = 0; hk[i] = 4/d*.0045f; Tw[i] = Twand; lk[i] = 0; lw[i] = 0; lpc[i] = 0; lr[i] = 0; lm[i] = 1; lu[i] = 0;
-    vi[i] = dt/(A[i]*q->dx); hb[i] = dt/(2*q->dx);
+    vi[i] = dt/(A[i]*q->dx); hb[i] = dt/(2*q->dx); k3[i] = k > 0 && k < n - 1 ? K3 : 0;
   }
   for (int k = 0; k <= n; k++) { f d = mische(d0, d1, (f)k/n); Af[q->s + k] = PI/4*d*d; }
   nZ = q->s + n; return nR++;
@@ -58,7 +63,8 @@ INL void steigung(int a, int b, const f g, const int stoss_) {
     f R0 = r[i], U0 = u[i], Q0 = p[i], x1 = R0 - r[i-1], y1 = r[i+1] - R0, x2 = U0 - u[i-1], y2 = u[i+1] - U0, x3 = Q0 - p[i-1], y3 = p[i+1] - Q0; // van Albada, kleine Wellen bleiben unangetastet
     f a1 = x1*x1 + 4e-4f, b1 = y1*y1 + 4e-4f, a2 = x2*x2 + 25.f, b2 = y2*y2 + 25.f, a3 = x3*x3 + 4e6f, b3 = y3*y3 + 4e6f, d1 = a1 + b1, d2 = a2 + b2, d3 = a3 + b3, d12 = d1*d2, dq = R0*Q0, v = 1/(d12*d3*dq), v3 = v*dq, iq = v*d12*d3;
     f kk = 2.5f - 2.5f*__builtin_fabsf(x3 + y3)*iq*R0; kk = !stoss_ ? 1 : kk > 1 ? 1 : kk < 0 ? 0 : kk;
-    f sr = (a1*y1 + b1*x1)*v3*d2*d3*kk, su = (a2*y2 + b2*x2)*v3*d1*d3*kk, sp = (a3*y3 + b3*x3)*v3*d12*kk, h = hb[i];
+    // Dritte Ordnung: hohe Töne laufen damit fast verlustfrei und fast gleich schnell durch das Gitter wie tiefe
+    f k_ = k3[i]*kk, sr = (a1*y1 + b1*x1)*v3*d2*d3*kk + k_*(.5f*(x1 + y1) - .25f*(r[i+2] - r[i-2])), su = (a2*y2 + b2*x2)*v3*d1*d3*kk + k_*(.5f*(x2 + y2) - .25f*(u[i+2] - u[i-2])), sp = (a3*y3 + b3*x3)*v3*d12*kk + k_*(.5f*(x3 + y3) - .25f*(p[i+2] - p[i-2])), h = hb[i];
     f sf = su + U0*dA_[i], rn = R0 - h*(U0*sr + R0*sf), un = U0 - h*(U0*su + sp*iq*Q0), pn = Q0 - h*(U0*sp + g*Q0*sf);
     const f rk = .15f*R0, pk = .15f*Q0; f c1 = rn - .5f*sr, c2 = rn + .5f*sr, e1 = pn - .5f*sp, e2 = pn + .5f*sp; // auch an Explosionsfronten bleiben Dichte und Druck positiv
     ul[i] = un - .5f*su; ur[i] = un + .5f*su;
@@ -95,6 +101,7 @@ INL void neu(int a, int b, const f g, const int stoss_) {
     lw[i] = w; lpc[i] += dt*lu[i]*w; f ab = dt*lk[i]*w;
     r1 -= ab*R0; m1 -= ab*m[i]; e1 -= ab*(e[i] + p[i]); r1 = r1 > .03f ? r1 : .03f;
     // Reibung und Wärme an der Wand
+    um1[i] += (u[i] - um1[i])*zhA; m1 -= zh_[i]*(u[i] - um1[i])*r1; // die Grenzschicht wird mit der Frequenz dünner, die Reibung wächst mit ihrer Wurzel (Kirchhoff), hier durch einen festen und einen schnellen Teil angenähert
     f d = 1 + dt*(rq[i]*au + rlin[i] + za_[i]), iv = 1/(d*R0*r1), ir = iv*d*R0; m1 *= iv*R0*r1;
     e1 -= dt*hk[i]*cp*(au + 3)*(p[i]*irg - Tw[i]*R0);
     f v1 = m1*ir, ei = e1 - .5f*m1*v1; ei = ei > 6e3f ? ei : 6e3f; f em = r1*tmz[i]; ei = ei < em ? ei : em; // Sicherung: Vakuum und Gas, das für die Zellen zu heiß wäre

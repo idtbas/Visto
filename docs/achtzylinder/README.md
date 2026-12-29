@@ -24,17 +24,24 @@ Schrittweite je nach Gerät 1/48000 s bis 1/192000 s.
 
 | Teil | Modell | Datei |
 |---|---|---|
-| Rohre | Eindimensionale Gasdynamik (Euler-Gleichungen, zweite Ordnung) mit Querschnitt, Wandreibung, Wärme, Stoßfronten, Absorption in den Dämpfern | `kern/gas.c` |
+| Rohre | Eindimensionale Gasdynamik (Euler-Gleichungen, Wellen in dritter Ordnung) mit Querschnitt, Wandreibung auch für schnelle Schwingungen, Wärme, Stoßfronten, Absorption in den Dämpfern | `kern/gas.c` |
 | Zylinder | Ventile, Verbrennung, Restgas, unverbranntes Gemisch im Auspuff samt Zündung | `kern/motor.c` |
 | Aufladung | Schraubenkompressor mit Umluftklappe; Turbolader mit Wastegate, Kennfeld samt Pumpgrenze, Ladeluftkühler und Abblasventil | `kern/lader.c` |
 | Antrieb | Steuergerät mit Leerlaufregler, Kupplung, 6 Gänge, Fahrwiderstände, Fahrer für den Rundkurs | `kern/motor.c` |
 | Rohröffnungen | Abstrahlung, Beugung, Strahlrauschen | `kern/muendung.c` |
 | Nebengeräusche | Relais, Benzinpumpe, Anlasser, Sekundärluftpumpe, Lichtmaschine, Lüfter, Getriebe, Reifen, Fahrtwind, Knistern beim Abkühlen; kalte Rohre klingen anders als heiße | `kern/neben.c` |
-| Hören | Sieben Schallquellen mit Laufzeit und Dopplereffekt, Richtwirkung der Endrohre, schwankende Luft, Boden, Häuserschlucht, Tunnel, Tiefgarage, Innenraum, Kunstkopf mit gemessenen Ohrkurven, Mikrofonarten mit Übersteuern | `kern/hoeren.c`, `kern/ohr.h` |
+| Hören | Sieben Schallquellen mit Laufzeit und Dopplereffekt, Richtwirkung der Endrohre, schwankende Luft, Boden, Häuserschlucht, Tunnel, Tiefgarage, Innenraum, Kunstkopf mit gemessenen Ohrkurven, Mikrofonarten mit Übersteuern | `kern/hoeren.c`, `kern/ohr_klang.h` |
+
+### Kein Dosenklang
+
+- **Gitter:** Kurze Wellen verlieren in jeder Zelle etwas Kraft. Dieser Verlust lässt sich ausrechnen und wird an der Mündung zurückgegeben (`gitterStart` in `kern/motor.c`). Die einfache Rechenstufe klingt dadurch bis 5 kHz wie die feine.
+- **Boden und Wände:** Sie werfen tiefe Töne geschlossen zurück und streuen den Rest über einige Millisekunden. Ein scharfes Spiegelbild würde bei jedem Motor dieselben Töne auslöschen.
+- **Ohrkurven:** `kern/ohr.py` nimmt die Färbung heraus, die beide Ohren gemeinsam haben, und lässt die Unterschiede zwischen den Ohren stehen. Es schreibt `kern/ohr_klang.h` aus den Messwerten in `kern/ohr.h`.
+- **Bass:** Im Kopfhörer hört man leiser als am Wagen, und leise verliert das Ohr den Bass (ISO 226, Werte aus dem Gedächtnis). Kunstkopf und das Mikrofon ohne Übersteuern gleichen das aus.
 
 ### Das Mikrofon, das nie übersteuert
 
-Zwei Ohren wie beim Kunstkopf, aber ohne Kapsel und ohne Anschlag. Die Lautstärke folgt der gemessenen Lautheit, zehn Dezibel mehr am Motor sind drei bis vier mehr im Kopfhörer. Einzelne Spitzen sieht der Regler 8 ms vorher und nimmt sie sanft zurück, die Wellenform bleibt dabei erhalten (gemessen unter 0,2 % Abweichung hinter dem Wagen, unter 1 % am offenen Rohr). Weil Bass bei leisem Hören schwächer wirkt (ISO 226), wird er mit steigendem Originalpegel etwas angehoben.
+Zwei Ohren wie beim Kunstkopf, aber ohne Kapsel und ohne Anschlag. Die Lautstärke folgt der gemessenen Lautheit, zehn Dezibel mehr am Motor sind zwei bis drei mehr im Kopfhörer. Einzelne Spitzen sieht der Regler 8 ms vorher und nimmt sie sanft zurück, die Wellenform bleibt dabei erhalten (gemessen unter 0,2 % Abweichung hinter dem Wagen, unter 1 % am offenen Rohr).
 
 `js/bauplan.js` übersetzt einen Motor in Rohre, Knoten und Öffnungen für den Kern. Oberfläche: `js/app.js`, Zeichnung `js/bild.js`, `js/wagen.js` und `js/zylinder.js`, Strecke `js/strecke.js`, Motororgel `js/orgel.js`, Tonausgabe `js/klang.js` und `js/werk.js` (AudioWorklet). `js/kern.js` ist der übersetzte Rechenkern, erzeugt mit `sh kern/bau.sh` (clang und wasm-ld).
 
@@ -50,8 +57,8 @@ Es ist kein Abbild bestimmter Fahrzeuge und keine Software der genannten Herstel
 ## Prüfen
 
 ```
-node pruefen/motor.mjs                    # alles, etwa vier Minuten
-node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: leben, umbau, lader, fahrt, spiel, eigenbau, mikrofon
+node pruefen/motor.mjs                    # alles, etwa sechs Minuten
+node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: farbe, leben, umbau, lader, fahrt, spiel, eigenbau, mikrofon
 node pruefen/motor.mjs leben v6,r4        # nur einzelne Motoren
 node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: motoren, spielen, umbau
 ```
@@ -69,3 +76,4 @@ node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: 
 - Zündfolgen: [Firing order](https://en.wikipedia.org/wiki/Firing_order)
 - Reifen: Rollgeräuschformel aus CNOSSOS-EU, Fahrzeugklasse 1, aus dem Gedächtnis übernommen und nicht nachgeschlagen
 - Ohrkurven: KEMAR-Messungen von Bill Gardner und Keith Martin, MIT Media Lab, 1994
+- Klangfarbentreue Ohrkurven: [Merimaa, AES Convention 127, 2009](https://aes.org/publications/elibrary-page/?id=15107), Verfahren nach der Kurzfassung nachgebaut

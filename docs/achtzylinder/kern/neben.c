@@ -1,19 +1,24 @@
 // ---------- Alles, was außer dem Motor noch Geräusch macht: Zündung, Benzinpumpe, Anlasser, Lüfter, Getriebe, Reifen, Fahrtwind, abkühlender Auspuff ----------
 // Jede Quelle hängt an ihrer echten Drehzahl oder Wärme. Die Pegel sind Annahmen in üblicher Größe, Reifen in Anlehnung an die Rollgeräuschformel von CNOSSOS-EU (Zahlen nicht nachgeschlagen).
 #define PASC(db) (2.83e-5f*hoch(10, (db)/20.f))    // Scheitelwert eines Tons mit diesem Pegel in 1 m
+#ifndef RU_IN
+#define RU_IN 1
+#define RU_AUS .3f
+#endif
 #define BIKE (K(MASSE) < 500) // Motorrad: alles liegt frei, der Anlasser dreht über Zahnräder statt am Schwungrad
 static f nBlock, nVorn, nHeck, nIH, nIV;           // Schall am Motor, an Vorder- und Hinterachse, innen hinten, innen vorn
 static f pG, pL, pT, pA, pZ[2], pR;                // Drehwinkel als Bruchteil einer Umdrehung
 static f luftN, pP, rP[3], luefN, luefZ, tankN, tankZ, heiss, auspuffH, anlN, anlKraft, zuendT, ausT = 99, knZeit = 1, wandK = 1, klackB, klackI, gangVor, lastVor;
 static f klX[4], klY[4], inX[3], inY[3], tkX[3], tkY[3], tkA[3], tkB[3], tkV[3]; static int tkN, anVor, anlVor, fahrVor;
-static f nB[4], rL[3], rR[2][6], aA[4], aT[3], aG, aLu, aLuR, aZ[2], hub_[2][2];
+static f anX[8], anY[8], rA[2], anJ, pS, anlLast, huellA, spurT, aAnl, ruX[2], ruY[2], ruM, ruckIn; static int anlZ; // Anlasser: Eigenschwingungen des Gehäuses, Last, Einspuren; Ruck des Motors in seinen Lagern
+static f nB[4], rL[3], rR[2][6], aT[3], aG, aLu, aLuR, aZ[2], hub_[2][2];
 INL void dreh(f *p_, f hz) { *p_ += hz/fs; *p_ -= boden(*p_); }
 static f ordnung(f p_, f k) { f x = p_*k; return sinus((x - boden(x))*2*PI); }
 static f eigen(f *x, f *y, f hz, f d, f ein__) { f w = 2*PI*hz/fs, a = ex(-d*w), b = 2*a*cosinus(w)**x - a*a**y + ein__; *y = *x; *x = b; return b; }
-static void nebenLeer(void) { rP[0] = rP[1] = rP[2] = 0; for (int k = 0; k < 4; k++) klX[k] = klY[k] = nB[k] = 0; for (int k = 0; k < 3; k++) inX[k] = inY[k] = tkX[k] = tkY[k] = tkV[k] = rL[k] = 0; for (int k = 0; k < 6; k++) rR[0][k] = rR[1][k] = 0; }
+static void nebenLeer(void) { for (int k = 0; k < 8; k++) anX[k] = anY[k] = 0; for (int k = 0; k < 2; k++) rA[k] = ruX[k] = ruY[k] = 0; rP[0] = rP[1] = rP[2] = 0; for (int k = 0; k < 4; k++) klX[k] = klY[k] = nB[k] = 0; for (int k = 0; k < 3; k++) inX[k] = inY[k] = tkX[k] = tkY[k] = tkV[k] = rL[k] = 0; for (int k = 0; k < 6; k++) rR[0][k] = rR[1][k] = 0; }
 static void nebenStart(void) {
   nebenLeer(); luftN = luefN = tankN = tankZ = heiss = auspuffH = anlN = anlKraft = zuendT = klackB = klackI = lastVor = 0; wandK = 1; ausT = 99; gangVor = 1; anVor = anlVor = fahrVor = 0;
-  aA[0] = PASC(66); aA[1] = PASC(73); aA[2] = PASC(65); aA[3] = PASC(62); aT[0] = PASC(45); aT[1] = PASC(39); aT[2] = PASC(33); aG = PASC(48); aLu = PASC(55); aLuR = PASC(61); aZ[0] = PASC(58); aZ[1] = PASC(52);
+  aAnl = PASC(98); anlLast = huellA = spurT = anJ = ruM = ruckIn = 0; aT[0] = PASC(45); aT[1] = PASC(39); aT[2] = PASC(33); aG = PASC(48); aLu = PASC(55); aLuR = PASC(61); aZ[0] = PASC(58); aZ[1] = PASC(52);
 }
 // jede Millisekunde: Schalter, Drehzahlen der Elektromotoren, Wärme
 static void nebenSteuern(f d) {
@@ -29,7 +34,7 @@ static void nebenSteuern(f d) {
   f rate = an ? .20f*auspuffH*(1 - auspuffH) : 3.2f*auspuffH*wurzel(auspuffH)*(ausT > 1); knZeit -= d*rate; // Abkühlendes Blech zieht sich zusammen und springt
   if (knZeit < 0) { knZeit = -ln(.5f + .4999f*zufall()); int k = tkN = (tkN + 1) % 3; f hz = 1800*ex(.62f + .62f*zufall()), w = 2*PI*hz/fs, q = ex(-.012f*w*(1 + zufall()*.4f)); tkA[k] = 2*q*cosinus(w); tkB[k] = -q*q; tkV[k] = w*(bike ? .013f : .0085f)*ex(.75f*glocke()); }
   // Anlasser: der Magnetschalter schlägt an, das Ritzel spurt ein; danach läuft er frei aus
-  int al = anlasser > .02f; if (al != anlVor) { klackB += al ? .9f : .35f; anlVor = al; } if (al) anlN = om*(bike && nz > 2 ? 21.f : 12.3f)/(2*PI); else anlN *= 1 - d/.26f; anlKraft += ((al ? anlasser : 0) - anlKraft)*d/.02f;
+  int al = anlasser > .02f; if (al != anlVor) { klackB += al ? .55f : .45f; if (al) { spurT = .034f; ruckIn += 1; } else ruckIn += .3f; anlVor = al; } if (spurT > 0 && (spurT -= d) <= 0) klackB += .8f; if (al) anlN = om*(bike && nz > 2 ? 21.f : 12.3f)/(2*PI); else anlN *= 1 - d/.26f; anlKraft += ((al ? anlasser : 0) - anlKraft)*d/.02f;
   // Getriebe: Klauen rasten ein, das Spiel im Antrieb schlägt beim Lastwechsel um
   if (gang != gangVor || (fahrt && !fahrVor)) { klackB += bike ? (fahrt && !fahrVor ? 1.5f : .8f) : .16f; gangVor = gang; } fahrVor = fahrt;
   if (fahrt && kupp > .4f) { f g = K(KUPP)*.03f, s = wellM > g ? 1 : wellM < -.6f*g ? -1 : 0; if (s != 0) { if (s*lastVor < 0) klackB += bike ? .40f : .14f; lastVor = s; } }
@@ -42,7 +47,14 @@ static void neben(void) {
     w = t + (rL[1] - rL[2])*a*aLuR*5.5f*(1 + .18f*ordnung(pL, 7)); nBlock += w; nIV += w*.02f; }
   if (luftN > 2) { f q = luftN/235, n = zufall(); dreh(&pP, luftN); rP[0] += (n - rP[0])*.34f; rP[1] += (rP[0] - rP[1])*.34f; rP[2] += (rP[1] - rP[2])*.05f; w = 8*q*q*(aLuR*1.1f*(rP[1] - rP[2]) + aLu*(.30f*ordnung(pP, 1) + .22f*ordnung(pP, 2) + (luftN*11 < .4f*fs ? .28f*ordnung(pP, 11) : 0))); nBlock += w; nIV += w*.02f; }
   if (tankN > 1) { f q = tankN/92; dreh(&pT, tankN); w = q*(aT[0]*ordnung(pT, 5) + aT[1]*ordnung(pT, 10) + aT[2]*ordnung(pT, 21) + aT[2]*ordnung(pT, 1)); if (bike) nBlock += w; else { nHeck += w; nIH += w*.10f; } }
-  if (anlN > .5f) { dreh(&pA, anlN); f q = anlN/50, k = anlKraft*(1 + 2.0f*grenze(1 - om/28, 0, 1)); w = k*(aA[1]*ordnung(pA, 11) + aA[2]*ordnung(pA, 22) + aA[0]*ordnung(pA, 1)) + (.25f + k)*mini(q, 1.5f)*aA[3]*(ordnung(pA, 4.4f) + .5f*ordnung(pA, 17.6f)) + k*zufall()*aA[3]; if (bike) w *= .7f; nBlock += w; nIV += w*.035f; }
+  // Anlasser: Jeder Zahn des Ritzels schlägt in den Zahnkranz und lässt Glocke und Gehäuse klingen, umso härter, je mehr die Verdichtung bremst. Läuft der Motor dem Ritzel davon, hebt der Freilauf ab und es wird für einen Moment still
+  if (anlN > .5f || anlKraft > .01f) { static const f zahn[11] = { .92f, 1.10f, .97f, 1.22f, .88f, 1.03f, 1.15f, .90f, 1.06f, .84f, 1.12f }, hz[8] = { 168, 282, 430, 760, 1180, 1850, 2750, 3900 }, st[8] = { 1.5f, 1.3f, 1, 1, .92f, .70f, .50f, .32f };
+    dreh(&pA, anlN); int iz = (int)(pA*11); anlLast += (anlKraft*hoch(grenze((1 - om/K(ANLN))/.42f, .12f, 1.6f), .8f) - anlLast)*.004f; f L = anlLast, frei = anlKraft < .3f ? mini(1, anlN/60)*(1 - anlKraft/.3f) : 0, stoss_ = 0; huellA *= .9965f;
+    if (iz != anlZ) { anlZ = iz; stoss_ = L*zahn[iz % 11]*(1 + .30f*zufall()); huellA = maxi(huellA, stoss_); }
+    f s = 0, n = zufall(); for (int k = 0; k < 8; k++) { f h = hz[k]*(bike ? 1.35f : 1); s += st[k]*eigen(&anX[k], &anY[k], h, .075f, (stoss_ + .035f*huellA*n)*2*PI*h/fs); }
+    anJ += (n - anJ)*.0004f; dreh(&pS, anlN*(bike ? 29.f : 37.f)*(1 + 1.1f*anJ)); f sing = ordnung(pS, 1) + .35f*ordnung(pS, 2) + .22f*ordnung(pA, 11); rA[0] += (n - rA[0])*.38f; rA[1] += (rA[0] - rA[1])*.05f; // Planetengetriebe singt, Kohlebürsten rauschen
+    w = aAnl*(1 + .16f*ordnung(pA, 1))*(1.0f*s + sing*(.085f*L + .10f*frei) + (rA[0] - rA[1])*(.20f*L + .10f*frei + .12f*huellA)); if (bike) w *= .36f; else if (K(OFFEN) > .5f) w *= .45f; nBlock += w; nIV += w*.016f; }
+  { f x = (gasM - ruM)*8e-7f*(1 - stufe(om, 60, 130))*stufe(om, .5f, 5)/maxi(VG*240, .3f); ruM += (gasM - ruM)*.002f; x += ruckIn*.006f; ruckIn = 0; static const f rw[2] = { 2*PI*13, 2*PI*47 }, rd[2] = { .30f, .16f }; f s = 0; for (int k = 0; k < 2; k++) { f w_ = rw[k]/fs; ruY[k] += w_*(x - ruX[k] - 2*rd[k]*ruY[k]); ruX[k] += w_*ruY[k]; s += (k ? 1.6f : 1)*ruY[k]; } nIV += s*RU_IN; nBlock += s*RU_AUS; } // Motor ruckt bei jeder Verdichtung in seinen Lagern, die Karosserie dröhnt mit
   { f s = 0, t = 0; static const f hb_[4] = { 340, 820, 1650, 3100 }, hi_[3] = { 900, 2300, 4700 }; for (int k = 0; k < 4; k++) s += eigen(&klX[k], &klY[k], hb_[k], .055f, klackB*(k == 1 ? .05f : .035f)); klackB = 0; nBlock += s*1.6f; nIV += s*.06f; for (int k = 0; k < 3; k++) t += eigen(&inX[k], &inY[k], hi_[k], .09f, klackI*.0045f); klackI = 0; nIV += t; }
   { f s = 0; for (int k = 0; k < 3; k++) { f y = tkA[k]*tkX[k] + tkB[k]*tkY[k] + tkV[k]; tkV[k] = 0; tkY[k] = tkX[k]; tkX[k] = y; s += y; } if (qX[3] > .8f) nVorn += s; else nHeck += s; nIV += s*.012f; }
   // Fahren: Verzahnungen des Getriebes, Reifen und Fahrtwind an jeder Achse
