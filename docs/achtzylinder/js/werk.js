@@ -14,7 +14,7 @@ class Achtzylinder extends AudioWorkletProcessor {
       if (d.ende) this.lebt = false;
     };
   }
-  karte() { const k = new Int32Array(this.x.memory.buffer, this.x.karte(), 113); this.rohre = Array.from(k.slice(1, 1 + 2*k[0])); this.port.postMessage({ rohre: this.rohre }); }
+  karte() { const k = new Int32Array(this.x.memory.buffer, this.x.karte(), 145); this.rohre = Array.from(k.slice(1, 1 + 2*k[0])); this.port.postMessage({ rohre: this.rohre }); }
   process(_, [aus]) {
     const L = aus[0], R = aus[1] || L, n = L.length;
     if (this.umbau && this.blende < .01) { for (const [i, w] of this.umbau.ein) this.ein[i] = w; this.plan.fill(0); this.plan.set(this.umbau.plan); this.x.umbau(); this.karte(); this.umbau = null; this.pause = 14; }

@@ -1,5 +1,6 @@
 // ---------- Aufladung: 1 Schraubenkompressor am Riemen, 2 Turbolader mit Wastegate, Ladeluftkühler und Abblasventil ----------
-static f lader, laderPh, laderPh2, mVd, psiL, verdP, abblas, bovA, bovM, pumpN, ldZ[8], riemen;
+static f lader, laderPh, laderPh2, laderPh3, laderPh4, // bis zu vier Lader, jeder läuft eine Spur anders
+   mVd, psiL, verdP, abblas, bovA, bovM, pumpN, ldZ[8], riemen;
 static void laderStart(void) { mVd = 0; bovA = bovM = pumpN = 0; psiL = .5f; lader = maxi(lader, 1200); wastegate = 0; wgI = 0; }
 INL void rohrInBehaelter(int ro, int re, f pb, f Tb, f a, f g, f *dm, f *dh, f rl) { // rl: linearer Strömungswiderstand, etwa Kühlerlamellen, samt dem Nachgeben des Behälters im selben Schritt; a: Anteil der Rohrfläche
   Ende E = ende(ro, re); const f Z0 = E.Z; E.Z += rl; f mo, ar = E.A*a; if (E.P > pb) { f K_ = 2*E.r*ar*ar; mo = .5f*(-K_*E.Z + wurzel(K_*K_*E.Z*E.Z + 4*K_*(E.P - pb))); }
@@ -8,7 +9,7 @@ INL void rohrInBehaelter(int ro, int re, f pb, f Tb, f a, f g, f *dm, f *dh, f r
 INL void behaelter(f *M_, f *U_, f *P_, f *T_, f dm, f dh, f V, f g, f Tw_, f kw) { *M_ = maxi(*M_ + dt*dm, 1e-6f); *U_ += dt*dh; f T = *U_/(*M_*RG/(g - 1)); T += dt*kw*(Tw_ - T); T = grenze(T, 220, 1500); *T_ = T; *U_ = *M_*RG/(g - 1)*T; *P_ = *M_*RG*T/V; }
 static void turbinen(void) { // Sammelstelle, dahinter die Turbine als Düse, der Arbeit entzogen wird; das Wastegate lässt Gas an ihr vorbei
   const f cp = GA/(GA - 1)*RG; f leist = 0; int n = 0;
-  for (int b = 0; b < 2; b++) { if (tuE[b] < 0) continue; n++; f dm = 0, dh = 0; rohrInBehaelter(tuE[b], 1, tuP[b], tuT[b], .92f, GA, &dm, &dh, dt*GA*RG*tuT[b]/K(TUV));
+  for (int b = 0; b < 4; b++) { if (tuE[b] < 0) continue; n++; f dm = 0, dh = 0; rohrInBehaelter(tuE[b], 1, tuP[b], tuT[b], .92f, GA, &dm, &dh, dt*GA*RG*tuT[b]/K(TUV));
     Ende E = ende(tuA[b], 0); const f aT = K(TUA), aW = K(TUA)*1.6f*wastegate, ar = mini(aT + aW, .9f*E.A); f Z0 = E.Z; E.Z += dt*GA*RG*tuT[b]/K(TUV); f mo = duese(&E, tuP[b], tuT[b], ar, GA), an = aT/(aT + aW), pv = grenze(E.P/tuP[b], .15f, 1), dT = mo > 0 ? tuT[b]*.70f*(1 - ex(.248f*ln(pv))) : 0;
     leist += mo*an*cp*dT; E.Z = Z0; f h = rand_(tuA[b], 0, &E, -mo, E.P + E.Z*mo, cp*(tuT[b] - dT*an)); dm -= mo; dh -= mo*(mo > 0 ? cp*tuT[b] : h);
     behaelter(&tuM[b], &tuU[b], &tuP[b], &tuT[b], dm, dh, K(TUV), GA, 800, .6f); }
@@ -26,6 +27,7 @@ static void verdichter(f *dmK, f *dhK) { // Kennfeld mit Pumpgrenze: Fällt die 
   f hs = .74f*psi*U_*U_/(1005*T1), Pi = ex(3.5f*ln(1 + hs)), p1 = E1.P - E1.Z*mVd, p2 = E2.P + E2.Z*mVd; mVd = grenze(mVd + dt*.0040f*nT*(p1*Pi - p2), -.10f*nT, .5f*nT);
   f T2 = T1 + psi*U_*U_/1005; verdP = maxi(mVd, 0)*psi*U_*U_; rand_(rohrL, 1, &E1, mVd, maxi(E1.P - E1.Z*mVd, 3e4f), cpF*T2); rand_(lad1, 0, &E2, -mVd, E2.P + E2.Z*mVd, cpF*T2);
   pumpN += (y*stufe(U_, 90, 260) - pumpN)*dt*300; laderPh += lader*dt; if (laderPh > 2*PI*64) laderPh -= 2*PI*64; laderPh2 += lader*1.013f*dt; if (laderPh2 > 2*PI*64) laderPh2 -= 2*PI*64;
+  if (nT > 2.5f) { laderPh3 += lader*.991f*dt; if (laderPh3 > 2*PI*64) laderPh3 -= 2*PI*64; laderPh4 += lader*1.024f*dt; if (laderPh4 > 2*PI*64) laderPh4 -= 2*PI*64; }
 }
 static void kompressor(f d2, f h2, f *dmP, f *dhP) { // verdrängt je Umdrehung ein festes Volumen; die Kammern schieben stoßweise aus, das ist das Jaulen
   const f cpF = GF/(GF - 1)*RG; laderPh += om*K(KOMPO)*dt; if (laderPh > 2*PI*16) laderPh -= 2*PI*16; f fr = om*K(KOMPO)/(2*PI), we = fr < .4f*fs ? sinus(laderPh) : 0, w2 = fr < .2f*fs ? sinus(2*laderPh + .6f) : 0;
@@ -40,7 +42,7 @@ static void laderTon(f *saug, f *block) { // Schall am Gehäuse und in der Ansau
   f n = zufall(); ldZ[0] += (n - ldZ[0])*.62f; ldZ[1] += (ldZ[0] - ldZ[1])*.10f; n = ldZ[0] - ldZ[1];
   if (aufl == 1) { f x = om/628, d = riemen*1e-5f, fr = om*K(KOMPO)/(2*PI); if (fr > .42f*fs) return; f g = (.03f + .42f*d)*x*wurzel(x), to = sinus(laderPh) + (fr < .2f*fs ? .45f*sinus(2*laderPh + .4f) : 0) + (fr < .14f*fs ? .22f*sinus(3*laderPh + 1.1f) : 0); to *= 1 + .16f*sinus(laderPh*.125f) + .10f*sinus(laderPh*.25f + .9f);
     *block += g*to + .05f*g*n; *saug += .55f*g*to; return; }
-  f U_ = lader*K(RV), x = U_/400, x2 = x*x, w1 = laderPh, w2 = laderPh2, un = .012f*(sinus(w1) + (K(NT) > 1.5f ? .8f*sinus(w2) : 0)) + .004f*sinus(2*w1 + 1), sch = lader*6 < PI*fs*.92f ? x*.014f*(sinus(6*w1 + .3f*sinus(w1)) + (K(NT) > 1.5f ? .8f*sinus(6*w2) : 0)) : 0;
+  f U_ = lader*K(RV), x = U_/400, x2 = x*x, w1 = laderPh, w2 = laderPh2, un = .012f*(sinus(w1) + (K(NT) > 1.5f ? .8f*sinus(w2) : 0)) + .004f*sinus(2*w1 + 1), sch = lader*6 < PI*fs*.92f ? x*(K(NT) > 2.5f ? .006f : .014f)*(sinus(6*w1 + .3f*sinus(w1)) + (K(NT) > 1.5f ? .8f*sinus(6*w2) : 0) + (K(NT) > 2.5f ? .7f*sinus(6*laderPh3) + .7f*sinus(6*laderPh4) : 0)) : 0;
   f fl = maxi(mVd, 0)/(.2f*K(NT)), rs = n*x2*(.018f*fl + .32f*pumpN); ldZ[2] += (rs - ldZ[2])*.35f; f to = x2*(un + sch*(.4f + .6f*fl)); *saug += to*1.6f + ldZ[2]; *block += to + .3f*ldZ[2];
   ldZ[3] += (bovM - ldZ[3])*.03f; f bl = ldZ[3], dbl = (ldZ[3] - ldZ[4])*fs/(4*PI); ldZ[4] = ldZ[3]; n = zufall(); ldZ[5] += (n - ldZ[5])*.70f; ldZ[6] += (ldZ[5] - ldZ[6])*.16f; ldZ[7] += ((ldZ[5] - ldZ[6]) - ldZ[7])*(.25f + .5f*mini(1, bl/.12f)); // Pschhh: Strahl aus dem Ventil, wird mit fallendem Druck dumpfer
   *block += 22*bl*ldZ[7] + .8f*grenze(dbl, -3, 3); abblas = bl;

@@ -1,19 +1,20 @@
 # Motoren zum Anhören
 
-Klangsimulation von acht Motoren und einem selbst gebauten im Browser. Kein Ton ist aufgenommen. Alles, was man hört, entsteht in Echtzeit aus der gerechneten Gasströmung und aus Schwingungen des Motorblocks. Einstieg ist `index.html`, ohne Bauschritt und ohne Internet. Hauptgerät ist ein Tablet im Querformat mit Kopfhörern.
+Klangsimulation von neun Motoren und einem selbst gebauten im Browser. Kein Ton ist aufgenommen. Alles, was man hört, entsteht in Echtzeit aus der gerechneten Gasströmung und aus Schwingungen des Motorblocks. Einstieg ist `index.html`, ohne Bauschritt und ohne Internet. Hauptgerät ist ein Tablet im Querformat mit Kopfhörern.
 
 ## Die Motoren
 
 | Motor | Vorbild für die Maße | Drehmoment gerechnet / Werk | Leistung gerechnet / Werk |
 |---|---|---|---|
-| V8, 4,2 l | Audi RS4 (B7) | 426 / 430 Nm | 322 / 309 kW |
+| V8, 4,2 l | Audi RS4 (B7) | 428 / 430 Nm | 322 / 309 kW |
 | V6, 3,2 l | Alfa Romeo 3.2 V6 24V | 304 / 300 Nm | 193 / 184 kW |
-| V10, 5,2 l | Audi R8 5.2 FSI | 539 / 540 Nm | 421 / 397 kW |
-| V12, 6,5 l | Lamborghini 6.5 V12 | 672 / 690 Nm | 542 / 515 kW |
-| Boxer 6, 4,0 l | Porsche 911 GT3 | 460 / 460 Nm | 396 / 368 kW |
-| Fünfzylinder Turbo, 2,5 l | Audi 2.5 TFSI | 490 / 480 Nm | 316 / 294 kW |
-| Superbike, Reihenvierer, 1,0 l | BMW S 1000 RR | 119 / 113 Nm | 159 / 154 kW |
-| Cruiser V2, 1,87 l | Harley-Davidson 114 | 160 / 155 Nm | 71 / 69 kW |
+| V10, 5,2 l | Audi R8 5.2 FSI | 540 / 540 Nm | 422 / 397 kW |
+| V12, 6,5 l | Lamborghini 6.5 V12 | 673 / 690 Nm | 538 / 515 kW |
+| W16 mit vier Turbos, 8,0 l | Bugatti Veyron 16.4 | 1257 / 1250 Nm | 776 / 736 kW |
+| Boxer 6, 4,0 l | Porsche 911 GT3 | 460 / 460 Nm | 397 / 368 kW |
+| Fünfzylinder Turbo, 2,5 l | Audi 2.5 TFSI | 489 / 480 Nm | 306 / 294 kW |
+| Superbike, Reihenvierer, 1,0 l | BMW S 1000 RR | 120 / 113 Nm | 159 / 154 kW |
+| Cruiser V2, 1,87 l | Harley-Davidson 114 | 161 / 155 Nm | 70 / 69 kW |
 | Eigenbau | keines | 1 bis 12 Zylinder, Reihe, V oder Boxer | |
 
 Alle laufen auf demselben Rechenkern. Ein Motor besteht nur aus Daten in `js/motoren.js`: Maße, Zündfolgen, Ventile, Ansaugung, Krümmer und Abgasanlagen.
@@ -74,6 +75,7 @@ node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: 
 - V6: [Alfa Romeo V6](https://en.wikipedia.org/wiki/Alfa_Romeo_V6_engine), [Datenblatt 156 GTA](https://auto-data.net/en/alfa-romeo-156-gta-3.2-i-v6-24v-250hp-1493)
 - V10: [Audi MediaCenter, R8](https://www.audi-mediacenter.com/en/the-new-audi-r8-updated-dynamics-for-the-high-performance-sports-car-11734/engine-11738), [Selbststudienprogramm 923603](https://www.vaglinks.com/Docs/SSP/VWUSA.COM_SSP_923603_5.2lL_V10_FSI_Engine.pdf)
 - V12: [Lamborghini V12](https://en.wikipedia.org/wiki/Lamborghini_V12)
+- W16: [Bugatti, Pressemitteilung zum Motor](https://newsroom.bugatti.com/press-releases/bugatti-w16-engine-the-last-of-its-kind), [Zündfolge, Bohrung und Hub](https://www.whichcar.com.au/features/geek-speak-bugattis-lethal-w16), [Getriebe](https://www.iseecars.com/car/2007-bugatti-veyron-specs). Nachgelesen sind Hubraum, Bohrung, Hub, Leistung und Drehmoment ([Wikipedia](https://en.wikipedia.org/wiki/Bugatti_W16_engine)); Zündfolge, Verdichtung und Getriebe stammen aus Suchauszügen. Höchstdrehzahl, Pleuel, Ventile und Lader sind Annahmen; das Klangbild ist an einer Hörprobe des Nutzers ausgerichtet, kein Ton stammt daraus
 - Boxer: [Datenblatt 911 GT3](https://www.autoevolution.com/engine/porsche-911-gt3-2017-40-6mt-500-hp.html), [Porsche, 992 GT3](https://media.porsche.com/mediakit/911-gt3-touring-package/specifications/pdk/PAG-992-911GT3-TP-PDK-WLTP-EN.pdf)
 - Fünfzylinder: [Audi MediaCenter, RS 3](https://www.audi-mediacenter.com/en/high-performance-redefined-audi-rs-3-sportback-and-rs-3-sedan-14310/the-engine-legendary-five-cylinder-14313)
 - Superbike: [BMW Motorrad, S 1000 RR](https://www.bmw-motorrad.co.uk/en/models/sport/s1000rr/technicaldata.html)

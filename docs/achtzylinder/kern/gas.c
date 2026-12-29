@@ -6,7 +6,7 @@
 #define GA 1.33f          // Abgas
 #define GF 1.40f          // Frischluft
 #define N 9000
-#define MAXR 56
+#define MAXR 72
 #define EXPORT(n) __attribute__((export_name(#n), used))
 
 // ---------- Rohrnetz: alle Rohre hintereinander in einem Feld, zwischen zwei Rohren liegen je zwei Randzellen ----------

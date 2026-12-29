@@ -59,7 +59,7 @@ static void neben(void) {
   { f s = 0; for (int k = 0; k < 3; k++) { f y = tkA[k]*tkX[k] + tkB[k]*tkY[k] + tkV[k]; tkV[k] = 0; tkY[k] = tkX[k]; tkX[k] = y; s += y; } if (qX[3] > .8f) nVorn += s; else nHeck += s; nIV += s*.012f; }
   // Fahren: Verzahnungen des Getriebes, Reifen und Fahrtwind an jeder Achse
   if (tempo > .3f) {
-    const f abt = tempo/K(RAD)*K(IA)/(2*PI), nEin = abt*IG[(int)gang], lg = .20f + .8f*mini(1, betrag(wellM)/(.8f*K(KUPP))), v1 = grenze(nEin/90, 0, 1.4f); static const f za[7] = { 0, 13, 18, 23, 27, 31, 34 }; f zg = za[(int)gang]; dreh(&pZ[0], nEin); dreh(&pZ[1], abt/K(IA)*13);
+    const f abt = tempo/K(RAD)*K(IA)/(2*PI), nEin = abt*IG[(int)gang], lg = .20f + .8f*mini(1, betrag(wellM)/(.8f*K(KUPP))), v1 = grenze(nEin/90, 0, 1.4f); static const f za[8] = { 0, 13, 18, 23, 27, 31, 34, 37 }; f zg = za[(int)gang]; dreh(&pZ[0], nEin); dreh(&pZ[1], abt/K(IA)*13);
     w = lg*v1*((nEin*zg < .4f*fs ? aZ[0]*ordnung(pZ[0], zg) : 0) + aZ[1]*ordnung(pZ[1], 1)*(1 + .1f*ordnung(pZ[1], .0769f))); if (bike) w *= .5f; if (qX[3] > .8f) nVorn += w; else nHeck += w; nIV += w*.07f;
     const f v = tempo/22.2f, a = v*wurzel(v)*hoch(v, .15f)*(bike ? 1.25f : 1.95f), wi = v*v*v*(bike ? .11f : .15f); dreh(&pR, tempo/(2*PI*K(RAD)));
     for (int k = 0; k < 2; k++) { f *q = rR[k], n = zufall(); q[0] += (n - q[0])*.21f; q[1] += (q[0] - q[1])*.21f; q[2] += (q[1] - q[2])*.085f; q[3] += (q[1] - q[2] - q[3])*.45f; q[4] += (n - q[4])*.02f; q[5] += (q[4] - q[5])*.02f; f y = a*(1 + .09f*ordnung(pR + .37f*k, 1))*(q[3]*3.2f + q[5]*.10f) + wi*(q[5]*.7f + (q[1] - q[2])*.6f); if (k) nHeck += y; else nVorn += y; }
