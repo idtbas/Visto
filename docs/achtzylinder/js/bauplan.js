@@ -74,6 +74,6 @@ export function plane(e, S) {
   const zyl = Array.from({ length: n }, (_, j) => ({ phi: folge.phi[j], gut: GUT[j]*F.gut, strang: Math.max(0, b.strang.findIndex((_, i) => o.gruppen?.[i]?.flat(3).includes(j))) }));
   if (A.einzel) zyl.forEach((q, j) => { q.strang = e.seite[j]; });
   const [r, l = r] = ort.muendung, [sr, sl = sr] = ort.strahl;
-  return { kopf, folge, aufl, plan: b.zahlen(kopf, zyl, { kasten: e.wagen.kasten, quellen: [r, l, s.ort, e.block], strahl: [sr, sl], achsen: e.wagen.achsen }), rohre: b.abgas.map(q => ({ w: q.w, d: q.d, l: q.l ?? true })), ort: [r, l], strahl: [sr, sl], phi: zyl.map(q => q.phi), hub: z.hub, V, zwei: b.strang.filter(Boolean).length > 1 };
+  return { kopf, folge, aufl, plan: b.zahlen(kopf, zyl, { kasten: e.wagen.kasten, quellen: [r, l, s.ort, e.block], strahl: [sr, sl], achsen: e.wagen.achsen }), rohre: b.abgas.map(q => ({ w: q.w, d: q.d, l: q.l ?? true, d0: q.d0, d1: q.d1, T: q.T, kat: q.kat || 0, topf: !!q.wolle, kr: b.kr.indexOf(q) })), lader: b.turbine.filter(Boolean).map(([v, n]) => ({ ort: v.w.at(-1), zu: v.w.at(-2), nach: n.w[1] })), saugL: b.sr[0].L, werte: kopf, ort: [r, l], strahl: [sr, sl], phi: zyl.map(q => q.phi), hub: z.hub, V, zwei: b.strang.filter(Boolean).length > 1 };
 }
 const laenge2 = (b, ort) => ort.lg ?? (b.strang[0] ? b.strang[0].reduce((s, r) => s + r.L, 0) : 0);
