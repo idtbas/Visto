@@ -1,7 +1,7 @@
 // Übersetzt einen Motor samt Auspuff in den Bauplan für den Rechenkern (kern/motor.c) und liefert dieselben Rohre für die Zeichnung.
 // Maße in Metern, Ursprung in Fahrzeugmitte am Boden, x nach vorn, y nach links, z nach oben
 export const KOPF = ('nz bohr hub pleuel verd de ne le da na la halbE halbA e0 e1 e2 e3 a0 a1 a2 n1 n2 n3 n4 J reib leer rot gaenge g1 g2 g3 g4 g5 g6 ia rad masse luft kupp kn0 knb haft drossel einzel plV kaV anlM anlN brenn ' +
-  'zischV zischD blech mech mode kabMotor offen kabine kettO kettA duesen blR0 blR1 klR0 klR1 rohrL schn1 schn2 lad1 lad2 tu0 tu1 ta0 ta1 aufl tuV llV tuA rv jl nT kompV kompO achsV achsH').split(' ');
+  'zischV zischD blech mech mode kabMotor offen kabine kettO kettA duesen blR0 blR1 klR0 klR1 rohrL schn1 schn2 lad1 lad2 tu0 tu1 ta0 ta1 aufl tuV llV tuA rv jl nT kompV kompO achsV achsH glatt').split(' ');
 const KASTEN = KOPF.length, ORT = KASTEN + 6, ZYL = 112, ROHRE = ZYL + 60;
 export const laenge = w => w.reduce((s, p, i) => i ? s + Math.hypot(...p.map((v, k) => v - w[i-1][k])) : 0, 0);
 
@@ -34,6 +34,7 @@ export class Bau {
 }
 const GUT = [1.006, .991, 1.012, .997, .988, 1.009, 1.001, .995, 1.004, .992, 1.010, .998]; // Streuung der Einspritzdüsen
 const DAEMPFUNG = [1, 1.3, 2.0, 3.2, 2.6, 4.5, 6]; // wie viel Ventilzischen eine Anlage übrig lässt: Serie, Sport, Rennen, offen, Sidepipes, Krümmer, Einzelrohre
+const GLATT = [1, .85, .7, .45, .6, .4, .4]; // wie stark der Endtopf steile Druckstöße verschmiert, gleiche Reihenfolge
 export const wolle = (b, tiefe, wider, anteil) => anteil > .02 ? [tiefe, wider, .035, Math.min(1, anteil)] : null;
 
 // e: Motor aus motoren.js, S: Einstellungen. Ergebnis: Zahlen für den Kern, Rohre für das Bild, Orte der Mündungen
@@ -49,7 +50,7 @@ export function plane(e, S) {
   else b.rohrL = b.saug(...s.haupt, 300, 1, [[.8, .05]]);
   b.schn = s.schnorchel.map(q => b.saug(...q, 296, 1, [[.5, .06]])); b.schn.forEach(q => b.mund(q, 2, 0));
   const lg = laenge2(b, ort) + b.kr[0].L, art = A.art ?? anl, zD = DAEMPFUNG[art]*(art < 3 || art === 4 ? Math.exp(-3.2*o.wo) : 1)*(o.ka === 1 ? 1 : o.ka === 2 ? 1.25 : 1.5)*(aufl === 2 ? .35 : 1);
-  const kopf = { ...d, ...z, ...e.ventile, gaenge: e.gaenge.length, luft: d.cw, plV: aufl ? Math.max(s.plV, V*1.3) : s.plV, kaV: s.kaV, einzel: s.einzel ? 1 : 0, drossel: s.drossel, zischV: Math.min(lg/560, .0104), zischD: zD, blech: art === 0 ? .7 : 1,
+  const kopf = { ...d, ...z, ...e.ventile, gaenge: e.gaenge.length, luft: d.cw, plV: aufl ? Math.max(s.plV, V*1.3) : s.plV, kaV: s.kaV, einzel: s.einzel ? 1 : 0, drossel: s.drossel, zischV: Math.min(lg/560, .0104), zischD: zD, blech: art === 0 ? .7 : 1, glatt: GLATT[art]*(d.glatt ?? 1),
     aufl, tuV: 6e-4*fE, llV: aufl === 1 ? .0022*V/4.2e-3 : .0052*Math.max(.5, flussS), tuA: 5.4e-4*fE, rv: .0275*Math.sqrt(f1), jl: 2.4e-5*f1**2.2*nT/nE, nT, kompV: 0, kompO: 13.6 };
   ['e', 'a', 'n'].forEach(k => (e.ventile[k.toUpperCase() + 'w'] || []).forEach((v, i) => { kopf[k + (k === 'n' ? i + 1 : i)] = v; })); for (let i = 0; i < 6; i++) kopf['g' + (i + 1)] = e.gaenge[Math.min(i, e.gaenge.length - 1)];
   const zyl = Array.from({ length: n }, (_, j) => ({ phi: folge.phi[j], gut: GUT[j]*F.gut, strang: Math.max(0, b.strang.findIndex((_, i) => o.gruppen?.[i]?.flat(3).includes(j))) }));

@@ -40,8 +40,8 @@ static void laderTon(f *saug, f *block) { // Schall am Gehäuse und in der Ansau
   f n = zufall(); ldZ[0] += (n - ldZ[0])*.62f; ldZ[1] += (ldZ[0] - ldZ[1])*.10f; n = ldZ[0] - ldZ[1];
   if (aufl == 1) { f x = om/628, d = riemen*1e-5f, fr = om*K(KOMPO)/(2*PI); if (fr > .42f*fs) return; f g = (.03f + .42f*d)*x*wurzel(x), to = sinus(laderPh) + (fr < .2f*fs ? .45f*sinus(2*laderPh + .4f) : 0) + (fr < .14f*fs ? .22f*sinus(3*laderPh + 1.1f) : 0); to *= 1 + .16f*sinus(laderPh*.125f) + .10f*sinus(laderPh*.25f + .9f);
     *block += g*to + .05f*g*n; *saug += .55f*g*to; return; }
-  f U_ = lader*K(RV), x = U_/400, x2 = x*x, w1 = laderPh, w2 = laderPh2, un = .012f*(sinus(w1) + (K(NT) > 1.5f ? .8f*sinus(w2) : 0)) + .004f*sinus(2*w1 + 1), sch = lader*6 < PI*fs*.92f ? x*.030f*(sinus(6*w1 + .3f*sinus(w1)) + (K(NT) > 1.5f ? .8f*sinus(6*w2) : 0)) : 0;
-  f fl = maxi(mVd, 0)/(.2f*K(NT)), rs = n*x2*(.05f*fl + .32f*pumpN); ldZ[2] += (rs - ldZ[2])*.35f; f to = x2*(un + sch*(.4f + .6f*fl)); *saug += to*1.6f + ldZ[2]; *block += to + .3f*ldZ[2];
+  f U_ = lader*K(RV), x = U_/400, x2 = x*x, w1 = laderPh, w2 = laderPh2, un = .012f*(sinus(w1) + (K(NT) > 1.5f ? .8f*sinus(w2) : 0)) + .004f*sinus(2*w1 + 1), sch = lader*6 < PI*fs*.92f ? x*.014f*(sinus(6*w1 + .3f*sinus(w1)) + (K(NT) > 1.5f ? .8f*sinus(6*w2) : 0)) : 0;
+  f fl = maxi(mVd, 0)/(.2f*K(NT)), rs = n*x2*(.018f*fl + .32f*pumpN); ldZ[2] += (rs - ldZ[2])*.35f; f to = x2*(un + sch*(.4f + .6f*fl)); *saug += to*1.6f + ldZ[2]; *block += to + .3f*ldZ[2];
   ldZ[3] += (bovM - ldZ[3])*.03f; f bl = ldZ[3], dbl = (ldZ[3] - ldZ[4])*fs/(4*PI); ldZ[4] = ldZ[3]; n = zufall(); ldZ[5] += (n - ldZ[5])*.70f; ldZ[6] += (ldZ[5] - ldZ[6])*.16f; ldZ[7] += ((ldZ[5] - ldZ[6]) - ldZ[7])*(.25f + .5f*mini(1, bl/.12f)); // Pschhh: Strahl aus dem Ventil, wird mit fallendem Druck dumpfer
   *block += 22*bl*ldZ[7] + .8f*grenze(dbl, -3, 3); abblas = bl;
 }

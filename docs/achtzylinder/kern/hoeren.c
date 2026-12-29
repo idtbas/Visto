@@ -97,7 +97,7 @@ static void kabine(void) {
   f an = kaLP[1]*.026f + kaLP[3]*.14f + kaLP[4]*.03f, xi = grenze((mikX + 1.3f)/2.5f, 0, 1), r0 = 0; static const f ord[6] = { 1, 2, 0, 3, 1, 4 };
   for (int k = 0; k < 6; k++) { Reso *q = &kabR[k]; f y = an*q->c + q->a*q->x + q->b*q->y; q->y = q->x; q->x = y; r0 += y*(k == 2 ? grenze(mikY/.7f, -1, 1) : cosinus(PI*ord[k]*xi)); }
   f v = tempo/30, w = zufall(); wiA[0][2] += (w - wiA[0][2])*.02f; wiA[1][2] += (wiA[0][2] - wiA[1][2])*.05f; f rollen = v*v*wiA[1][2]*2.0f;
-  linie[NQ][lp_] = kaLP[1]*.021f + kaLP[5]*.0080f + r0 + rollen + nIH; linie[NQ+1][lp_] = kaLP[3]*.30f + kaLP[4]*.17f + r0*.8f + mechAus[0]*.008f + rollen*.7f + nIV; if (innen > .001f) { streuen(NQ, linie[NQ][lp_]); streuen(NQ+1, linie[NQ+1][lp_]); }
+  linie[NQ][lp_] = kaLP[1]*.021f + kaLP[5]*.0125f + r0 + rollen + nIH; linie[NQ+1][lp_] = kaLP[3]*.42f + kaLP[4]*.21f + r0*.8f + mechAus[0]*.008f + rollen*.7f + nIV; if (innen > .001f) { streuen(NQ, linie[NQ][lp_]); streuen(NQ+1, linie[NQ+1][lp_]); }
 }
 static f ohrL[2][BL + 8], tmp[64 + BL];
 INL f punkt(const f *a, const f *b) { f s = 0;
@@ -151,7 +151,7 @@ INL void messen(int o, f p_, f sk) { // Schallpegelmesser: dB(A), Zeitbewertung 
 #define VOR 192
 static struct { f v[2][512], h, halt, satt, m, r, t[2], b[2], w[2]; double s1, s2; f g1[VOR], g2[VOR]; int i, j, an; } rein;
 // Im Kopfhörer hört man leiser, als es am Wagen wirklich war, und leise verliert das Ohr den Bass (ISO 226: 30 dB leiser kosten bei 63 Hz rund 8 dB, bei 125 Hz 6, bei 250 Hz 3). Das wird ausgeglichen
-static void bassAusgleich(void) { f db = 4.343f*ln(maxi(spl, 1e-12f)/4e-10f); rein.satt += (1.9f*stufe(db, 68, 108) - rein.satt)*.02f; }
+static void bassAusgleich(void) { f db = 4.343f*ln(maxi(spl, 1e-12f)/4e-10f); rein.satt += (1.6f*stufe(db, 68, 108) - rein.satt)*.02f; }
 static void ohneGrenze(int n) {
   const f sk = 1 - ex(-1/(fs*.125f)), hc = 1 - ex(-2*PI*16/fs), hb_ = 1 - ex(-2*PI*110/fs), hw = 1 - ex(-2*PI*160/fs), k_ = 1/(fs*.5f), ml = 1/(fs*.06f), rh = 1/(fs*.08f), rr_ = 1/(fs*.75f), au = ein[P_AUTO], fest = .92f/(1.41421f*2e-5f*hoch(10, ein[P_GAIN]*.05f));
   bassAusgleich();
@@ -159,7 +159,7 @@ static void ohneGrenze(int n) {
     for (int o = 0; o < 2; o++) { f x = ohrL[o][i]; messen(o, x, sk); rein.t[o] += (x - rein.t[o])*hc; x -= rein.t[o]; rein.b[o] += (x - rein.b[o])*hb_; x += rein.satt*rein.b[o]; rein.v[o][rein.i] = x; h = maxi(h, betrag(x)); rein.w[o] += (x - rein.w[o])*hw; x -= .8f*rein.w[o]; e2 += .5f*x*x; }
     rein.m += (mini(e2, 60*rein.m + 1e-4f) - rein.m)*ml; rein.r += (rein.m - rein.r)*(rein.m > rein.r ? rh : rr_); // Lautheit; ein einzelner Knall zählt darin kaum, sonst wäre der Motor danach sekundenlang leise
     if (h >= rein.h) { rein.h = h; rein.halt = h*h > 90*rein.r ? .03f*fs : .13f*fs; } else if (rein.halt > 0) { rein.halt--; if (h > .9f*rein.h) rein.halt = maxi(rein.halt, 2*VOR); } else if (h > .9f*rein.h) rein.halt = 2*VOR; else { f u_ = rein.h*rein.h/(90*rein.r + 1e-6f); rein.h *= 1 - k_*(1 + 7*grenze(u_ - 1, 0, 1)); }
-    f g = fest; if (au > .5f) { f w = wurzel(rein.r + 1e-7f); g = mini(.150f*hoch(w*.2f, .25f), .22f)/w; } // zehn Dezibel mehr in Wirklichkeit sind zweieinhalb am Ohr: Vollgas bleibt immer lauter als Leerlauf
+    f g = fest; if (au > .5f) { f w = wurzel(rein.r + 1e-7f); g = mini(.150f*hoch(w*.2f, .21f), .22f)/w; } // zehn Dezibel mehr in Wirklichkeit sind gut zwei am Ohr: Vollgas bleibt immer lauter als Leerlauf
     { f y = mini(rein.h*g/.92f, 1e6f); y *= y*y; y *= y; g *= hoch(1 + y, -.1666667f); } // Spitzen
     if (!rein.an) { rein.an = 1; rein.s1 = rein.s2 = 0; for (int k = 0; k < VOR; k++) { rein.g1[k] = rein.g2[k] = g; rein.s1 += g; rein.s2 += g; } }
     if (++rein.j >= VOR) { rein.j = 0; rein.s1 = rein.s2 = 0; for (int k = 0; k < VOR; k++) { rein.s1 += rein.g1[k]; rein.s2 += rein.g2[k]; } }

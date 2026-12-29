@@ -39,6 +39,11 @@ Schrittweite je nach Gerät 1/48000 s bis 1/192000 s.
 - **Ohrkurven:** `kern/ohr.py` nimmt die Färbung heraus, die beide Ohren gemeinsam haben, und lässt die Unterschiede zwischen den Ohren stehen. Es schreibt `kern/ohr_klang.h` aus den Messwerten in `kern/ohr.h`.
 - **Bass:** Im Kopfhörer hört man leiser als am Wagen, und leise verliert das Ohr den Bass (ISO 226, Werte aus dem Gedächtnis). Kunstkopf und das Mikrofon ohne Übersteuern gleichen das aus.
 
+### Ruhig unter Last
+
+- **Wirbel:** Im Leerlauf bleiben sie lebendig, bei hoher Strömung treten sie zurück (`ruhe` in `kern/motor.c`).
+- **Rohrwand und Endtopf:** Schnelles Gas schluckt hohe Töne (`ZF_` in `kern/gas.c`), der Endtopf verschmiert steile Druckstöße (`GLATT_T`). Beides ist nach einem Hörurteil abgestimmt und nicht aus Messwerten hergeleitet.
+
 ### Das Mikrofon, das nie übersteuert
 
 Zwei Ohren wie beim Kunstkopf, aber ohne Kapsel und ohne Anschlag. Die Lautstärke folgt der gemessenen Lautheit, zehn Dezibel mehr am Motor sind zwei bis drei mehr im Kopfhörer. Einzelne Spitzen sieht der Regler 8 ms vorher und nimmt sie sanft zurück, die Wellenform bleibt dabei erhalten (gemessen unter 0,2 % Abweichung hinter dem Wagen, unter 1 % am offenen Rohr).
@@ -58,7 +63,7 @@ Es ist kein Abbild bestimmter Fahrzeuge und keine Software der genannten Herstel
 
 ```
 node pruefen/motor.mjs                    # alles, etwa sechs Minuten
-node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: farbe, leben, umbau, lader, fahrt, spiel, eigenbau, mikrofon
+node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: farbe, ruhe, leben, umbau, lader, fahrt, spiel, eigenbau, mikrofon
 node pruefen/motor.mjs leben v6,r4        # nur einzelne Motoren
 node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: motoren, spielen, umbau
 ```

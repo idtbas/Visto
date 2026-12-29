@@ -22,6 +22,10 @@ static f k3[N];                                       // Anteil der Korrektur dr
 static f A[N], Af[N], vi[N], hb[N];                   // Fläche, Seitenfläche, dt/Volumen, dt/(2 dx)
 static f rq[N], rlin[N], hk[N], Tw[N];                // Reibung quadratisch und linear, Wärmeübergang, Wandtemperatur
 static f lu[N], lw[N], lpc[N], lk[N], lr[N], lm[N], ldm[N], lnn[N];   // Dämpferwand: Anteil, Geschwindigkeit, Druck in der Packung
+#ifndef ZF_
+#define ZF_ .08f // je m/s Strömung
+#define ZH_F 3500
+#endif
 #ifndef K3
 #define K3 .3333333f
 #endif
@@ -101,7 +105,7 @@ INL void neu(int a, int b, const f g, const int stoss_) {
     lw[i] = w; lpc[i] += dt*lu[i]*w; f ab = dt*lk[i]*w;
     r1 -= ab*R0; m1 -= ab*m[i]; e1 -= ab*(e[i] + p[i]); r1 = r1 > .03f ? r1 : .03f;
     // Reibung und Wärme an der Wand
-    um1[i] += (u[i] - um1[i])*zhA; m1 -= zh_[i]*(u[i] - um1[i])*r1; // die Grenzschicht wird mit der Frequenz dünner, die Reibung wächst mit ihrer Wurzel (Kirchhoff), hier durch einen festen und einen schnellen Teil angenähert
+    um1[i] += (u[i] - um1[i])*zhA; m1 -= zh_[i]*(1 + ZF_*__builtin_fabsf(um1[i]))*(u[i] - um1[i])*r1; // die Grenzschicht wird mit der Frequenz dünner, die Reibung wächst mit ihrer Wurzel (Kirchhoff), hier durch einen festen und einen schnellen Teil angenähert. Wo das Gas schnell strömt, schlucken Wirbel, Bögen und Kanten hohe Töne zusätzlich
     f d = 1 + dt*(rq[i]*au + rlin[i] + za_[i]), iv = 1/(d*R0*r1), ir = iv*d*R0; m1 *= iv*R0*r1;
     e1 -= dt*hk[i]*cp*(au + 3)*(p[i]*irg - Tw[i]*R0);
     f v1 = m1*ir, ei = e1 - .5f*m1*v1; ei = ei > 6e3f ? ei : 6e3f; f em = r1*tmz[i]; ei = ei < em ? ei : em; // Sicherung: Vakuum und Gas, das für die Zellen zu heiß wäre
