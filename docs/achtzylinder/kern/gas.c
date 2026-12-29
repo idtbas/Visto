@@ -141,8 +141,8 @@ INL f rand_(int ro, int rechts, const Ende *E, f mo, f ps, f hz) {
   f s = rechts ? 1.f : -1.f; fm[i] = s*mo; fi[i] = ps*E->A + mo*mo/(rf*E->A); fe[i] = s*mo*h; return h;
 }
 static void knoten(int n, const int *ro, const int *re) { // Verzweigung: gleicher Druck, Summe der Ströme null
-  Ende E[8]; f a = 0, b = 0; for (int k = 0; k < n; k++) { E[k] = ende(ro[k], re[k]); a += E[k].P/E[k].Z; b += 1/E[k].Z; }
-  f pj = maxi(a/b, 4e3f), mh = 0, ms = 1e-12f, mo[8];
+  Ende E[20]; f a = 0, b = 0; for (int k = 0; k < n; k++) { E[k] = ende(ro[k], re[k]); a += E[k].P/E[k].Z; b += 1/E[k].Z; }
+  f pj = maxi(a/b, 4e3f), mh = 0, ms = 1e-12f, mo[20];
   for (int k = 0; k < n; k++) { mo[k] = (E[k].P - pj)/E[k].Z; if (mo[k] > 0) { mh += mo[k]*E[k].h; ms += mo[k]; } }
   f h = mh/ms; if (h < 1e4f) h = E[0].h;
   for (int k = 0; k < n; k++) rand_(ro[k], re[k], &E[k], mo[k], pj, h);

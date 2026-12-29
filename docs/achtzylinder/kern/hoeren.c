@@ -88,7 +88,7 @@ static void wege(int laenge) {
   // Abgasstrahl: wie schnell ist das Gas noch, wo das Mikrofon hängt?
   for (int b = 0; b < 2; b++) { f ax = mx - qx[b], ay = my - qy[b], az = mz - qz[b], x = ax*qR[b][0] + ay*qR[b][1] + az*qR[b][2], br = .045f + .11f*maxi(x, 0), q2 = (ax*ax + ay*ay + az*az - x*x)/(br*br); strahlU[b] += (uS[b]*.6f - strahlU[b])*.08f;
     strahl[b] = x > 0 && q2 < 12 ? strahlU[b]*mini(1, .36f/maxi(x, .01f))*ex(-q2) : 0; }
-  fahrtW = strasse ? 0 : tempo*(1 - innen);
+  fahrtW = strasse ? 0 : tempo*(1 - innen)*so[T_WIND];
 }
 // Schallquellen des Innenraums je Abtastwert: Karosserie dämmt, Hohlraum dröhnt je nach Sitzplatz
 static void kabine(void) {
@@ -96,7 +96,7 @@ static void kabine(void) {
   kaLP[0] += (x - kaLP[0])*c1; kaLP[1] += (kaLP[0] - kaLP[1])*c1; kaLP[2] += (i - kaLP[2])*c2; kaLP[3] += (kaLP[2] - kaLP[3])*c2; kaLP[4] += ((roh[3] + roh[4])*K(KABMOTOR) - kaLP[4])*c3; kaLP[5] += (x - kaLP[5])*c2;
   f an = kaLP[1]*.026f + kaLP[3]*.14f + kaLP[4]*.03f, xi = grenze((mikX + 1.3f)/2.5f, 0, 1), r0 = 0; static const f ord[6] = { 1, 2, 0, 3, 1, 4 };
   for (int k = 0; k < 6; k++) { Reso *q = &kabR[k]; f y = an*q->c + q->a*q->x + q->b*q->y; q->y = q->x; q->x = y; r0 += y*(k == 2 ? grenze(mikY/.7f, -1, 1) : cosinus(PI*ord[k]*xi)); }
-  f v = tempo/30, w = zufall(); wiA[0][2] += (w - wiA[0][2])*.02f; wiA[1][2] += (wiA[0][2] - wiA[1][2])*.05f; f rollen = v*v*wiA[1][2]*2.0f;
+  f v = tempo/30, w = zufall(); wiA[0][2] += (w - wiA[0][2])*.02f; wiA[1][2] += (wiA[0][2] - wiA[1][2])*.05f; f rollen = v*v*wiA[1][2]*2.0f*so[T_REIFEN];
   linie[NQ][lp_] = kaLP[1]*.021f + kaLP[5]*.0125f + r0 + rollen + nIH; linie[NQ+1][lp_] = kaLP[3]*.42f + kaLP[4]*.21f + r0*.8f + mechAus[0]*.008f + rollen*.7f + nIV; if (innen > .001f) { streuen(NQ, linie[NQ][lp_]); streuen(NQ+1, linie[NQ+1][lp_]); }
 }
 static f ohrL[2][BL + 8], tmp[64 + BL];
@@ -130,7 +130,7 @@ static void hoere(int n) { // n neue Abtastwerte liegen vor lp_
   // Umgebung: draußen ist es nie still (rund 38 dB(A), für jedes Ohr eigen)
   static f um_[2][4]; f ug = (1 - innen)*2.2e-3f + 3e-4f; for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { f w = zufall(); um_[o][0] += (w - um_[o][0])*.004f; um_[o][1] += (w - um_[o][1])*.03f; um_[o][2] += (w - um_[o][2])*.2f; ohrL[o][i] += ug*(um_[o][0]*9 + um_[o][1]*2.2f + um_[o][2]*.5f); }
   // Wind: Abgasstrahl und Fahrtwind drücken unregelmäßig auf die Kapsel
-  static const f schutz[4] = { .30f, .16f, .75f, 0 }; f us = strahl[0] + strahl[1], uf = fahrtW;
+  static const f schutz[4] = { .30f, .16f, .75f, 0 }; f us = (strahl[0] + strahl[1])*so[T_AUSPUFF], uf = fahrtW;
   if (schutz[typ] > 0 && (us > .5f || uf > 1)) { f qd = schutz[typ]*(.14f*.5f*.8f*us*us + .010f*1.2f*uf*uf), fc = grenze(1.3f*us + 2.2f*uf, 15, 900), c = 1 - ex(-2*PI*fc/fs), no = qd*1.7f/wurzel(c*.5f);
     for (int o = 0; o < 2; o++) for (int i = 0; i < n; i++) { wiA[o][0] += (zufall() - wiA[o][0])*c; wiA[o][1] += (wiA[o][0] - wiA[o][1])*c; ohrL[o][i] += wiA[o][1]*no; } }
 }

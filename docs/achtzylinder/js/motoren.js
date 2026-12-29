@@ -35,7 +35,7 @@ const kreuz = (b, [a0, a1], [c0, c1]) => { b.knoten = b.knoten.filter(q => !(q.l
 
 // ---------- Baukasten für alle anderen Autos: ein oder zwei Stränge, Motor vorn oder hinten ----------
 // q: Anschlüsse je Zylinder, Sammler je Strang [x, y, z], Rohrmaße, Längen; Anlagen 0 Serie, 1 Sport, 2 Rennen, 3 offene Rohre, 4 Sidepipes, 5 offene Krümmer, 6 Einzelrohre
-const auto = q => (b, o) => {
+export const auto = q => Object.assign((b, o) => {
   const { anl, w, wo, kl, fae } = o, n = q.port.length, ein = q.sammler.length === 1, K = q.krumm[fae] || q.krumm[0]; o.gruppen = K.gruppen; const seite = k => q.port[k][1] >= 0 ? 1 : 0, s1 = ein && !q.links ? 0 : 1;
   const gr = k => o.gruppen.findIndex(g => g.flat(3).includes(k));
   for (let k = 0; k < n; k++) { const p = q.port[k], s = seite(k) ? 1 : -1; let v, L; if (fae === 9) { v = [p, [p[0] - .02, p[1] + .42*s, p[2] - .07], [p[0] - .08, s*(q.einzelY ?? 1.02), p[2]]]; L = .085 + (q.lk[k]*.4 + .45)*kl; }
@@ -69,18 +69,18 @@ const auto = q => (b, o) => {
     b.kette(k); b.strang[i] = k; b.blech[i] = k[0]; b.kruemmer(i, o.gruppen[i], k[0], sekR); if (anl === 4 || anl === 5 || q.heck && anl > 0) b.mund(k.at(-1), i); enden.push(k); }
   if (enden.length === 2 && (o.x || q.verbund?.includes(anl)) && xk && anl < 4) { const [a, c] = enden; if (a[xk + 1] && c[xk + 1]) kreuz(b, [a[xk], a[xk+1]], [c[xk], c[xk+1]]); else if (q.heck) verbundTopf(b, a[xk], c[xk]); }
   return { muendung, strahl, lg };
-};
+}, { q });
 // Serie mit Heckmotor: beide Stränge laufen im Endtopf zusammen
 const verbundTopf = (b, a, c) => { const ka = b.knoten.find(q => q[0][0] === a), kc = b.knoten.find(q => q[0][0] === c); if (!ka || !kc) return; b.knoten = b.knoten.filter(q => q !== ka && q !== kc); b.verbinde(...ka, ...kc); };
 
 const ANL = { serie: t => ({ name: 'Serie', text: t, kat: 1, fae: 0 }), sport: (t = 'Sportkats, Dämpfer mit geradem Durchgang.') => ({ name: 'Sport', text: t, kat: 2, fae: 0 }), rennen: (t = 'Ohne Kats, nur ein kurzer Dämpfer am Ende.') => ({ name: 'Rennen', text: t, kat: 0, fae: 1 }), offen: () => ({ name: 'Offene Rohre', text: 'Gerade Rohre bis zum Heck, nichts dämpft.', kat: 0, fae: 0 }),
   side: () => ({ name: 'Sidepipes', text: 'Kurz und seitlich heraus, schlanker Dämpfer im Schweller.', kat: 0, fae: 1 }), kr: () => ({ name: 'Offene Krümmer', text: 'Direkt hinter dem Krümmer ist Schluss, der Schall kommt unter dem Wagen hervor.', kat: 0, fae: 1 }), einzel: () => ({ name: 'Einzelrohre', text: 'Jeder Zylinder bläst durch ein eigenes Rohr seitlich ins Freie.', kat: 0, fae: 0, einzel: true }) };
-const satz = (serie, u = {}) => [ANL.serie(serie), ANL.sport(u.sport), ANL.rennen(u.rennen), ANL.offen(), ANL.side(), ANL.kr(), ANL.einzel()];
+export const satz = (serie, u = {}) => [ANL.serie(serie), ANL.sport(u.sport), ANL.rennen(u.rennen), ANL.offen(), ANL.side(), ANL.kr(), ANL.einzel()];
 const zylReihe = (n, x0, dx, y, z) => Array.from({ length: n }, (_, k) => [x0 - dx*k, y, z]);
 const zylV = (n, x0, dx, y, z) => Array.from({ length: n }, (_, k) => { const h = n/2, l = k >= h; return [x0 - dx*(k % h) - (l ? .02 : 0), l ? y : -y, z]; });
 const kabel = (...l) => l; // Länge der Krümmerrohre je Zylinder, bewusst nicht alle gleich
 
-const WERTE = { reib: 1, brenn: 1, mech: 1, mode: 1, kabMotor: .45, offen: 0, kabine: 1, kettO: 21, kettA: 1, duesen: 1, anlN: 33, haft: 14, ia: 1 };
+export const WERTE = { reib: 1, brenn: 1, mech: 1, mode: 1, kabMotor: .45, offen: 0, kabine: 1, kettO: 21, kettA: 1, duesen: 1, anlN: 33, haft: 14, ia: 1 };
 
 export const MOTOREN = [
   { id: 'v8', name: 'V8', kurz: '4,2 Liter, 8250/min', art: 'auto', wagen: AUTOS.limo, vorbild: 'Audi RS4 4.2 FSI', soll: { M: [5500, 430], P: [7800, 309] },
@@ -93,7 +93,7 @@ export const MOTOREN = [
 
   { id: 'v6', name: 'V6', kurz: '3,2 Liter, 7000/min', art: 'auto', wagen: AUTOS.coupe, vorbild: 'Alfa Romeo 3.2 V6 24V', soll: { M: [4800, 300], P: [6200, 184] },
     zyl: { n: 6, bohr: .093, hub: .078, pleuel: .134, verd: 10.5 }, seite: [0, 0, 0, 1, 1, 1], ventile: { de: .0345, ne: 2, le: .01123, da: .0290, na: 2, la: .0098, halbE: 146.1, halbA: 126, Ew: [134, 125, 118, 108.2], Aw: [126, 117.6, 125.4], Nw: [1000, 2700, 3900, 6600] },
-    folgen: [{ name: '60° gleichmäßig', text: 'Alle 120 Grad ein Stoß, die Bänke wechseln sich ab. So rund kann nur ein echter 60-Grad-V6.', phi: reihe(6, [1, 4, 2, 5, 3, 6]) }, { name: '90° versetzt', text: 'Wie ein V8, dem zwei Zylinder fehlen: Abstände von 90 und 150 Grad, rauer und grummeliger.', phi: reihe(6, [1, 4, 2, 5, 3, 6], [0, 90, 240, 330, 480, 570]) }],
+    folgen: [{ name: '60° gleichmäßig', text: 'Alle 120 Grad ein Stoß, die Bänke wechseln sich ab. So rund kann nur ein echter 60-Grad-V6.', winkel: 60, phi: reihe(6, [1, 4, 2, 5, 3, 6]) }, { name: '90° versetzt', text: 'Wie ein V8, dem zwei Zylinder fehlen: Abstände von 90 und 150 Grad, rauer und grummeliger.', phi: reihe(6, [1, 4, 2, 5, 3, 6], [0, 90, 240, 330, 480, 570]) }],
     fein: { kl: .79, dk: .99, gut: 1.008 },
     daten: { ...WERTE, reib: 1.27, J: .15, leer: 800, rot: 7000, ia: 3.733, rad: .312, masse: 1430, cw: .37, kupp: 390, kn0: 900, knb: 1300, anlM: 270, duesen: .25 }, gaenge: [3.500, 2.176, 1.524, 1.156, .917, .771],
     saug: { rohr: [.353, .0445, .0397], haupt: [.50, .080, .076], schnorchel: [[.23, .087, .101], [.08, .090, .098]], plV: .00454, kaV: .0021, drossel: .075, ort: [2.02, .40, .60] }, block: [1.35, 0, .64],
@@ -121,7 +121,7 @@ export const MOTOREN = [
     anlagen: satz('Vier Kats, Mittel- und Endtöpfe, Klappen in den Endrohren.'), zeigX: [0, 1, 2, 3], klappe: true, auspuff: auto({ klappe: true, port: zylV(12, 1.60, .10, .20, .56), sammler: [[.72, -.40, .28], [.72, .40, .28]], lk: kabel(.44, .39, .35, .38, .34, .42, .43, .38, .34, .39, .35, .41), dk: [.0375, .0420], ds: .050, sekL: .30, D: .068, sammL: .16, heckX: -2.36, endY: [.56, .56, .46, .52], tunnel: -.02,
       krumm: [{ gruppen: [[[0, 1, 2], [3, 4, 5]], [[6, 7, 8], [9, 10, 11]]] }, { gruppen: [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]], mehr: .22 }] }) },
 
-  { id: 'w16', name: 'W16', kurz: '8,0 Liter, vier Turbos', art: 'auto', wagen: AUTOS.hyper, vorbild: 'Bugatti Veyron 16.4', soll: { M: [4000, 1250], P: [6000, 736] }, serie: { aufl: 2, druck: .82 },
+  { id: 'w16', direkt: 6, name: 'W16', kurz: '8,0 Liter, vier Turbos', art: 'auto', wagen: AUTOS.hyper, vorbild: 'Bugatti Veyron 16.4', soll: { M: [4000, 1250], P: [6000, 736] }, serie: { aufl: 2, druck: .82 },
     zyl: { n: 16, bohr: .086, hub: .086, pleuel: .150, verd: 8.3 }, seite: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1], ventile: { de: .0335, ne: 2, le: .0088, da: .028, na: 2, la: .0094, halbE: 126, halbA: 138, Ew: [122, 114, 108, 110], Aw: [134, 126, 118], Nw: [1000, 2400, 3600, 6200] },
     folgen: [{ name: 'Original', text: 'Alle 45 Grad ein Stoß, aber die Bänke wechseln sich ungleich ab. Daher das tiefe Grollen.', phi: reihe(16, [1, 14, 9, 4, 7, 12, 15, 6, 13, 8, 3, 16, 11, 2, 5, 10]) }, { name: 'Streng abwechselnd', text: 'Links, rechts, links, rechts: Jede Bank klingt wie ein glatter Achtzylinder.', phi: reihe(16, [1, 9, 6, 14, 3, 11, 8, 16, 4, 12, 7, 15, 2, 10, 5, 13]) }, { name: 'Paarweise', text: 'Immer zwei zugleich, links und rechts: ein Achtzylinder mit doppelter Wucht.', phi: reihe(16, [1, 9, 6, 14, 3, 11, 8, 16, 4, 12, 7, 15, 2, 10, 5, 13], [0, 0, 90, 90, 180, 180, 270, 270, 360, 360, 450, 450, 540, 540, 630, 630]) }],
     fein: { tu: 2.8 },
@@ -141,7 +141,7 @@ export const MOTOREN = [
     anlagen: satz('Kats und seitliche Töpfe, mittig zusammengeführt, Klappen in den Endrohren.'), zeigX: [0, 1, 2, 3], klappe: true, auspuff: auto({ heck: true, port: [[-1.42, .33, .36], [-1.53, .33, .36], [-1.64, .33, .36], [-1.44, -.33, .36], [-1.55, -.33, .36], [-1.66, -.33, .36]], sammler: [[-1.36, -.52, .25], [-1.36, .52, .25]], lk: kabel(.42, .38, .40, .41, .37, .39), dk: [.0430, .0475], sekL: .2, D: .062, sammL: .14, heckX: -2.22, topfY: .52, endY: [.11, .11, .13, .15], verbund: [0, 1], sideX: -1.55, sideE: -1.86,
       krumm: [{ gruppen: [[3, 4, 5], [0, 1, 2]] }, { gruppen: [[3, 4, 5], [0, 1, 2]], mehr: .24 }, { gruppen: [[0, 1, 2, 3, 4, 5]], lang: { 0: 1.25, 1: 1.25, 2: 1.25 } }] }) },
 
-  { id: 'r5', name: 'Fünfzylinder Turbo', kurz: '2,5 Liter, 7200/min', art: 'auto', wagen: AUTOS.kompakt, vorbild: 'Audi 2.5 TFSI', soll: { M: [4000, 480], P: [6500, 294] }, serie: { aufl: 2, druck: 1.35 },
+  { id: 'r5', direkt: 10, name: 'Fünfzylinder Turbo', kurz: '2,5 Liter, 7200/min', art: 'auto', wagen: AUTOS.kompakt, vorbild: 'Audi 2.5 TFSI', soll: { M: [4000, 480], P: [6500, 294] }, serie: { aufl: 2, druck: 1.35 },
     zyl: { n: 5, bohr: .0825, hub: .0928, pleuel: .144, verd: 10 }, seite: [0, 0, 0, 0, 0], ventile: { de: .03385, ne: 2, le: .0107, da: .028, na: 2, la: .0100, halbE: 128, halbA: 128, Ew: [122, 114, 108, 110], Aw: [120, 118, 116], Nw: [1100, 2800, 4000, 6800] },
     folgen: [{ name: '1-2-4-5-3', text: 'Alle 144 Grad ein Stoß, mal vom Nachbarn, mal von weiter weg. Der Wechsel macht den Quattro-Klang.', phi: reihe(5, [1, 2, 4, 5, 3]) }, { name: 'Ungleichmäßig', text: 'Wie ein V10, dem eine Bank fehlt: Abstände von 90 bis 180 Grad.', phi: reihe(5, [1, 2, 4, 5, 3], [0, 90, 270, 360, 540]) }],
     daten: { ...WERTE, J: .15, leer: 780, rot: 7200, ia: 4.06, rad: .325, masse: 1540, cw: .42, kupp: 640, kn0: 1000, knb: 1500, anlM: 250, haft: 10.5 }, gaenge: [3.56, 2.52, 1.68, 1.22, .95, .77],
@@ -172,7 +172,7 @@ export const MOTOREN = [
 
   { id: 'v2', name: 'Cruiser V2', kurz: '1870 cm³, 45 Grad, 5500/min', art: 'rad', wagen: RAEDER.cruiser, vorbild: 'Harley-Davidson 114', soll: { M: [3250, 155], P: [5020, 69] },
     zyl: { n: 2, bohr: .1020, hub: .1143, pleuel: .196, verd: 10.5 }, seite: [0, 1], ventile: { de: .0400, ne: 2, le: .01037, da: .0320, na: 2, la: .01136, halbE: 123, halbA: 112, Ew: [112, 96.7, 116, 116.1], Aw: [114, 124, 104], Nw: [800, 2200, 3000, 5000] },
-    folgen: [{ name: '45° ein Hubzapfen', text: 'Zwei Schläge kurz nacheinander, dann eine lange Pause: 315 und 405 Grad. Potato-potato.', phi: [0, 315] }, { name: '90° V', text: '270 und 450 Grad: der Herzschlag italienischer Zweizylinder.', phi: [0, 270] }, { name: 'Gleichmäßig', text: 'Alle 360 Grad, wie ein alter englischer Paralleltwin.', phi: [0, 360] }],
+    folgen: [{ name: '45° ein Hubzapfen', text: 'Zwei Schläge kurz nacheinander, dann eine lange Pause: 315 und 405 Grad. Potato-potato.', phi: [0, 315] }, { name: '90° V', winkel: 90, text: '270 und 450 Grad: der Herzschlag italienischer Zweizylinder.', phi: [0, 270] }, { name: 'Gleichmäßig', winkel: 0, text: 'Alle 360 Grad, wie ein alter englischer Paralleltwin.', phi: [0, 360] }],
     fein: { kl: 1.05, dk: .958, gut: .95 },
     daten: { ...WERTE, reib: .85, J: .20, leer: 850, rot: 5500, ia: 2.875, rad: .330, masse: 385, cw: .40, kupp: 260, kn0: 1100, knb: 1400, anlM: 330, anlN: 30, mech: 1.1, mode: .8, kabMotor: 0, offen: 1, kabine: 0, kettO: 17, kettA: .8, duesen: .15, haft: 7.5, brenn: 1.15 }, gaenge: [3.337, 2.313, 1.717, 1.391, 1.185, 1.0],
     saug: { rohr: [.187, .0452, .0432], haupt: [.09, .058, .056], schnorchel: [[.07, .075, .085]], plV: .00106, kaV: .0030, drossel: .055, ort: [.02, -.27, .66] }, block: [0, 0, .52], mik: { motor: [.0, .55, .80], saug: [.05, -.48, .72] },

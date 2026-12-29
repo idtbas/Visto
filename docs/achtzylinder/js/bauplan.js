@@ -1,8 +1,9 @@
 // Übersetzt einen Motor samt Auspuff in den Bauplan für den Rechenkern (kern/motor.c) und liefert dieselben Rohre für die Zeichnung.
 // Maße in Metern, Ursprung in Fahrzeugmitte am Boden, x nach vorn, y nach links, z nach oben
 export const KOPF = ('nz bohr hub pleuel verd de ne le da na la halbE halbA e0 e1 e2 e3 a0 a1 a2 n1 n2 n3 n4 J reib leer rot gaenge g1 g2 g3 g4 g5 g6 g7 ia rad masse luft kupp kn0 knb haft drossel einzel plV kaV anlM anlN brenn ' +
-  'zischV zischD blech mech mode kabMotor offen kabine kettO kettA duesen blR0 blR1 klR0 klR1 rohrL schn1 schn2 lad1 lad2 tu0 tu1 tu2 tu3 ta0 ta1 ta2 ta3 aufl tuV llV tuA rv jl nT kompV kompO achsV achsH glatt').split(' ');
-const KASTEN = KOPF.length, ORT = KASTEN + 6, ZYL = 112, ROHRE = ZYL + 80;
+  'zischV zischD blech mech mode kabMotor offen kabine kettO kettA duesen blR0 blR1 klR0 klR1 rohrL schn1 schn2 lad1 lad2 tu0 tu1 tu2 tu3 ta0 ta1 ta2 ta3 aufl tuV llV tuA rv jl nT kompV kompO achsV achsH glatt ' +
+  'ventM kolbM steuT fedN oktan klopfR zuendV qFakt unw1 unw2 schauf lagerT wgOffen bovArt als ladeArt getrA getrH schaltZ z1 z2 z3 z4 z5 z6 z7 achsZ reifA stollA stollN kavF griff griffQ quiA quiF radJ brArt brLoch brQ brF brM brKr kuppA blockD zweirad griffA').split(' ');
+const KASTEN = KOPF.length, ORT = KASTEN + 6, ZYL = 176, ROHRE = ZYL + 80;
 export const laenge = w => w.reduce((s, p, i) => i ? s + Math.hypot(...p.map((v, k) => v - w[i-1][k])) : 0, 0);
 
 export class Bau {
@@ -32,6 +33,21 @@ export class Bau {
     if (i > 4096 || alle.length > 72 || this.muend.length > 20) throw new Error('Bauplan zu groß'); return P.slice(0, i);
   }
 }
+// Werte für alles, was ein Motor nicht eigens festlegt
+const TEILWERTE = { ventM: 1, kolbM: 1, steuT: 0, fedN: 99999, oktan: 98, klopfR: 1, zuendV: 0, qFakt: 1, schauf: 6, lagerT: 0, wgOffen: 0, bovArt: 1, als: 0, ladeArt: 0, getrA: 1, getrH: 0, schaltZ: 1, z1: 13, z2: 18, z3: 23, z4: 27, z5: 31, z6: 34, z7: 37,
+  reifA: 1, stollA: .12, stollN: 68, quiA: .8, quiF: 880, brQ: .12, brKr: 9.5, kuppA: 0, blockD: 1 };
+// Freie Massenkräfte erster und zweiter Ordnung aus Kolbenmasse, Hubzapfen und Bankwinkel, in kg m (mal Winkelgeschwindigkeit zum Quadrat ergibt Newton). Gegengewichte nehmen die umlaufende Hälfte der ersten Ordnung weg
+export function unwucht(e, folge) {
+  const phi = folge.phi;
+  const z = e.zyl, r = z.hub/2, lam = r/z.pleuel, m = z.mKolben ?? 420*z.bohr**2.6*Math.min(1.25, Math.max(.45, (8250/e.daten.rot)**1.2)), tilt = folge.tilt || standardTilt(e, folge); let x1 = 0, y1 = 0, x1s = 0, y1s = 0, c2 = 0, s2 = 0, d2 = 0, t2 = 0;
+  phi.forEach((p, j) => { const a = p*Math.PI/180, t = tilt[j]*Math.PI/180; x1 += Math.cos(a)*Math.sin(t); x1s += Math.sin(a)*Math.sin(t); y1 += Math.cos(a)*Math.cos(t); y1s += Math.sin(a)*Math.cos(t); c2 += Math.cos(2*a)*Math.sin(t); s2 += Math.sin(2*a)*Math.sin(t); d2 += Math.cos(2*a)*Math.cos(t); t2 += Math.sin(2*a)*Math.cos(t); });
+  // erste Ordnung: rückwärts laufender Anteil bleibt, der vorwärts laufende steckt in den Gegengewichten
+  const rx = (y1 - x1s)/2, ry = (y1s + x1)/2, fr = Math.min(Math.hypot(rx, ry), Math.hypot((y1 + x1s)/2, (y1s - x1)/2)), aus = e.ausgleich ?? 0, k = m*r;
+  return { f1: k*fr*(aus ? .15 : 1), f2: k*lam*Math.hypot(Math.hypot(c2, s2), Math.hypot(d2, t2))*(aus ? .1 : 1), masse: m };
+}
+export const WINKEL = { v6: 90, v8: 90, v10: 90, v12: 60, w16: 90, boxer: 180, v2: 45 };
+export function standardTilt(e, folge = e.folgen[0]) { // Neigung jedes Zylinders zur Senkrechten in Grad, links positiv
+  const w = folge.winkel ?? e.winkel ?? WINKEL[e.id] ?? 0, zwei = e.seite.some(Boolean); return e.seite.map((s, j) => (zwei ? (s ? .5 : -.5)*w*(e.id === 'v2' ? -1 : 1) : 0) + (e.id === 'w16' ? j & 1 ? 7.5 : -7.5 : 0)); }
 const GUT = [1.006, .991, 1.012, .997, .988, 1.009, 1.001, .995, 1.004, .992, 1.010, .998, 1.007, .994, 1.003, .990]; // Streuung der Einspritzdüsen
 const DAEMPFUNG = [1, 1.3, 2.0, 3.2, 2.6, 4.5, 6]; // wie viel Ventilzischen eine Anlage übrig lässt: Serie, Sport, Rennen, offen, Sidepipes, Krümmer, Einzelrohre
 const GLATT = [1, .85, .7, .45, .6, .4, .4]; // wie stark der Endtopf steile Druckstöße verschmiert, gleiche Reihenfolge
@@ -41,21 +57,23 @@ export const wolle = (b, tiefe, wider, anteil) => anteil > .02 ? [tiefe, wider, 
 export function plane(e, S) {
   const b = new Bau(), z = e.zyl, n = z.n, V = Math.PI/4*z.bohr**2*z.hub*n, anl = e.anlagen[S.anlage] ? S.anlage : 0, A = e.anlagen[anl], aufl = A.einzel && S.aufl === 2 ? 0 : S.aufl || 0, // Einzelrohre führen an der Turbine vorbei
     folge = e.folgen[S.kurbel] || e.folgen[0];
-  const F = { kl: 1, dk: 1, gut: 1, tu: 1, ...e.fein }, o = { anl, kl: (S.kruemmer < .3 ? 1 : S.kruemmer)*F.kl, w: S.weite < .5 ? 1 : S.weite, wo: S.wolle, ka: S.kat, x: S.x, fae: A.einzel ? 9 : Math.min(S.faecher, e.kruemmer.length - 1), turbo: aufl === 2, e };
+  const F = { kl: 1, dk: 1, gut: 1, tu: 1, w: 1, ...e.fein }, o = { anl, kl: (S.kruemmer < .3 ? 1 : S.kruemmer)*F.kl, w: (S.weite < .5 ? 1 : S.weite)*F.w, wo: S.wolle, ka: S.kat, x: S.x, fae: A.einzel ? 9 : Math.min(S.faecher, e.kruemmer.length - 1), turbo: aufl === 2, e };
   const ort = e.auspuff(b, o), s = e.saug, d = e.daten; for (const r of b.kr) { r.d0 *= F.dk; r.d1 *= F.dk; }
   if (aufl === 2) (b.paare.length ? b.paare : b.strang).forEach((k, i) => { b.turbine[i] = [k[0], k[1]]; b.knoten = b.knoten.filter(q => !(q.length === 2 && q[0][0] === k[0] && q[1][0] === k[1])); });
   for (let k = 0; k < n; k++) b.sr.push(b.saug(s.rohr[0], s.rohr[1], s.rohr[2], 315, 2));
   const flussS = V*d.rot/(2.48e-3*7000), nE = Math.max(1, b.turbine.filter(Boolean).length), nT = n < 4 ? 1 : nE, f1 = flussS/nT, fE = nE > nT ? .85*f1 : f1; // unter vier Zylindern ein Lader mit getrennten Eingängen (Twinscroll): Jeder muss den ganzen Stoß eines Zylinders schlucken
-  if (aufl === 2) { const q = Math.sqrt(flussS); b.rohrL = b.saug(.42, .072*q, .066*q, 300, 1, [[.8, .05]]); b.lad1 = b.saug(.62, .048*q, .054*q, 330, 1, [[.4, .04]]); b.lad2 = b.saug(.55, .058*q, .064*q, 312, 1, [[.6, .04]]); }
+  if (aufl >= 2) { const q = Math.sqrt(flussS); b.rohrL = b.saug(.42, .072*q, .066*q, 300, 1, [[.8, .05]]); b.lad1 = b.saug(.62, .048*q, .054*q, 330, 1, [[.4, .04]]); b.lad2 = b.saug(.55, .058*q, .064*q, 312, 1, [[.6, .04]]); }
   else b.rohrL = b.saug(...s.haupt, 300, 1, [[.8, .05]]);
   b.schn = s.schnorchel.map(q => b.saug(...q, 296, 1, [[.5, .06]])); b.schn.forEach(q => b.mund(q, 2, 0));
   const lg = laenge2(b, ort) + b.kr[0].L, art = A.art ?? anl, zD = DAEMPFUNG[art]*(art < 3 || art === 4 ? Math.exp(-3.2*o.wo) : 1)*(o.ka === 1 ? 1 : o.ka === 2 ? 1.25 : 1.5)*(aufl === 2 ? .35 : 1);
-  const kopf = { ...d, ...z, ...e.ventile, gaenge: e.gaenge.length, luft: d.cw, plV: aufl ? Math.max(s.plV, V*1.3) : s.plV, kaV: s.kaV, einzel: s.einzel ? 1 : 0, drossel: s.drossel, zischV: Math.min(lg/560, .0104), zischD: zD, blech: art === 0 ? .7 : 1, glatt: GLATT[art]*(d.glatt ?? 1),
+  const rad2 = e.art === 'rad', U = unwucht(e, folge), kopf = { ...TEILWERTE, zweirad: rad2 ? 1 : 0, unw1: U.f1, unw2: U.f2, griff: d.haft*1.12, griffQ: Math.max(rad2 ? 12 : 12.4, d.haft*.9), griffA: rad2 ? 7.5 : ({ boxer: 1, v6: 1, eigen: 1 }[e.id] ? 6.4 : 10.2), radJ: rad2 ? .7 : 2.4, brM: rad2 ? 2 : 11, brLoch: rad2 ? 96 : 0, brArt: rad2 ? 1 : 0, brF: rad2 ? 4300 : 2750, kavF: 343/(2*Math.PI*d.rad*.86), achsZ: 13, ...d, ...z, ...e.ventile, gaenge: e.gaenge.length, luft: d.cw, plV: aufl ? Math.max(s.plV, V*1.3) : s.plV, kaV: s.kaV, einzel: s.einzel ? 1 : 0, drossel: s.drossel, zischV: Math.min(lg/560, .0104), zischD: zD, blech: art === 0 ? .7 : 1, glatt: GLATT[art]*(d.glatt ?? 1),
     aufl, tuV: 6e-4*fE, llV: aufl === 1 ? .0022*V/4.2e-3 : .0052*Math.max(.5, flussS), tuA: 5.4e-4*fE*F.tu, rv: .0275*Math.sqrt(f1), jl: 2.4e-5*f1**2.2*nT/nE, nT, kompV: 0, kompO: 13.6 };
   ['e', 'a', 'n'].forEach(k => (e.ventile[k.toUpperCase() + 'w'] || []).forEach((v, i) => { kopf[k + (k === 'n' ? i + 1 : i)] = v; })); for (let i = 0; i < 7; i++) kopf['g' + (i + 1)] = e.gaenge[Math.min(i, e.gaenge.length - 1)];
+  kopf.oktan += e.direkt || 0; // Direkt eingespritzter Kraftstoff verdampft erst im Zylinder und kühlt ihn
+  if (aufl === 3) Object.assign(kopf, { rv: .052*Math.sqrt(flussS), jl: 1e-3, nT: 1, kompO: 7.6 }); e.lader?.(kopf, aufl);
   const zyl = Array.from({ length: n }, (_, j) => ({ phi: folge.phi[j], gut: GUT[j]*F.gut, strang: Math.max(0, b.strang.findIndex((_, i) => o.gruppen?.[i]?.flat(3).includes(j))) }));
   if (A.einzel) zyl.forEach((q, j) => { q.strang = e.seite[j]; });
   const [r, l = r] = ort.muendung, [sr, sl = sr] = ort.strahl;
-  return { plan: b.zahlen(kopf, zyl, { kasten: e.wagen.kasten, quellen: [r, l, s.ort, e.block], strahl: [sr, sl], achsen: e.wagen.achsen }), rohre: b.abgas.map(q => ({ w: q.w, d: q.d, l: q.l ?? true })), ort: [r, l], strahl: [sr, sl], phi: zyl.map(q => q.phi), hub: z.hub, V, zwei: b.strang.filter(Boolean).length > 1 };
+  return { kopf, folge, aufl, plan: b.zahlen(kopf, zyl, { kasten: e.wagen.kasten, quellen: [r, l, s.ort, e.block], strahl: [sr, sl], achsen: e.wagen.achsen }), rohre: b.abgas.map(q => ({ w: q.w, d: q.d, l: q.l ?? true })), ort: [r, l], strahl: [sr, sl], phi: zyl.map(q => q.phi), hub: z.hub, V, zwei: b.strang.filter(Boolean).length > 1 };
 }
 const laenge2 = (b, ort) => ort.lg ?? (b.strang[0] ? b.strang[0].reduce((s, r) => s + r.L, 0) : 0);
