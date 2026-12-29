@@ -24,6 +24,7 @@
     </div>
     <div id="werkleiste"><div class="wahl" id="huelle" role="group" aria-label="Gehäuse"></div><label id="zerlegenR"><span>Zerlegen</span><input type="range" id="zerlegen" min="0" max="1" step=".01" value="0"></label><div class="wahl" id="zeit3" role="group" aria-label="Zeitlupe für Bild und Ton"></div></div>
     <p id="lage" aria-live="polite"></p>
+    <div id="meldung" role="status" hidden></div><div id="schild" role="status" hidden></div><p id="brandText" hidden></p>
     <div id="garage" role="group" aria-label="Motor aussuchen" hidden></div>
   </section>
 
@@ -45,6 +46,8 @@
           <label class="regler" id="wolleK"><span>Dämmwolle in den Dämpfern <output></output></span><input type="range" id="wolle" min="0" max=".6" step=".01"></label>
           <label class="schalter" id="xK"><input type="checkbox" id="x"> X-Verbindung zwischen den Strängen</label>
         </div>
+        <div id="g-stoffe" hidden></div>
+        <div id="g-alle" hidden></div>
         <div id="teile"></div>
         <div id="g-zuend"><h3>Zündkerzen</h3><div id="kerzen" role="group" aria-label="Zündkerzen"><canvas id="zyl" aria-hidden="true"></canvas></div><p>Antippen klemmt eine Kerze ab. In Zeitlupe siehst du jeden Takt.</p></div>
       </div>
@@ -100,7 +103,7 @@
     </div>
     <div id="oWahl" hidden><div class="wahl" id="szenen"></div><p>Deine Datei, unverändert. Tippe in die Kurve, um zu springen.</p></div>
     <div id="uhr">
-      <div id="n"><b>0</b><span>/min</span></div>
+      <div id="n"><b>0</b><span>/min</span></div><div id="lampen"></div>
       <div class="band" id="nBand"><i></i></div>
       <div id="neben"><span id="v"></span><span id="moment"></span><span id="lade"></span></div>
     </div>

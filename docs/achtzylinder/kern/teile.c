@@ -15,7 +15,7 @@ static const f belagMu[5] = { 1, .97f, .82f, .55f, .68f };           // Asphalt,
 // Klopfen: Das letzte unverbrannte Gemisch wird verdichtet und aufgeheizt. Nach Livengood und Wu zündet es von selbst, sobald die Summe dt/tau eins erreicht; tau nach Douaud und Eyzat aus Druck, Temperatur und Oktanzahl
 static void klopfen(Zyl *z, int j, f th, f dts) {
   if (z->wb <= 0 && th < 0) { z->Tu = z->T; z->pu = z->p; }
-  const f Tu = z->wb > 0 ? z->Tu*hoch(maxi(z->p/z->pu, .2f), .2424f) : z->T, pa = z->p/P0; if (Tu < 560) return;
+  const f Tu = (z->wb > 0 ? z->Tu*hoch(maxi(z->p/z->pu, .2f), .2424f) : z->T)*hitzeT, pa = z->p/P0; if (Tu < 560) return;
   z->ki += dts*1000/(17.68f*KLOPF_*hoch(K(OKTAN)*.01f, 3.402f)*hoch(pa, -1.7f)*ex(3800/Tu));
   if (z->ki > 1 && !z->kl && z->wb > .02f && z->wb < .88f) { f s = 1 - z->wb; z->kl = 1; klopfN += 1; klopfJ = maxi(klopfJ, s); klX_[j] += s*mini(z->p*1e-5f, 160)*(1 + .5f*zufall()); if (K(KLOPFR) > .5f) z->kv = mini(z->kv + 2.5f, 16); }
 }
