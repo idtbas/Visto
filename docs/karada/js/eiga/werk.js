@@ -62,7 +62,7 @@ export class Werk {
   }
   async lade(film, melde) { if (this.film !== film) { const weg = this.film?.id !== film.id; this.film = film; if (weg) { for (const d of this.da.values()) d.weg(); this.da.clear(); this.halt.width = 0; } } const L = film.cast.filter((c) => film.sz.some((s) => s.rollen.some((r) => r.w === c.id))); let n = 0; for (const c of L) { await this.figur(c); melde?.(++n / L.length); } for (const [k, d] of this.da) if (!film.cast.some((c) => c.id === k)) { d.weg(); this.da.delete(k); } }
   /** Szene i zeigen. Alles, was noch fehlt, wird vorher geladen */
-  async szene(i, t = 0) { const f = this.film; this.i = cl(i, 0, f.sz.length - 1); const sz = this.sz; for (const r of sz.rollen) { const c = f.cast.find((q) => q.id === r.w); if (c && (!this.da.has(c.id) || !this.da.get(c.id).sicht)) await this.figur(c); } this.ort(); this.frisch(); this.t = cl(t, 0, sz.d); this.sprung = true; }
+  async szene(i, t = 0) { const f = this.film; this.i = cl(i, 0, f.sz.length - 1); const sz = this.sz; for (const r of sz.rollen) { const c = f.cast.find((q) => q.id === r.w); if (c && (!this.da.has(c.id) || !this.da.get(c.id).sicht)) await this.figur(c); } this.ort(); this.frisch(); this.t = cl(t, 0, sz.d); this.sprung = true; for (const d of this.da.values()) d.fx?.ruhe(); }
   /** Szene ohne Warten wechseln (alles schon geladen), fuer die Vorfuehrung */
   gleich(i, t = 0) { this.i = i; this.ort(); this.frisch(); this.t = t; this.sprung = true; }
   ort() { const sz = this.sz; this.B.kulisse(sz.set); this.B.umgebung(sz); this.B.wetter.nb = 1e9; if (this.B.set.zug) { this.B.set.zugT = 26 + 1.86 - (sz.zug ?? 3.9); this.B.set.zugH = sz.halt || null; } }
