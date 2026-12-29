@@ -1,7 +1,7 @@
 // Übersetzt einen Motor samt Auspuff in den Bauplan für den Rechenkern (kern/motor.c) und liefert dieselben Rohre für die Zeichnung.
 // Maße in Metern, Ursprung in Fahrzeugmitte am Boden, x nach vorn, y nach links, z nach oben
 export const KOPF = ('nz bohr hub pleuel verd de ne le da na la halbE halbA e0 e1 e2 e3 a0 a1 a2 n1 n2 n3 n4 J reib leer rot gaenge g1 g2 g3 g4 g5 g6 ia rad masse luft kupp kn0 knb haft drossel einzel plV kaV anlM anlN brenn ' +
-  'zischV zischD blech mech mode kabMotor offen kabine kettO kettA duesen blR0 blR1 klR0 klR1 rohrL schn1 schn2 lad1 lad2 tu0 tu1 ta0 ta1 aufl tuV llV tuA rv jl nT kompV kompO').split(' ');
+  'zischV zischD blech mech mode kabMotor offen kabine kettO kettA duesen blR0 blR1 klR0 klR1 rohrL schn1 schn2 lad1 lad2 tu0 tu1 ta0 ta1 aufl tuV llV tuA rv jl nT kompV kompO achsV achsH').split(' ');
 const KASTEN = KOPF.length, ORT = KASTEN + 6, ZYL = 112, ROHRE = ZYL + 60;
 export const laenge = w => w.reduce((s, p, i) => i ? s + Math.hypot(...p.map((v, k) => v - w[i-1][k])) : 0, 0);
 
@@ -22,7 +22,7 @@ export class Bau {
   zahlen(kopf, zyl, orte) {
     const alle = [...this.abgas, ...this.saugrohre], nr = r => r ? alle.indexOf(r) : -1, P = new Float32Array(4096);
     const k = { ...kopf, nz: zyl.length, blR0: nr(this.blech[0]), blR1: nr(this.blech[1]), klR0: nr(this.klappen[0]), klR1: nr(this.klappen[1]), rohrL: nr(this.rohrL), schn1: nr(this.schn[0]), schn2: nr(this.schn[1]), lad1: nr(this.lad1), lad2: nr(this.lad2),
-      tu0: nr(this.turbine[0]?.[0]), tu1: nr(this.turbine[1]?.[0]), ta0: nr(this.turbine[0]?.[1]), ta1: nr(this.turbine[1]?.[1]) };
+      tu0: nr(this.turbine[0]?.[0]), tu1: nr(this.turbine[1]?.[0]), ta0: nr(this.turbine[0]?.[1]), ta1: nr(this.turbine[1]?.[1]), achsV: orte.achsen[0], achsH: orte.achsen[1] };
     KOPF.forEach((n, i) => { if (!Number.isFinite(k[n])) throw new Error('Bauplan ohne ' + n); P[i] = k[n]; });
     P.set(orte.kasten, KASTEN); orte.quellen.forEach((q, i) => q.forEach((v, a) => { P[ORT + 4*a + i] = v; })); orte.strahl.forEach((q, b) => P.set(q, ORT + 12 + 3*b));
     zyl.forEach((z, j) => P.set([z.phi, z.strang, z.gut, nr(this.kr[j]), nr(this.sr[j])], ZYL + 5*j));
@@ -55,6 +55,6 @@ export function plane(e, S) {
   const zyl = Array.from({ length: n }, (_, j) => ({ phi: folge.phi[j], gut: GUT[j]*F.gut, strang: Math.max(0, b.strang.findIndex((_, i) => o.gruppen?.[i]?.flat(3).includes(j))) }));
   if (A.einzel) zyl.forEach((q, j) => { q.strang = e.seite[j]; });
   const [r, l = r] = ort.muendung, [sr, sl = sr] = ort.strahl;
-  return { plan: b.zahlen(kopf, zyl, { kasten: e.wagen.kasten, quellen: [r, l, s.ort, e.block], strahl: [sr, sl] }), rohre: b.abgas.map(q => ({ w: q.w, d: q.d, l: q.l ?? true })), ort: [r, l], strahl: [sr, sl], phi: zyl.map(q => q.phi), hub: z.hub, V, zwei: b.strang.filter(Boolean).length > 1 };
+  return { plan: b.zahlen(kopf, zyl, { kasten: e.wagen.kasten, quellen: [r, l, s.ort, e.block], strahl: [sr, sl], achsen: e.wagen.achsen }), rohre: b.abgas.map(q => ({ w: q.w, d: q.d, l: q.l ?? true })), ort: [r, l], strahl: [sr, sl], phi: zyl.map(q => q.phi), hub: z.hub, V, zwei: b.strang.filter(Boolean).length > 1 };
 }
 const laenge2 = (b, ort) => ort.lg ?? (b.strang[0] ? b.strang[0].reduce((s, r) => s + r.L, 0) : 0);

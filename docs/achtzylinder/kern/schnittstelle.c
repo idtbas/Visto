@@ -15,7 +15,7 @@ EXPORT(rechne) int rechne_(int n) { // höchstens 128 Abtastwerte
     for (int q = 0; q < 4; q++) zl[q] = zr2[q] = 0; for (int q = 0; q < NM; q++) mo1[q] = mo2[q] = 0; for (int q = 0; q < 6*NQ + 2; q++) for (int o = 0; o < 2; o++) { weg[q].z[o] = 0; for (int i = 0; i < 64; i++) weg[q].alt[o][i] = 0; }
     for (int o = 0; o < 2; o++) { kx[o] = kg[o] = res1[o] = res2[o] = 0; for (int i = 0; i < 4; i++) hpA[o][i] = 0; for (int i = 0; i < 8; i++) aw[o][i] = 0; for (int i = 0; i < 3; i++) wiA[o][i] = 0; } for (int i = 0; i < 8; i++) kaLP[i] = 0; kabineStart();
     stillen();
-    pegel = 1; spl = 0; mechA = 0; info[31] += 1; info[19] = om*30/PI; for (int i = 0; i < 2*n; i++) aus[i] = 0; }
+    rein.an = 0; rein.h = 1; rein.m = rein.r = .01f; for (int o = 0; o < 2; o++) { rein.t[o] = rein.b[o] = rein.w[o] = 0; for (int i = 0; i < 512; i++) rein.v[o][i] = 0; } pegel = 1; spl = 0; mechA = 0; info[31] += 1; info[19] = om*30/PI; for (int i = 0; i < 2*n; i++) aus[i] = 0; }
   info[0] = om*30/PI; info[1] = theta; info[2] = gang; info[3] = tempo; info[4] = lastM; info[5] = plP; info[6] = hatGas; info[7] = klappe; info[8] = schub; 
   info[11] = pegel; info[12] = kupp; info[13] = restgas; info[14] = fuell; info[15] = kaltT; info[16] = autoX; info[32] = 10*ln(maxi(spl, 1e-12f)/4e-10f)/2.302585f; info[33] = 20*ln(maxi(spitze, 1e-6f)/2.8284e-5f)/2.302585f; info[34] = uebKap; info[35] = uebDig; info[36] = innen; info[37] = strahl[0] + strahl[1]; info[38] = flamme[0]; info[39] = flamme[1]; info[40] = uS[0]; info[41] = uS[1]; for (int j = 0; j < 8 && j < nz; j++) info[20 + j] = Z[j].p; info[28] = nZ; info[29] = anlasser; info[30] = schaltT; mehrInfo();
   return nZ;

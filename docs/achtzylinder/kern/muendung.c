@@ -1,6 +1,6 @@
 // ---------- Mündungen: Abstrahlung nach dem Strahler am offenen Rohrende (Reihe aus Masse und Strahlungswiderstand) ----------
 typedef struct { int ro, re, seite; f iL, uv, aus; } Mund;   // aus: Ausdehnung durch Flammen vor dem Rohr
-static Mund M[20]; static int nM; static f uS[2], aS[2], flamme[2]; // Mündungen; je Seite Geschwindigkeit, Fläche, Flamme
+static Mund M[20]; static int nM; static f uS[2], aS[2], nMs[2], flamme[2]; // Mündungen; je Seite Geschwindigkeit, Fläche, Flamme
 static f quelle[4];                // dQ/dt links, rechts, Ansaugung; Zwischensumme je Teilschritt
 INL f mund(Mund *q) {
   Ende E = ende(q->ro, q->re); const f zr = 1.5f*1.2f*343, z = E.r*E.c, a = wurzel(E.A/PI);

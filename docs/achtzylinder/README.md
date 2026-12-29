@@ -29,14 +29,19 @@ Schrittweite je nach Gerät 1/48000 s bis 1/192000 s.
 | Aufladung | Schraubenkompressor mit Umluftklappe; Turbolader mit Wastegate, Kennfeld samt Pumpgrenze, Ladeluftkühler und Abblasventil | `kern/lader.c` |
 | Antrieb | Steuergerät mit Leerlaufregler, Kupplung, 6 Gänge, Fahrwiderstände, Fahrer für den Rundkurs | `kern/motor.c` |
 | Rohröffnungen | Abstrahlung, Beugung, Strahlrauschen | `kern/muendung.c` |
-| Hören | Laufzeit und Dopplereffekt, Boden, Häuserschlucht, Tunnel, Tiefgarage, Innenraum, Kunstkopf mit gemessenen Ohrkurven, Mikrofonarten mit Übersteuern | `kern/hoeren.c`, `kern/ohr.h` |
+| Nebengeräusche | Relais, Benzinpumpe, Anlasser, Sekundärluftpumpe, Lichtmaschine, Lüfter, Getriebe, Reifen, Fahrtwind, Knistern beim Abkühlen; kalte Rohre klingen anders als heiße | `kern/neben.c` |
+| Hören | Sieben Schallquellen mit Laufzeit und Dopplereffekt, Richtwirkung der Endrohre, schwankende Luft, Boden, Häuserschlucht, Tunnel, Tiefgarage, Innenraum, Kunstkopf mit gemessenen Ohrkurven, Mikrofonarten mit Übersteuern | `kern/hoeren.c`, `kern/ohr.h` |
+
+### Das Mikrofon, das nie übersteuert
+
+Zwei Ohren wie beim Kunstkopf, aber ohne Kapsel und ohne Anschlag. Die Lautstärke folgt der gemessenen Lautheit, zehn Dezibel mehr am Motor sind drei bis vier mehr im Kopfhörer. Einzelne Spitzen sieht der Regler 8 ms vorher und nimmt sie sanft zurück, die Wellenform bleibt dabei erhalten (gemessen unter 0,2 % Abweichung hinter dem Wagen, unter 1 % am offenen Rohr). Weil Bass bei leisem Hören schwächer wirkt (ISO 226), wird er mit steigendem Originalpegel etwas angehoben.
 
 `js/bauplan.js` übersetzt einen Motor in Rohre, Knoten und Öffnungen für den Kern. Oberfläche: `js/app.js`, Zeichnung `js/bild.js`, `js/wagen.js` und `js/zylinder.js`, Strecke `js/strecke.js`, Motororgel `js/orgel.js`, Tonausgabe `js/klang.js` und `js/werk.js` (AudioWorklet). `js/kern.js` ist der übersetzte Rechenkern, erzeugt mit `sh kern/bau.sh` (clang und wasm-ld).
 
 ## Was belegt ist und was nicht
 
 - **Veröffentlicht:** Hubraum, Bohrung, Hub, Verdichtung, Zylinderwinkel, Zündfolge, Drehmoment, Leistung und Höchstdrehzahl der Vorbilder.
-- **Angenommen:** Rohrlängen und Durchmesser, Steuerzeiten, Dämpferfüllung, Laderkennfeld, Schwungmassen und der Körperschall des Blocks. Sie liegen in üblicher Größe, sind aber an keinem Fahrzeug gemessen. Steuerzeiten, Rohrmaße und Reibung wurden so abgestimmt, dass die Drehmomentkurve zum Vorbild passt.
+- **Angenommen:** Rohrlängen und Durchmesser, Steuerzeiten, Dämpferfüllung, Laderkennfeld, Schwungmassen, der Körperschall des Blocks und die Pegel der Nebengeräusche. Sie liegen in üblicher Größe, sind aber an keinem Fahrzeug gemessen. Steuerzeiten, Rohrmaße und Reibung wurden so abgestimmt, dass die Drehmomentkurve zum Vorbild passt.
 - **Eigenbau:** Steuerzeiten, Ventile und Rohre folgen aus Faustregeln.
 - **Abgleich:** Geprüft wurden Drehmoment, Leistung, Leerlauf, Fahrleistungen, Pegel und Spektren. Ein Vergleich mit Aufnahmen echter Fahrzeuge fehlt.
 
@@ -62,4 +67,5 @@ node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: 
 - Superbike: [BMW Motorrad, S 1000 RR](https://www.bmw-motorrad.co.uk/en/models/sport/s1000rr/technicaldata.html)
 - Cruiser: [Milwaukee-Eight](https://www.wikipedia.org/wiki/Harley-Davidson_Milwaukee-Eight_engine)
 - Zündfolgen: [Firing order](https://en.wikipedia.org/wiki/Firing_order)
+- Reifen: Rollgeräuschformel aus CNOSSOS-EU, Fahrzeugklasse 1, aus dem Gedächtnis übernommen und nicht nachgeschlagen
 - Ohrkurven: KEMAR-Messungen von Bill Gardner und Keith Martin, MIT Media Lab, 1994

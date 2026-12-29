@@ -70,7 +70,7 @@ export class Bild {
     const { c, f, S } = this, r = Math.max(11, .0875*this.s), a = -S.dreh*Math.PI/180; c.save();
     if (oben) { const [gx, gy] = this.griff(); c.strokeStyle = f.mik; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + Math.cos(a)*r, y + Math.sin(a)*r); c.lineTo(gx, gy); c.stroke(); c.beginPath(); c.arc(gx, gy, 8, 0, 7); c.fillStyle = f.flaeche; c.fill(); c.stroke(); }
     c.translate(x, y); c.fillStyle = f.mik; c.strokeStyle = f.flaeche; c.lineWidth = 2; if (oben) c.rotate(a);
-    if (S.typ === 0) { c.beginPath(); if (oben) { c.moveTo(r*.93, -r*.28); c.lineTo(r*1.28, 0); c.lineTo(r*.93, r*.28); } c.arc(0, 0, r, .3, 6.0); c.closePath(); c.fill(); c.stroke(); if (oben) for (const s of [1, -1]) { c.beginPath(); c.ellipse(-r*.05, s*r*1.05, r*.26, r*.17, 0, 0, 7); c.fill(); } }
+    if (S.typ === 0 || S.typ === 3) { c.beginPath(); if (oben) { c.moveTo(r*.93, -r*.28); c.lineTo(r*1.28, 0); c.lineTo(r*.93, r*.28); } c.arc(0, 0, r, .3, 6.0); c.closePath(); c.fill(); c.stroke(); if (oben) for (const s of [1, -1]) { c.beginPath(); c.ellipse(-r*.05, s*r*1.05, r*.26, r*.17, 0, 0, 7); c.fill(); } }
     else if (S.typ === 1) { for (const s of oben ? [1, -1] : [1]) { c.save(); c.translate(0, s*r*(oben ? .75 : 0)); c.rotate(oben ? s*.96 : 0); c.beginPath(); c.roundRect(-r*1.3, -r*.33, r*1.9, r*.66, r*.3); c.fill(); c.stroke(); c.restore(); } }
     else { c.beginPath(); oben ? c.roundRect(-r*.35, -r*.95, r*.7, r*1.9, 3) : c.roundRect(-r*.35, -r*.8, r*.7, r*1.6, 3); c.fill(); c.stroke(); }
     c.restore();
