@@ -6,3 +6,6 @@ dist
 # test recordings are rebuilt by tools/make-testset.ts and tools/make-realset.py; only notes and manifests are kept
 tests/audio/**/*.mp3
 tests/audio/**/*.wav
+
+# Tondateien des Nutzers für den Umschalter "Original", liegen nur im Artefakt
+docs/achtzylinder/ton/

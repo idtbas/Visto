@@ -5,6 +5,7 @@ import { plane } from './bauplan.js';
 import { bahn, ORTE, MEILE } from './strecke.js';
 import { zylinderBild } from './zylinder.js';
 import { Orgel, LIEDER } from './orgel.js';
+import { Original, ORIGINALE } from './original.js';
 const $ = id => document.getElementById(id), zahl = (x, n = 0) => (+x).toFixed(n).replace('.', ',').replace('-', '−'), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
 const motor = () => S.motor === 'eigen' ? eigenbau(S.bau) : MOTOREN.find(m => m.id === S.motor);
 // Einstellungen, die zu einem Motor gehören
@@ -13,13 +14,17 @@ const KERNW = { gas: 0, bremse: 0, an: 0, modus: 0, gang: 0, ort: 0, raum: 0, ze
 let alt = {}; try { alt = JSON.parse(localStorage.getItem('achtzylinder')) || {}; } catch {}
 const hot = await Promise.race([new Promise(f => window.claude?.hot?.ready ? window.claude.hot.ready(f) : f(window.claude?.hot?.data)), new Promise(f => setTimeout(f, 1200))]) || {};
 const FASSUNG = 5, gilt = x => x?.fassung === FASSUNG ? x : {}; // ältere gemerkte Einstellungen passen nicht zum neuen Kern
-const S = Object.assign({ ...KERNW, motor: 'v8', je: {}, bau: { ...EIGEN }, best: {}, zoom: 'wagen', reiter: 'mikro', fein: -1 }, gilt(alt), gilt(hot.S), { fassung: FASSUNG }, { gas: 0, bremse: 0, an: 0, zeit: 1, orgel: 0 });
+const S = Object.assign({ ...KERNW, motor: 'v8', je: {}, bau: { ...EIGEN }, best: {}, zoom: 'wagen', reiter: 'mikro', fein: -1, quelle: 'original', szene: 0 }, gilt(alt), gilt(hot.S), { fassung: FASSUNG }, { gas: 0, bremse: 0, an: 0, zeit: 1, orgel: 0 });
 if (S.bahn) Object.assign(S, { bahn: 0, strasse: 0, mx: -4.3, my: .4, mz: 1.15, dreh: 0 });
 const merke = () => { try { localStorage.setItem('achtzylinder', JSON.stringify(S)); } catch {} }; window.claude?.hot?.snapshot?.(() => ({ S }));
 let e = motor(), P = plane(e, S);
 const paket = () => ({ id: S.motor === 'eigen' ? 'eigen' + e.zyl.n : S.motor, plan: P.plan, bahn: bahn(e.art === 'rad' ? 1.22 : 1.12), n: e.daten.rot });
 const klang = new Klang(Object.fromEntries(Object.keys(KERNW).map(k => [k, S[k]])), paket(), () => { P = plane(e, S); return paket(); }), bild = new Bild($('bild'), S, e, P); klang.fein = S.fein; window.__v8 = { S, klang, bild, get P() { return P; }, get e() { return e; }, get info() { return info; } };
 function setze(neu) { Object.assign(S, neu); const vor = P; klang.setze(Object.fromEntries(Object.entries(neu).filter(([k]) => k in KERNW || k === 'bau'))); if (P !== vor && !laeuft) bild.baue(e, P); bild.neu = true; zeige(); merke(); }
+
+// ---------- Originale ----------
+const szenen = () => ORIGINALE[S.motor], original = () => S.quelle === 'original' && !!szenen(), datei = new Original($('oWelle'), () => zeige());
+function quelle(q) { if (q === S.quelle && (q === 'simulation' || szenen())) return; if (q === 'original') { orgelAus(); lauf = null; tritt('gas', 0); tritt('bremse', 0); if (!szenen()) { S.quelle = q; tausche('v8'); return; } if (laeuft) { setze({ an: 0 }); klang.schlafen(true); } } else { datei.halt(); if (laeuft) klang.schlafen(false); } setze({ quelle: q }); }
 
 // ---------- Auswahlen ----------
 const QUER = [[-15, 15], [-9.3, 9.3], [-4.4, 4.4], [-12, 6.8]];
@@ -37,6 +42,8 @@ const amEnde = (v, d) => { const nah = [1, 2].find(i => gleich(PLAETZE[i][1]()))
 const mitfahren = () => ({ ...PLAETZE[0][1](), strasse: 0 }), kurs = () => S.modus === 1 && S.bahn;
 const stellen = (p, z) => { klang.springe(p); setze({ ...p, zoom: z }); };
 const zeigen = [
+  wahl('quelle', ['Original', 'Simulation'], ['original', 'simulation'], quelle, q => (original() ? 'original' : 'simulation') === q),
+  wahl('szenen', () => (szenen() || []).map(s => s[0]), () => zahlen(szenen()?.length || 0), i => setze({ szene: i }), i => S.szene === i),
   einfach('zoom', 'zoom', () => ['Nah', S.motor === 'eigen' || e.art !== 'rad' ? 'Wagen' : 'Bike', kurs() && S.strasse ? 'Strecke' : 'Weit'], ['nah', 'wagen', 'weit']),
   wahl('plaetze', PLAETZE.map(p => p[0]), PLAETZE, ([, p, z]) => { p = p(); const neu = { strasse: 0, ...p, ...(p.strasse ? { bahn: 0 } : {}), ...(p.strasse && S.raum === 2 ? { my: -3 } : p.strasse && S.raum === 3 ? { raum: 0 } : {}) }; klang.springe(neu, p.strasse && !(S.strasse && !S.bahn) ? [[6, -45], [2, 14], [4, 2]] : []); setze({ zoom: z, ...neu }); }, p => !(S.bahn && S.strasse) && gleich(p[1]())),
   einfach('typ', 'typ', ['Kunstkopf', 'Übersteuert nie', 'Studiomikrofone', 'Handy'], [0, 3, 1, 2]), einfach('auto', 'auto', ['Automatisch', 'Von Hand'], [1, 0]),
@@ -68,7 +75,7 @@ const garage = auf => { if (auf) karten(); $('garage').hidden = !auf; $('motorwa
 $('motorwahl').onclick = () => garage($('garage').hidden); $('garage').onclick = ev => { const id = ev.target.closest('button')?.dataset.id; if (id) { garage(false); tausche(id); } else garage(false); }; addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('garage').hidden) { garage(false); $('motorwahl').focus(); } });
 async function tausche(id) { // anderer Motor samt Fahrzeug; jeder behält seine Einstellungen
   if (id === S.motor) return; const platz = PLAETZE.findIndex(p => gleich(p[1]())); orgelAus(); lauf = null;
-  S.je[S.motor] = Object.fromEntries(Object.keys(serie(e)).map(k => [k, S[k]])); S.motor = id; e = motor(); Object.assign(S, serie(e), S.je[id], { gang: 0 }); if (id === 'eigen') S.reiter = 'motor'; await einbauen(platz);
+  S.je[S.motor] = Object.fromEntries(Object.keys(serie(e)).map(k => [k, S[k]])); S.motor = id; e = motor(); Object.assign(S, serie(e), S.je[id], { gang: 0, szene: 0 }); if (id === 'eigen') S.reiter = 'motor'; if (original()) S.an = 0; if (laeuft) klang.schlafen(original()); await einbauen(platz);
 }
 const bauen = q => { S.bau = { ...S.bau, ...q }; const war = e.daten.rot; e = motor(); if (S.grenze === war || S.grenze > e.daten.rot*1.04) S.grenze = e.daten.rot; S.pruefN = Math.min(S.pruefN, e.daten.rot*.95); S.kerzen &= (1 << e.zyl.n) - 1; einbauen(PLAETZE.findIndex(p => gleich(p[1]()))); };
 async function einbauen(platz) {
@@ -94,7 +101,7 @@ for (const x of ['pointerup', 'pointercancel']) cv.addEventListener(x, ev => { i
 cv.addEventListener('keydown', ev => { const s = (ev.altKey ? .01 : .1)*(kurs() && S.strasse ? 20 : 1), r = { ArrowLeft: { mx: S.mx - s }, ArrowRight: { mx: S.mx + s }, ArrowUp: ev.shiftKey ? { mz: S.mz + s } : { my: S.my + s }, ArrowDown: ev.shiftKey ? { mz: S.mz - s } : { my: S.my - s } }[ev.key]; if (r) { ev.preventDefault(); mikro(r); } });
 
 // ---------- Pedale ----------
-const fuss = (k, v) => { if (lauf && !lauf.eigen) { lauf = null; } if (S.fahrer && kurs() === 1 && v > 0) setze({ fahrer: 0 }); tritt(k, v); }; // wer selbst aufs Pedal tritt, übernimmt
+const fuss = (k, v) => { if (original()) return; if (lauf && !lauf.eigen) { lauf = null; } if (S.fahrer && kurs() === 1 && v > 0) setze({ fahrer: 0 }); tritt(k, v); }; // wer selbst aufs Pedal tritt, übernimmt
 for (const k of ['gas', 'bremse']) { const el = $(k); let id = null; const auf = y => { const b = el.getBoundingClientRect(); fuss(k, klemm((b.bottom - y)/b.height*1.12, .04, 1)); };
   el.addEventListener('pointerdown', ev => { id = ev.pointerId; el.setPointerCapture(id); auf(ev.clientY); }); el.addEventListener('pointermove', ev => { if (ev.pointerId === id) auf(ev.clientY); });
   for (const x of ['pointerup', 'pointercancel']) el.addEventListener(x, ev => { if (ev.pointerId !== id) return; id = null; if (!(k === 'gas' && $('halten').checked)) tritt(k, 0); }); }
@@ -106,11 +113,11 @@ const taste = { ' ': 'gas', w: 'gas', s: 'bremse' }; for (const [art, v] of [['k
 let laeuft = false, info = null, letzte = 0, lauf = null;
 async function starten() { if (laeuft) return; $('stand').textContent = 'Rohre werden gefüllt …'; try { await klang.an(); laeuft = true; } catch (f) { $('stand').textContent = 'Der Ton ließ sich nicht starten: ' + f.message; throw f; } }
 async function anwerfen() { const kalt = !S.an || !(info?.[0] > e.daten.leer*.6); try { await starten(); } catch { return false; } if (kalt) { klang.direkt([[1, e.daten.leer*1.2], [3, 0], [5, 0]]); setze({ an: 1 }); } return true; } // läuft er noch nicht, sofort warm starten
-$('start').onclick = async () => { const an = S.an ? 0 : 1; orgelAus(); lauf = null; try { await starten(); } catch { return; } setze({ an }); };
+$('start').onclick = async () => { if (original()) { datei.laeuft ? datei.halt() : datei.spiele(); return; } const an = S.an ? 0 : 1; orgelAus(); lauf = null; try { await starten(); } catch { return; } setze({ an }); };
 klang.beiFehler = t => { $('stand').textContent = t + ' Bitte die Seite neu laden.'; };
 klang.beiRohren = () => bild.baue(e, P); klang.beiStufe = () => zeige(); klang.beiKnacken = () => { $('stand').textContent = 'Zu viel für dieses Gerät, bitte eine kleinere Rechenstufe wählen'; };
 klang.beiBild = d => { const vor = info; info = d.info; bild.auto = info[16]; if (kurs()) { bild.bahnOrt = [info[44], info[45], info[46]]; bild.neu = true; } bild.flamme = [info[38], info[39]]; if (klang.rohre) bild.wellen(d, klang.rohre, S.zeit < 1); if (vor && kurs()) rennen(vor, info); };
-document.addEventListener('visibilitychange', () => { if (laeuft) { if (document.hidden) { tritt('gas', 0); orgelAus(); klang.schlafen(true); } else klang.schlafen(false); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) datei.halt(); if (laeuft && !original()) { if (document.hidden) { tritt('gas', 0); orgelAus(); klang.schlafen(true); } else klang.schlafen(false); } });
 
 // ---------- Rennstrecke: Zeiten nehmen ----------
 let rundeAb = null, zuletzt = '';
@@ -162,10 +169,11 @@ function zeige() {
   $('kurbelK').hidden = e.folgen.length < 2; $('kurbelText').textContent = (e.folgen[S.kurbel] || e.folgen[0]).text; $('gaenge').hidden = S.modus !== 1; $('pruefR').hidden = S.modus !== 2 || !!S.orgel;
   $('rundK').hidden = !kurs(); $('fahrer').hidden = S.bahn !== 1; $('sprint').hidden = S.bahn !== 2; $('sprint').disabled = !!lauf; tafel();
   $('orgelAus').hidden = !S.orgel; $('lieder').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', orgel.lied === +b.dataset.i));
+  { const o = original(); $('app').dataset.quelle = o ? 'original' : 'simulation'; $('original').hidden = $('oWahl').hidden = !o; datei.waehle(o ? szenen()[S.szene] || szenen()[0] : null); if (o) { if ($('oWagen').dataset.motor !== S.motor) { $('oWagen').dataset.motor = S.motor; $('oWagen').innerHTML = umriss(e.wagen); } $('szenen').hidden = szenen().length < 2; $('start').setAttribute('aria-pressed', datei.laeuft); $('start').firstElementChild.textContent = datei.laeuft ? 'Anhalten' : 'Abspielen'; $('stand').textContent = datei.fehler || (datei.laedt ? 'Lädt …' : zahl(datei.dauer) + ' Sekunden'); return; } }
   $('start').setAttribute('aria-pressed', !!S.an); $('start').firstElementChild.textContent = S.an ? 'Motor abstellen' : 'Motor starten'; if (laeuft) $('stand').textContent = S.an ? S.orgel ? 'Der Motor spielt' : S.modus === 1 ? kurs() === 1 && S.fahrer ? 'Er dreht seine Runden' : 'Automatik fährt mit dem Gaspedal' : 'Läuft' : 'Zündung aus';
 }
 function bildlauf(t) {
-  const dt = Math.min(.1, (t - letzte)/1000); letzte = t; bild.zeichne(dt); if (S.reiter === 'motor' && (bildlauf.n & 1 || S.zeit < 1)) zylinderBild($('zyl'), felder, info, e, P, S, bild.f);
+  const dt = Math.min(.1, (t - letzte)/1000); letzte = t; if (original()) { datei.zeichne(); requestAnimationFrame(bildlauf); return; } bild.zeichne(dt); if (S.reiter === 'motor' && (bildlauf.n & 1 || S.zeit < 1)) zylinderBild($('zyl'), felder, info, e, P, S, bild.f);
   bildlauf.n = (bildlauf.n + 1) % 6;
   if (info && bildlauf.n % 3 === 0) { const I = info; $('n').firstElementChild.textContent = zahl(Math.round(I[0]/10)*10); $('nBand').firstElementChild.style.transform = `scaleX(${klemm(I[0]/$('nBand').dataset.skala, 0, 1)})`; $('v').textContent = S.modus === 1 ? zahl(I[3]*3.6) + ' km/h, Gang ' + I[2] : ''; $('moment').textContent = I[0] > 100 ? zahl(I[4]) + ' Nm' : ''; $('lade').textContent = S.aufl && I[0] > 100 ? zahl(Math.max(0, I[43] - 1.013), 1) + ' bar' : '';
     if (S.an && !lauf && S.modus === 1 && I[50] > .5) $('stand').textContent = 'Startrampe scharf: Bremse loslassen!'; else if ($('stand').textContent.startsWith('Startrampe')) zeige();

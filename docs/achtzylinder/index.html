@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Motoren zum Anhören</title>
-<meta name="claude:search" content="Klangsimulation von Motoren: V8, V6, V10, V12, W16 mit vier Turbos, Boxer, Fünfzylinder Turbo, Superbike, Cruiser V2 und ein Eigenbau mit 1 bis 12 Zylindern. Der Ton entsteht live aus der berechneten Gasströmung in Zylindern, Rohren und Dämpfern. Man gibt Gas, stellt das Mikrofon frei auf, tauscht Auspuff und Kurbelwelle, rüstet Kompressor oder Turbo nach, löst Fehlzündungen aus, fährt Rundkurs und Viertelmeile auf Zeit und spielt Melodien auf der Motororgel.">
+<meta name="claude:search" content="Klangsimulation von Motoren: V8, V6, V10, V12, W16 mit vier Turbos, Boxer, Fünfzylinder Turbo, Superbike, Cruiser V2 und ein Eigenbau mit 1 bis 12 Zylindern. Umschalter: fertige Hörproben jedes Motors unverändert abspielen, oder eine Simulation, deren Ton live aus der berechneten Gasströmung entsteht. Man gibt Gas, stellt das Mikrofon frei auf, tauscht Auspuff und Kurbelwelle, rüstet Kompressor oder Turbo nach, löst Fehlzündungen aus, fährt Rundkurs und Viertelmeile auf Zeit und spielt Melodien auf der Motororgel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="css/app.css">
 <link rel="modulepreload" href="js/klang.js">
@@ -12,8 +12,10 @@
 <main id="app">
   <section id="buehne" aria-label="Fahrzeug von oben und von der Seite mit Mikrofon">
     <canvas id="bild" tabindex="0" role="application" aria-label="Mikrofon verschieben: ziehen oder Pfeiltasten. Obere Hälfte Draufsicht, untere Hälfte Seitenansicht für die Höhe."></canvas>
+    <div id="original" hidden><div id="oWagen"></div><canvas id="oWelle" tabindex="0" role="slider" aria-label="Stelle in der Datei" aria-valuemin="0"></canvas></div>
     <div id="oben">
       <button id="motorwahl" aria-expanded="false" aria-controls="garage"></button>
+      <div class="wahl" id="quelle" role="group" aria-label="Woher kommt der Ton?"></div>
       <div class="wahl" id="zoom" role="group" aria-label="Ausschnitt"></div>
       <button class="kn nurklein" id="auf" aria-expanded="false">Einstellungen</button>
     </div>
@@ -91,6 +93,7 @@
       <label class="regler" id="pruefR" hidden><span>Drehzahl gehalten <output></output></span><input type="range" id="pruefN" min="850" max="8200" step="50"></label>
       <label class="schalter" id="haltenR"><input type="checkbox" id="halten"> Gas stehen lassen</label>
     </div>
+    <div id="oWahl" hidden><div class="wahl" id="szenen"></div><p>Deine Datei, unverändert. Tippe in die Kurve, um zu springen.</p></div>
     <div id="uhr">
       <div id="n"><b>0</b><span>/min</span></div>
       <div class="band" id="nBand"><i></i></div>

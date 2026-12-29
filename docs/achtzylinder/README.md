@@ -49,6 +49,8 @@ Schrittweite je nach Gerät 1/48000 s bis 1/192000 s.
 
 Zwei Ohren wie beim Kunstkopf, aber ohne Kapsel und ohne Anschlag. Die Lautstärke folgt der gemessenen Lautheit, zehn Dezibel mehr am Motor sind zwei bis drei mehr im Kopfhörer. Einzelne Spitzen sieht der Regler 8 ms vorher und nimmt sie sanft zurück, die Wellenform bleibt dabei erhalten (gemessen unter 0,2 % Abweichung hinter dem Wagen, unter 1 % am offenen Rohr).
 
+Umschalter „Original“: `js/original.js` spielt fertige Hörproben aus `ton/` Byte für Byte so ab, wie sie sind. Die Dateien gehören nicht zum Repo und liegen nur im Artefakt; ohne sie bleibt die Simulation. `python3 pruefen/huellkurve.py` zeichnet ihre Kurve neu.
+
 `js/bauplan.js` übersetzt einen Motor in Rohre, Knoten und Öffnungen für den Kern. Oberfläche: `js/app.js`, Zeichnung `js/bild.js`, `js/wagen.js` und `js/zylinder.js`, Strecke `js/strecke.js`, Motororgel `js/orgel.js`, Tonausgabe `js/klang.js` und `js/werk.js` (AudioWorklet). `js/kern.js` ist der übersetzte Rechenkern, erzeugt mit `sh kern/bau.sh` (clang und wasm-ld).
 
 ## Was belegt ist und was nicht
@@ -66,7 +68,7 @@ Es ist kein Abbild bestimmter Fahrzeuge und keine Software der genannten Herstel
 node pruefen/motor.mjs                    # alles, etwa sechs Minuten
 node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: farbe, ruhe, leben, umbau, lader, fahrt, spiel, eigenbau, mikrofon
 node pruefen/motor.mjs leben v6,r4        # nur einzelne Motoren
-node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: motoren, spielen, umbau
+node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: motoren, spielen, umbau, original
 ```
 
 ## Quellen
