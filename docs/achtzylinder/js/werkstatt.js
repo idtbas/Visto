@@ -1,4 +1,5 @@
 // Die Werkstatt: zeigt den Motor als bewegtes Modell. Jede Bewegung folgt den Zahlen aus dem Rechenkern
+import { benenne } from './namen.js';
 import * as D from '../lib/three.module.min.js';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { Bildner, vorKurve } from './bildner.js';
@@ -27,7 +28,7 @@ export class Werkstatt {
   // ---------- Aufbau ----------
   baue(e, P, S, T) {
     const alt = this.welt; if (alt) { this.s.remove(alt); alt.traverse(o => { o.geometry?.dispose(); o.userData.gl?.dispose(); if (o.isInstancedMesh) o.dispose(); }); this.eigen?.forEach(m => m.dispose()); }
-    const S3 = this.S3, w = this.welt = new D.Group(), b = this.b = { raeder: [], ketten: [], lader: [], wellen3: [], achse: [] }, M = this.M = e.strom ? E3.masseStrom(e, P, T) : B3.masse(e, P, T); M.werte = P.werte; M.S = S; this.e = e; this.P = P; const mot = this.mot = new D.Group(); mot.position.set(M.xm, M.ym, M.zm); if (M.bike || M.strom) mot.rotation.z = PI/2; w.add(mot);
+    const S3 = this.S3, w = this.welt = new D.Group(), b = this.b = { raeder: [], ketten: [], lader: [], wellen3: [], achse: [] }, M = this.M = e.strom ? E3.masseStrom(e, P, T) : B3.masse(e, P, T); M.werte = P.werte; M.S = S; benenne(M.strom); this.e = e; this.P = P; const mot = this.mot = new D.Group(); mot.position.set(M.xm, M.ym, M.zm); if (M.bike || M.strom) mot.rotation.z = PI/2; w.add(mot);
     if (M.strom) { E3.antrieb(M, e, P, mot, w, S3, b); B3.raeder(M, e, w, S3, b); this.enden = []; this.karosse = B3.huelle(M, e, w, S3); } else {
     B3.kurbeltrieb(M, e, mot, S3, b); B3.block(M, e, mot, S3); B3.kopf(M, e, mot, S3, b); B3.ansaugung(M, e, P, mot, S3, b); B3.aufladung(M, e, P, mot, w, S3, b); B3.steuertrieb(M, e, mot, S3, b); B3.ladeluft(M, e, P, w, S3, b); B3.luftweg(M, e, P, w, S3); this.enden = B3.auspuff(M, e, P, w, S3); B3.getriebe(M, e, P, mot, w, S3, b); B3.raeder(M, e, w, S3, b); anbau(M, e, P, mot, w, S3, b); this.karosse = B3.huelle(M, e, w, S3); }
     this.flammen = this.enden.map(({ o, d, r }) => { const m = S3.flamme.clone(), g = new D.ConeGeometry(r*1.05, 1, 18, 1, true).translate(0, .5, 0), f = new D.Mesh(g, m); f.position.set(...o); f.quaternion.setFromUnitVectors(new D.Vector3(0, 1, 0), new D.Vector3(...d).normalize()); f.raycast = () => {}; f.userData.geist = 1; f.visible = false; w.add(f); return f; });

@@ -1,10 +1,12 @@
 // Was es zu einem Teil an Ausführungen gibt. Jede ist eine Handvoll Werte aus dem Baukasten; ohne Wert gilt die Serie.
 // w: Serienwerte dieses Motors, e: der Motor. Eintrag: [Name, Beschreibung, Werte, Werte in den Einstellungen]
+import * as E from './stromnamen.js';
 const rd = (x, s = 1) => +(Math.round(x/s)*s).toFixed(3), z = (x, n = 0) => (+x).toFixed(n).replace('.', ',');
 const GANG = () => [['Schräg verzahnt', 'Leise, die Zähne greifen nacheinander.', {}], ['Gerade verzahnt', 'Hält mehr aus und heult wie im Rennwagen.', { verz: 1 }]];
 const SAUG = w => [['Serie', `${z(w.rohrL)} mm lang.`, {}], ['Lange Rohre', 'Mehr Kraft von unten.', { rohrL: rd(w.rohrL*1.35, 5) }], ['Kurze Rohre', 'Mehr Leistung ganz oben.', { rohrL: rd(w.rohrL*.65, 5) }], ['Großer Sammler', 'Hält Luft für hohe Drehzahlen bereit.', { plen: rd(w.plen*1.8, .1) }]], EINZEL = [['Eine Klappe für alle', 'Ein Sammler, eine Drosselklappe.', { einzel: 0 }], ['Einzelklappen', 'Hängen sofort am Gas und schnorcheln laut.', { einzel: 1 }]];
 const FILTER = [['Filterkasten', 'Leise und sauber.', { filter: 0 }], ['Offener Filter', 'Faucht bei jedem Gasstoß.', { filter: 1 }], ['Nackte Trichter', 'Kein Filter, volle Lautstärke.', { filter: 2 }]];
 export const AUSF = {
+  ...E.AUSF,
   'Motorblock': () => [['Aluminium', 'Leicht, klingt hell.', { guss: 0 }], ['Grauguss', 'Schwer und ruhig, schluckt Schwingungen.', { guss: 1 }]],
   'Laufbuchse': w => [['Serie', `Bohrung ${z(w.bohr, 1)} mm.`, {}], ['Aufgebohrt', `${z(w.bohr + 1.5, 1)} mm, etwas mehr Hubraum.`, { bohr: rd(w.bohr + 1.5, .5) }], ['Weit aufgebohrt', `${z(w.bohr + 4, 1)} mm, dünne Wände.`, { bohr: rd(w.bohr + 4, .5) }], ['Enger', `${z(w.bohr - 4, 1)} mm.`, { bohr: rd(w.bohr - 4, .5) }]],
   'Kurbelwelle': w => [['Serie', `Hub ${z(w.hub, 1)} mm.`, {}], ['Kurzhub', 'Dreht freudig hoch, weniger Drehmoment.', { hub: rd(w.hub*.86, .5) }], ['Langhub', 'Mehr Hubraum und Kraft von unten.', { hub: rd(w.hub*1.12, .5) }], ...(w.n === 8 && w.form === 1 ? w.kroepfN === 2 ? [['Kreuzwelle', 'Das Blubbern der großen V8.', { kroepf: 4 }]] : [['Flachwelle', 'Dreht schneller, kreischt statt zu blubbern.', { kroepf: 2 }]] : [])],
@@ -41,11 +43,13 @@ export const ausf = (n, w, e) => (AUSF[n] || (/^\d+\. Gang/.test(n) ? GANG : nul
 export const schluessel = L => [...new Set(L.flatMap(a => Object.keys(a[2])))];
 // Was sich zusätzlich an den Motor schrauben lässt: [Name, Beschreibung, wann, Wert]
 export const DAZU = [
+  ...E.DAZU, ...[
   ['Turbolader', 'Vom Abgas getrieben.', (w, S) => S.aufl !== 2, ['aufl', 2]], ['Schraubenkompressor', 'Druck ab Leerlauf, jault.', (w, S) => S.aufl !== 1 || w.roots, ['aufl', 1, { roots: 0 }]], ['Roots-Gebläse', 'Das Jaulen alter Dragster.', (w, S) => S.aufl !== 1 || !w.roots, ['aufl', 1, { roots: 1 }]], ['Radiallader', 'Vom Riemen getrieben, Druck wächst mit der Drehzahl.', (w, S) => S.aufl !== 3, ['aufl', 3]],
   ['Ohne Lader', 'Er saugt wieder frei.', (w, S) => S.aufl, ['aufl', 0]], ['Ausgleichswellen', 'Nehmen dem Motor das Brummen.', w => !w.ausgl, ['ausgl', 1]]
+  ].map(([n, t, f, k]) => [n, t, (w, S) => w.eArt === undefined && f(w, S), k])
 ];
 // Meterware: Leitungen von der Rolle. schl: Schlauchweiten dieses Motors
-export const ROLLE = (schl, k) => [
+export const ROLLE = (schl, k, strom) => strom ? E.ROLLE(schl) : [
   { n: 'Batteriekabel, rot', typ: ['pol', 'oese'], r: .0068*k, farbe: '#b3151d', L: 2, f: { art: 'anlk' }, steif: .4 }, { n: 'Massekabel, schwarz', typ: ['pol', 'oese'], r: .0062*k, farbe: '#1b1d1f', L: 1.4, f: { art: 'masse' }, steif: .4 }, { n: 'Kabel mit zwei Ösen', typ: ['oese', 'oese'], r: .0042, farbe: '#b3151d', L: 1.1, f: { art: 'ladung' }, steif: .35 }, { n: 'Benzinleitung', typ: ['ben', 'ben'], r: .0052, farbe: '#202224', L: 3.2, f: { art: 'benzin' }, steif: .55 },
   ...schl.map(s => ({ n: `Schlauch, ${Math.round(s*2000)} mm`, typ: ['schlauch', 'schlauch'], s: [s, s], r: s, farbe: '#1a1b1c', L: s > .012 ? 1.1 : .9, f: { art: 'schlauch' }, steif: .8 }))
 ];
