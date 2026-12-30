@@ -56,7 +56,11 @@ Jedes Teil lässt sich aus- und einbauen, jede Schraube drehen, jedes Kabel abzi
 | Leitungen am heißen Krümmer: qualmen, dann durchgeschmort | `js/hitze.js` |
 | Schrauben aller Größen | `js/bolzen3d.js` |
 | Kabel und Schläuche als Seile mit Steckern | `js/leitung3d.js` |
-| Regal: Motor von null, Bilder der Teile, blaue Umrisse, Ziehen aus dem Regal, Baufolge, Motorständer | `js/regal.js` |
+| Regal: Motor von null, Bilder der Teile, Ziehen aus dem Regal, Baufolge, wohin die Kamera schaut | `js/regal.js` |
+| Das Teil in der Hand: greifen, führen, ansetzen, hineingleiten; Schlüssel für die Schrauben; der Drehständer | `js/hand.js` |
+| Gussteile: Block, Köpfe, Deckel, Wanne, Getriebeglocke, geteilte Pleuel und Lagerdeckel | `js/guss3d.js` |
+| Oberflächen (Guss, Schrumpflack, gefräst, gedreht), Studio-Licht, Boden | `js/stoff.js` |
+| Der Weg zum fertigen Bild: Verdeckung, Lichthof, Filmkurve, Verfeinern im Stand | `js/bildner.js` |
 | Ausführungen je Teil, Nachrüstteile, Leitungen von der Rolle | `js/katalog.js` |
 | Sensoren und ihre Signale | `js/signale.js`, Bedienfeld in `js/messseite.js` |
 | Tisch, Koffer, Messbox, Laptop, Multimeter, Endoskop, Zündlichtpistole | `js/geraete3d.js`, `js/endoskop.js` |
@@ -66,6 +70,8 @@ Jedes Teil lässt sich aus- und einbauen, jede Schraube drehen, jedes Kabel abzi
 | Tastatur und Trackpad | `js/tastatur.js` |
 | Geräusche der Werkbank, alle gerechnet | `js/geraeusch.js` |
 
+- **Ohne Vorgabe:** Kein Umriss zeigt, wohin ein Teil gehört. Man hält es in der Hand, führt es an den Motor, und nahe am Sitz fasst es und gleitet auf seiner echten Achse hinein: Kolben von oben in die Buchse, Kurbelwelle und Lagerschalen in den umgedrehten Block. Der Ständer dreht den Motor so, dass die Arbeitsstelle oben liegt. Der Platz leuchtet nur dezent warm.
+- **Bild im Stand:** Bewegt sich etwas, rechnet das Bild auf feinen Bildschirmen mit vier Fünfteln der Punkte je Richtung. Sobald es ruht, legt es 40 leicht versetzte Bilder übereinander und zeichnet danach nichts mehr.
 - **Baufolge:** Die Reihenfolge im Regal kommt aus denselben Regeln wie das Zerlegen. Ein Teil erscheint nach seinem Träger und vor allem, was es verdeckt.
 - **Bilder der Teile:** Der Browser zeichnet sie beim Öffnen aus den echten 3D-Teilen, also passen sie immer zum Umbau.
 - **Bündelung:** Tausende Einzelteile landen in wenigen Zeichenaufrufen (`js/buendel.js`). Sie bleiben trotzdem einzeln anfassbar.
