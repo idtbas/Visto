@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Motoren zum Anhören</title>
-<meta name="claude:search" content="Motoren bauen, betanken, sehen und hören: 3D-Werkstatt mit Kurbeltrieb, Ventilen, Anlasser, Lichtmaschine, Ölkreislauf, Turboladern, Getriebe und Bremsen. Benzin, Öl und Kühlwasser selbst einfüllen, Verbrennung live im Zylinder sehen. V8, V6, V10, V12, W16, Boxer, Fünfzylinder Turbo, Superbike, Cruiser V2 oder eigener Motor mit 1 bis 16 Zylindern. Der Ton entsteht live aus der berechneten Gasströmung. Leistungskurve, Garage, Rundkurs, frei aufstellbares Mikrofon. Umschaltbar auf unveränderte Hörproben.">
+<meta name="claude:search" content="Motoren bauen, betanken, sehen und hören: 3D-Werkstatt mit Kurbeltrieb, Ventilen, Anlasser, Lichtmaschine, Ölkreislauf, Turboladern, Getriebe und Bremsen. Benzin, Öl und Kühlwasser selbst einfüllen, Verbrennung live im Zylinder sehen. V8, V6, V10, V12, W16, Boxer, Fünfzylinder Turbo, Superbike, Cruiser V2, Elektroantrieb nach Tesla-Vorbild oder eigener Motor mit 1 bis 16 Zylindern. Der Ton entsteht live aus der Rechnung. Leistungskurve, Garage, Rundkurs, frei aufstellbares Mikrofon. Umschaltbar auf unveränderte Hörproben.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,9 +12,9 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="bilder/zeichen-180.png">
 <link rel="apple-touch-icon" href="bilder/zeichen-180.png">
-<link rel="stylesheet" href="f-a3bf2f3/css/app.css">
-<link rel="modulepreload" href="f-a3bf2f3/js/klang.js">
-<link rel="modulepreload" href="f-a3bf2f3/js/werkstatt.js">
+<link rel="stylesheet" href="f-5fbd4ba/css/app.css">
+<link rel="modulepreload" href="f-5fbd4ba/js/klang.js">
+<link rel="modulepreload" href="f-5fbd4ba/js/werkstatt.js">
 </head>
 <body>
 <main id="app">
@@ -93,16 +93,16 @@
       <div><h2>Rennstrecke</h2><div class="wahl" id="bahn"></div>
         <div id="rundK"><div class="wahl" id="fahrer"></div><button class="kn" id="sprint">Start mit Vollgas</button><h3>Wo stehst du?</h3><div class="wahl umbruch" id="streckenort"></div></div>
         <p id="zeit_" aria-live="polite"></p><table id="besten"></table></div>
-      <div><h2>Motororgel</h2><p>Jeder Ton ist eine Drehzahl. Drück eine Taste oder lass ihn ein Lied spielen.</p>
+      <div><h2 id="orgelH">Motororgel</h2><p id="orgelText">Jeder Ton ist eine Drehzahl. Drück eine Taste oder lass ihn ein Lied spielen.</p>
         <div id="tasten"></div><div class="wahl umbruch" id="lieder"></div><button class="kn" id="orgelAus">Orgel ausschalten</button></div>
     </div>
     <div class="blatt" id="b-ort" hidden>
       <h2>Umgebung</h2><div class="wahl umbruch" id="raum"></div><p id="raumText"></p>
       <h2>Straße</h2><div class="wahl umbruch" id="belag"></div>
       <h2>Traktionskontrolle</h2><div class="wahl" id="schlupf"></div><p>Ausgeschaltet drehen die Räder durch. Gas und Bremse zugleich gibt einen Burnout.</p>
-      <h2>Zeitlupe</h2><div class="wahl" id="zeit"></div><p>In Zeitlupe laufen die Druckwellen sichtbar durch die Rohre. Rot ist Überdruck, Blau Unterdruck. Der Ton wird entsprechend tiefer.</p>
+      <h2>Zeitlupe</h2><div class="wahl" id="zeit"></div><p id="zeitText">In Zeitlupe laufen die Druckwellen sichtbar durch die Rohre. Rot ist Überdruck, Blau Unterdruck. Der Ton wird entsprechend tiefer.</p>
       <h2>Rechenleistung</h2><div class="wahl umbruch" id="fein"></div><p id="feinText"></p>
-      <h2>Motortemperatur</h2><button class="kn" id="kalt">Kalten Motor starten</button>
+      <div id="kaltK"><h2>Motortemperatur</h2><button class="kn" id="kalt">Kalten Motor starten</button></div>
     </div>
   </aside>
 
@@ -129,6 +129,6 @@
     <button class="pedal" id="gas" aria-label="Gaspedal, höher drücken gibt mehr Gas"><i></i><span>Gas</span></button>
   </section>
 </main>
-<script type="module" src="f-a3bf2f3/js/app.js"></script>
+<script type="module" src="f-5fbd4ba/js/app.js"></script>
 </body>
 </html>
