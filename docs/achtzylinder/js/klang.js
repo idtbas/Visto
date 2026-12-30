@@ -30,7 +30,7 @@ export class Klang { // motor: { id, plan, bahn, n }, bauplan() liefert ihn nach
   knoten() { // auch zum Wechsel der Rechengenauigkeit: neuer Kern, alter hört auf. Läuft der Motor, macht der neue Kern bei gleicher Drehzahl, gleichem Tempo und am selben Ort weiter
     const I = this.stand, weiter = I && this.w.an && I[0] > 300 ? [[1, I[0]], [3, 0], [5, 0], [2, I[3]], [4, Math.max(1, I[2])], ...(this.w.bahn ? [[8, I[47]]] : [])] : null, stoff = this.w.stoffe ? I ? Array.from({ length: 23 }, (_, k) => [20 + k, I[208 + k]]) : this.vorrat?.map((v, k) => [20 + k, v]) : null; this.stand = null; // Was in Tank, Wanne und Kühler ist, nimmt der neue Kern mit
     if (this.k) { const k = this.k, g = this.g; k.port.onmessage = null; g.gain.setTargetAtTime(0, this.ctx.currentTime, .012); setTimeout(() => { k.port.postMessage({ ende: 1 }); k.disconnect(); g.disconnect(); }, 90); }
-    const { plan, bahn } = this.motor; this.drin = plan; this.k = new AudioWorkletNode(this.ctx, 'achtzylinder', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { kern, plan, bahn, ein: this.feld(), teil: this.stufe()[0], koernung: this.stufe()[1], mont: this.mont } });
+    const { plan, bahn } = this.motor; this.drin = plan; this.k = new AudioWorkletNode(this.ctx, 'achtzylinder', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { kern, plan, bahn, ein: this.feld(), teil: this.stufe()[0], koernung: this.stufe()[1], mont: this.mont, kf: this.kf } });
     this.k.port.onmessage = ({ data: d }) => { if (d.rohre) { this.rohre = d.rohre; this.beiRohren?.(); } else if (d.ueberlast) { if (this.fein < 0 && this.beste > 0) { this.beste--; this.knoten(); this.beiStufe?.(); } else this.beiKnacken?.(); } else { this.stand = d.info; this.beiBild?.(d); } };
     this.k.onprocessorerror = () => this.beiFehler?.('Der Rechenkern ist stehen geblieben.');
     this.g = this.ctx.createGain(); this.k.connect(this.g).connect(this.ctx.destination); if (stoff) this.direkt(stoff); if (weiter) this.direkt(weiter);
@@ -45,6 +45,7 @@ export class Klang { // motor: { id, plan, bahn, n }, bauplan() liefert ihn nach
   }
   springe(neu, direkt = []) { const e = []; for (const k in neu) if (k in NR) { this.w[k] = neu[k]; e.push([NR[k], +neu[k]]); } this.k?.port.postMessage({ sprung: { ein: e, setze: direkt } }); }
   montiere(feld) { this.mont = feld; this.k?.port.postMessage({ mont: feld }); } // was fehlt, lose ist oder falsch steckt
+  kennfeld(feld) { this.kf = feld; this.k?.port.postMessage({ kf: feld }); } // Zündung und Gemisch über Drehzahl und Füllung
   direkt(paare) { this.k?.port.postMessage({ setze: paare }); }
   schlafen(ja) { if (this.ctx) ja ? this.ctx.suspend() : this.ctx.resume(); }
 }

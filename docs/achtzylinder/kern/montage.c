@@ -8,6 +8,14 @@ static f mont[MO_ANZ + MZ*16]; EXPORT(montage) f *montage_(void) { return mont; 
 static int mA, stromAus, mKrumm; static f nockT[MZ], nockA[MZ], leckS, leckV, leckM, leckX[3], pleuelT, falschL; // nockT: Winkel, bei dem die Nockenwelle stehen blieb
 #define MZY(j, k) mont[MO_ANZ + 16*(j) + (k)]
 #define AN_ (stromAus ? 0.f : ein[P_AN])
+// ---------- Kennfelder vom Laptop: 8 Drehzahlen × 6 Füllungen ----------
+// 0: aktiv, 1 bis 8: Drehzahlen, 9 bis 14: Füllungen, ab 16 je 48 Werte: Zündung früher um Grad, Wärme aus dem Benzin, Brenndauer, Anteil Aussetzer, Temperatur des Restgemischs
+static f kf[16 + 5*48]; EXPORT(kennfeld) f *kennfeld_(void) { return kf; }
+static void kfLies(f n, f l) {
+  int i = 0, k = 0; while (i < 6 && n > kf[2 + i]) i++; while (k < 4 && l > kf[10 + k]) k++;
+  const f a = grenze((n - kf[1 + i])/maxi(1, kf[2 + i] - kf[1 + i]), 0, 1), b = grenze((l - kf[9 + k])/maxi(.01f, kf[10 + k] - kf[9 + k]), 0, 1);
+  for (int m = 0; m < 5; m++) { const f *t = kf + 16 + 48*m + 8*k + i; kfX[m] = (t[0]*(1 - a) + t[1]*a)*(1 - b) + (t[8]*(1 - a) + t[9]*a)*b; }
+}
 static f pv13(f pr) { return pr < .5283f ? .6847f : wurzel(maxi(0, 7*(hoch(pr, 1.42857f) - hoch(pr, 1.71429f)))); }
 // Loch vom Brennraum nach außen, Fläche in mm²; positiv heraus. Herein kommt Luft ohne Benzin
 INL void leck(Zyl *z, f A, f *dmE, f *dU, f *dmx) {

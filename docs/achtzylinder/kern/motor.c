@@ -81,6 +81,7 @@ static f stoss[MZ]; static f mechA; static f nIst;
 // Betriebsstoffe (stoffe.c): Vorrat und Folgen. Die Faktoren sind genau eins, solange nichts fehlt
 enum { ST_TANK, ST_OEL, ST_WASSER, ST_AKKU, ST_OELT, ST_WAST, ST_SCHAD, ST_FEST, ST_VERBR, ST_OELP, ST_VOLT, ST_LH, ST_SPRITP, ST_MANGEL, ST_BLAU, ST_DAMPF, ST_AMPERE, ST_GUSS, ST_KRUMM, ST_LACHO, ST_LACHW, ST_LACHB, ST_BRUCH, ST_PATSCH, ST_ANZ = 24 };
 static f st[ST_ANZ], leit = 1, mager = 1, akF = 1, reibF = 1, klapF = 1, klopF = 1, hitzeF = 1, hitzeT = 1, brennE, pG2, gurgP2, takt[MZ*144*6], festK; static int taktI[MZ];
+static f kfX[5] = { 0, 1, 1, 0, 1 }; // was die Kennfelder vom Laptop gerade verlangen, siehe montage.c
 #include "teile.c"
 static f klackB, ruckIn;
 #define V_REL mini(1, plP/P0)
@@ -101,10 +102,11 @@ static void beginnBrand(Zyl *z) {
   if (mager < .999f && !aus && (mager < .30f || wurf < 1.15f*(1 - mager))) { z->roh = mager < .30f ? 0 : mager; brennE += frisch*2.78e6f*mager; return; } // zu wenig Benzin: zu mager zum Zünden
   if (aus) return; if (brandZahl < 1000) brandZahl++; f fang_ = mini(1, (f)brandZahl/(2.5f*nz)); if (fang_ < 1 && wurf < (.18f + .22f*kaltT)*(1 - fang_)) { z->roh = .5f; return; } // die ersten Takte: Wände kalt, Gemisch ungleich, einzelne Zylinder setzen aus und er fängt sich stotternd
   f s = .95f + 1.6f*stufe(rest, .05f, .30f); // Streuung wächst mit dem Restgas
-  f spaet = winkelVerst - K(ZUENDV) + z->kv + (als ? 46 : knall ? 38 : 0) + 7*maxi(0, plP - P0)*1e-5f; // unter Ladedruck zündet er später, damit es nicht klopft
+  if (kf[0] > .5f) { kfLies(nIst, fuell); if (!als && !knall && wurf < kfX[3]) { z->roh = 1; return; } } else { kfX[0] = 0; kfX[1] = kfX[2] = kfX[4] = 1; }
+  f spaet = winkelVerst - K(ZUENDV) - kfX[0] + z->kv + (als ? 46 : knall ? 38 : 0) + 7*maxi(0, plP - P0)*1e-5f; // unter Ladedruck zündet er später, damit es nicht klopft
   z->zd = K(BRENN)*(50 + 52*rest*rest*2.2f + 9*stufe(om, 300, 850))*(1 + .062f*s*glocke())*(1 + .25f*stufe(spaet, 10, 40));
-  z->zs = 8 + spaet - .518f*z->zd + 1.8f*s*glocke();
-  z->qe = frisch*2.87e6f*.97f*K(QFAKT)*(ein[P_LACHGAS] > .5f && hatGas > .85f && nIst > .3f*K(ROT) ? 1.38f : 1)*(1 + .017f*s*glocke())*z->gut*mini(1, 1 - (rest - .38f)*2.5f)*(fang_ < 1 ? .62f + .38f*fang_ + .16f*zufall()*(1 - fang_) : 1);
+  z->zd *= kfX[2]; z->zs = 8 + spaet - .518f*z->zd + 1.8f*s*glocke();
+  z->qe = frisch*2.87e6f*.97f*K(QFAKT)*kfX[1]*(ein[P_LACHGAS] > .5f && hatGas > .85f && nIst > .3f*K(ROT) ? 1.38f : 1)*(1 + .017f*s*glocke())*z->gut*mini(1, 1 - (rest - .38f)*2.5f)*(fang_ < 1 ? .62f + .38f*fang_ + .16f*zufall()*(1 - fang_) : 1);
   if (mager < .999f) { z->qe *= mager; z->zd *= 1 + .9f*(1 - mager); } brennE += z->qe; z->qe *= hitzeF;
   if (mA) { f q = MZY(j, MZ_DUESE); z->qe *= (1 - q)*(1 - .12f*mont[MO_FETT]); brennE += z->qe*.45f*mont[MO_FETT]; if (fremdFunke(j, z) == 2) { z->roh = 1; return; } }
   z->brennt = 1; z->wb = 0;
