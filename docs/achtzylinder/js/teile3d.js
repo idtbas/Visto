@@ -1,6 +1,7 @@
 // Zusammenbau: Aus Motor, Bauplan und den Werten des Baukastens entstehen Kurbeltrieb, Köpfe, Ansaugung, Lader, Auspuff, Getriebe, Räder und Bremsen in echten Maßen.
 // Motor im eigenen Rahmen: x entlang der Kurbelwelle, y nach links, z nach oben. Winkel wie im Kern, deshalb steht jeder Kolben dort, wo er auch im Ton steht
 import * as D from '../lib/three.module.min.js';
+import { veredleAlle } from './stoff.js';
 import * as G from './geo.js';
 import { bolzen } from './bolzen3d.js';
 import { standardTilt } from './bauplan.js';
@@ -16,7 +17,7 @@ export function stoffe() {
   const etikett = new Map(); M.etikett = Ah => { if (!etikett.has(Ah)) etikett.set(Ah, new D.MeshStandardMaterial({ map: G.etikett(Ah), roughness: .5, metalness: 0 })); return etikett.get(Ah); }; M.kannenbild = new D.MeshStandardMaterial({ map: G.kannenbild(), roughness: .5, metalness: 0 });
   // Heiße Teile: je Zone ein Werkstoff, dessen Glühen der Temperatur folgt
   M.heiss = Array.from({ length: 6 }, (_, i) => S(['#a8907c', '#ab9a88', '#b0a598', '#b3aea6', '#b7b6b2', '#bcbdbd'][i], .95, .34, { emissive: '#000000' })); M.gehaeuse = S('#6b6058', .7, .58, { bumpMap: guss, bumpScale: .8, emissive: '#000000' }); M.turbine = S('#8a7666', .9, .4, { emissive: '#000000' }); M.scheibe = S('#9ba0a4', .95, .30, { emissive: '#000000' }); M.scheibeC = S('#3d3f42', .35, .55, { emissive: '#000000' });
-  M.flamme = new D.MeshBasicMaterial({ color: '#ff9a3c', transparent: true, opacity: 0, blending: D.AdditiveBlending, depthWrite: false }); for (const k in M) if (M[k].isMaterial) { M[k].name ||= k; if (M[k].transparent) M[k].forceSinglePass = true; } return M;
+  M.flamme = new D.MeshBasicMaterial({ color: '#ff9a3c', transparent: true, opacity: 0, blending: D.AdditiveBlending, depthWrite: false }); for (const k in M) if (M[k].isMaterial) { M[k].name ||= k; if (M[k].transparent) M[k].forceSinglePass = true; } return veredleAlle(M);
 }
 export const glut = K => { const t = kl((K - 760)/620, 0, 1); return [kl(t*1.7, 0, 1)*.95, .62*kl((t - .22)*1.35, 0, 1)**1.35, .3*kl((t - .80)*4, 0, 1)]; }; // Farbe eines glühenden Teils; unter etwa 490 °C sieht man nichts
 
