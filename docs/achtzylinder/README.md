@@ -91,7 +91,7 @@ Jedes Teil lässt sich aus- und einbauen, jede Schraube drehen, jedes Kabel abzi
 | Geräusche der Werkbank, alle gerechnet | `js/geraeusch.js` |
 
 - **Ohne Vorgabe:** Kein Umriss zeigt, wohin ein Teil gehört. Man hält es in der Hand, führt es an den Motor, und nahe am Sitz fasst es und gleitet auf seiner echten Achse hinein: Kolben von oben in die Buchse, Kurbelwelle und Lagerschalen in den umgedrehten Block. Der Ständer dreht den Motor so, dass die Arbeitsstelle oben liegt. Der Platz leuchtet nur dezent warm.
-- **Bild im Stand:** Bewegt sich etwas, rechnet das Bild auf feinen Bildschirmen mit vier Fünfteln der Punkte je Richtung. Sobald es ruht, legt es 40 leicht versetzte Bilder übereinander und zeichnet danach nichts mehr.
+- **Bild im Stand:** Bewegt sich etwas, rechnet das Bild auf feinen Bildschirmen mit 72 % der Punkte je Richtung und schärft beim Vergrößern nach. So kostet ein Bild in der Bewegung etwa so viel wie vor dem neuen Licht: mit einem Software-Zeichner gemessen je nach Ansicht zwischen 4 % weniger und 24 % mehr, bei den schwersten Ansichten höchstens 12 % mehr. Sobald es ruht, legt es 40 leicht versetzte Bilder übereinander und zeichnet danach nichts mehr.
 - **Baufolge:** Die Reihenfolge im Regal kommt aus denselben Regeln wie das Zerlegen. Ein Teil erscheint nach seinem Träger und vor allem, was es verdeckt.
 - **Bilder der Teile:** Der Browser zeichnet sie beim Öffnen aus den echten 3D-Teilen, also passen sie immer zum Umbau.
 - **Bündelung:** Tausende Einzelteile landen in wenigen Zeichenaufrufen (`js/buendel.js`). Sie bleiben trotzdem einzeln anfassbar.

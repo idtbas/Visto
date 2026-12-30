@@ -11,6 +11,7 @@ import { Leben, Einfueller, ST } from './leben3d.js';
 import { Buendel, EBENE } from './buendel.js';
 import { Leitungen } from './leitung3d.js';
 const STOFF = { alu: 'alu', blank: 'alu', kolben: 'alu', eisen: 'guss', gehaeuse: 'guss', scheibe: 'guss', scheibeC: 'carbon', kohle: 'carbon', titan: 'titan', gummi: 'gummi', filter: 'gummi', schwarz: 'kunststoff', blau: 'gummi', rot: 'alu', gelb: 'alu', belag: 'gummi' };
+const FL = .72; // Bildpunkte je Richtung in der Bewegung, wenn viel zu sehen ist
 const PI = Math.PI, GR = PI/180, kl = (x, a, b) => Math.min(b, Math.max(a, x)), um = x => x - 720*Math.floor(x/720 + .5), hebung = (d, h) => { const x = 1 - (d/h)**2; return x > 0 ? x*x : 0; }, HOCH = new D.Vector3(0, 0, 1);
 
 const NUR_GLAS = new Set(['Kühlwassermantel', 'Wasserkanäle im Kopf', 'Ölkanal', 'Hauptölkanal', 'Ölbohrungen']); // was im echten Block hinter Wänden liegt
@@ -23,7 +24,7 @@ export class Werkstatt {
     this.licht = new D.PointLight('#ff8a30', 0, 2.5, 1.6); s.add(this.licht); this.licht2 = new D.PointLight('#ffb060', 0, .9, 1.4); s.add(this.licht2); this.leben = new Leben(s); this.leit = new Leitungen(); this.einf = new Einfueller(s); this.vorrat = null; this.stab = 0; this.ein = 0;
     this.rauchBau(); this.tippen(); this.farben();
   }
-  farben() { const c = getComputedStyle(document.documentElement).getPropertyValue('--grund').trim() || '#d9dad8', g = new D.Color(c), d = g.getHSL({}).l < .4, f = this.raum.f; if (this.dunkel !== d) { this.dunkel = d; this.s.environment?.dispose(); this.s.environment = studio(this.r, d); this.s.environmentIntensity = d ? 1.2 : 1; } f.fern.value.copy(vorKurve(g)); f.oben.value.copy(f.fern.value).multiplyScalar(d ? .55 : .80); f.hell.value.set(d ? '#3c3f42' : '#a9a8a5'); this.sonne.intensity = d ? 2.6 : 3.4; this.gegen.intensity = d ? .35 : .5; this.S3.kante.color.set(d ? '#9db6c6' : '#5d7686'); this.S3.glas.opacity = d ? .07 : .10; this.neu = true; }
+  farben() { const c = getComputedStyle(document.documentElement).getPropertyValue('--grund').trim() || '#d9dad8', g = new D.Color(c), d = g.getHSL({}).l < .4, f = this.raum.f; if (this.dunkel !== d) { this.dunkel = d; this.s.environment?.dispose(); this.s.environment = studio(this.r, d); this.s.environmentIntensity = d ? 1.2 : 1; } f.fern.value.copy(vorKurve(g)); f.oben.value.copy(f.fern.value).multiplyScalar(d ? .55 : .80); f.hell.value.set(d ? '#474b4e' : '#c6c7c5'); this.sonne.intensity = d ? 2.6 : 3.4; this.gegen.intensity = d ? .35 : .5; this.S3.kante.color.set(d ? '#9db6c6' : '#5d7686'); this.S3.glas.opacity = d ? .07 : .10; this.neu = true; }
 
   // ---------- Aufbau ----------
   baue(e, P, S, T) {
@@ -115,8 +116,8 @@ export class Werkstatt {
   schluss(dt, I, S, laeuft, v, faehrt) { // was bei jedem Antrieb gleich endet: Rauch, Schatten, Werkbank, Leitungen, Bild
     this.rauchen(dt, I && faehrt ? kl((I[113] - 1.5)/10, 0, 1) : 0, v); this.schatten(); this.s.updateMatrixWorld(); const lebt = this.tisch?.folge(dt, I), seil = this.leit.tick(dt, 0, this.tisch?.platten); this.tisch?.danach(dt, I); const bew = this.buendel.folge(); this.nS = (this.nS || 0) + 1; if (this.schattenNeu || (bew || laeuft) && this.nS >= (this.neu && !laeuft ? 1 : 5)) { this.r.shadowMap.needsUpdate = true; this.schattenNeu = false; this.nS = 0; } this.hell_ = this.strobe && laeuft ? this.strobe.n < 1600 && (this.blz = !this.blz) ? .46 : .78 : 1; if (this.sP && this.sV0) { this.sonne.position.copy(this.sP); this.sonne.updateMatrixWorld(); this.sV0 = 0; this.r.shadowMap.needsUpdate = true; } this.r.toneMappingExposure = this.hell_; this.rauch.material.uniforms.h.value = this.gross[1]*this.gross[2]*this.fl_; this.bild.zeichne(this.s, this.k, { bel: this.hell_, radius: this.aoR(), fluss: this.fl_ }); this.still = 0; this.neu = !!(lebt || seil || this.regt || this.fokus === 'brand' && this.schnittD > 0); this.regt = 0;
   }
-  // In der Bewegung reichen auf einem feinen Bildschirm vier Fünftel der Punkte je Richtung, solange viel im Bild ist. Sobald es ruht, sind es wieder alle
-  fluss() { const e = this.bild.ecken || 0, a = this.fl_ || 1; return this.fl_ = this.gross[2] < 1.4 ? 1 : e > 3.5e5 ? .8 : e < 2.5e5 ? 1 : a; }
+  // In der Bewegung reichen auf einem feinen Bildschirm knapp drei Viertel der Punkte je Richtung, der Bildner schärft nach, solange viel im Bild ist. Sobald es ruht, sind es wieder alle
+  fluss() { const e = this.bild.ecken || 0, a = this.fl_ || 1; return this.fl_ = this.gross[2] < 1.4 ? 1 : e > 3.5e5 ? FL : e < 2.5e5 ? 1 : a; }
   aoR() { return kl(this.k.position.distanceTo(this.o.target)*.11, .02, .16); }
   // Steht das Bild, wird es Schritt für Schritt feiner: Die Sonne wandert über eine große runde Leuchtfläche, so bekommt jeder Schatten seinen weichen Rand
   verfeinere() { const B = this.bild; if (!B.an || this.grob || B.fertig || ++this.still < 5 || !B.t) return; const i = B.n, l = this.sonne; if (this.sP && i) { const r = Math.sqrt((i + .5)/B.N)*.075*5, a = i*2.39996, q = this.sQ ??= new D.Vector3(), u = this.sU ??= new D.Vector3(); q.crossVectors(HOCH, this.sR).normalize(); u.crossVectors(this.sR, q); l.position.copy(this.sP).addScaledVector(q, Math.cos(a)*r).addScaledVector(u, Math.sin(a)*r); l.updateMatrixWorld(); this.sV0 = 1; this.r.shadowMap.needsUpdate = true; } B.zeichne(this.s, this.k, { fein: 1, bel: this.hell_ || 1, radius: this.aoR() }); }
