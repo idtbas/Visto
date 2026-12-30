@@ -27,15 +27,18 @@
       <div class="wahl" id="quelle" role="group" aria-label="Woher kommt der Ton?"></div>
       <div class="wahl" id="zoom" role="group" aria-label="Ausschnitt"></div>
       <div class="wahl" id="blick" role="group" aria-label="Ausschnitt des Modells"></div>
+      <button class="kn" id="tipp" aria-expanded="false" aria-controls="tippBox">Tipp</button>
       <button class="kn nurklein" id="auf" aria-expanded="false">Einstellungen</button>
     </div>
     <div id="werkleiste"><div class="wahl" id="huelle" role="group" aria-label="Gehäuse"></div><label id="zerlegenR"><span>Zerlegen</span><input type="range" id="zerlegen" min="0" max="1" step=".01" value="0"></label><div class="wahl" id="zeit3" role="group" aria-label="Zeitlupe für Bild und Ton"></div></div>
     <p id="lage" aria-live="polite"></p>
     <div id="meldung" role="status" hidden></div><div id="schild" role="status" hidden></div><p id="brandText" hidden></p>
+    <div id="tippBox" role="status" hidden></div>
     <div id="garage" role="group" aria-label="Motor aussuchen" hidden></div>
   </section>
 
   <aside id="tafel">
+  <div id="hand"><div class="wahl" id="handTeil" role="group" aria-label="Was liegt auf der Werkbank?"></div><div id="b-hand"><div id="handInhalt"></div></div></div>
   <div id="bau">
     <div id="bauKopf"><button id="zurueck" aria-label="Zurück zur Stückliste"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg></button><h2 id="bauName"></h2></div>
     <div id="b-bau">

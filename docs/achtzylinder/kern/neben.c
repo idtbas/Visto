@@ -23,19 +23,19 @@ static void nebenStart(void) {
 }
 // jede Millisekunde: Schalter, Drehzahlen der Elektromotoren, Wärme
 static void nebenSteuern(f d) {
-  const int an = ein[P_AN] > .5f, lauf = nIst > .6f*K(LEER) && an, bike = BIKE, fahrt = ein[P_MODUS] > .5f && ein[P_MODUS] < 1.5f; const f last = maxi(0, gasM)/maxi(VG*1e5f, 1)*nIst/K(ROT);
+  const int an = AN_ > .5f, lauf = nIst > .6f*K(LEER) && an, bike = BIKE, fahrt = ein[P_MODUS] > .5f && ein[P_MODUS] < 1.5f; const f last = maxi(0, gasM)/maxi(VG*1e5f, 1)*nIst/K(ROT);
   if (an) { if (!anVor) { klackI += .8f; zuendT = 0; } zuendT += d; ausT = 0; } else { if (anVor) klackI += .5f; ausT += d; zuendT = 0; } anVor = an;
-  tankZ = an && (lauf || zuendT < 1.6f || anlasser > .01f) && VG > 4e-4f ? 92 : 0; tankN += (tankZ - tankN)*d/(tankZ > 0 ? .10f : .28f);
+  tankZ = an && (lauf || zuendT < 1.6f || anlasser > .01f) && VG > 4e-4f && !(mA && mont[MO_PUMPE] > .5f) ? 92 : 0; tankN += (tankZ - tankN)*d/(tankZ > 0 ? .10f : .28f);
   { f z = lauf && !bike && wandK > .55f && ein[P_KAT] > .5f && ein[P_KAT] < 1.5f ? 235 : 0; luftN += (z - luftN)*d/(z > luftN ? .5f : .9f); } // Sekundärluftpumpe: heizt nach dem Kaltstart die Serienkats an, klingt wie ein kleiner Staubsauger
   // Wärme: Kühlwasser für den Lüfter, Rohre für den Klang und das Knistern
   heiss += (lauf ? (.35f + 1.5f*mini(last, 1) - .5f*grenze(tempo/30, 0, 1) - .012f*luefN - heiss)*d/35 : -heiss*d/90); heiss = grenze(heiss, 0, 1.2f);
-  f z = lauf && heiss > (luefZ > 1 ? .45f : .70f) ? 42 : !lauf && heiss > .5f && ausT < 45 ? 34 : 0; if (nz < 3 && bike) z = 0; luefZ = z; luefN += (z - luefN)*d/(z > luefN ? .9f : 2.2f); // der Cruiser hat keinen Lüfter
+  f z = lauf && heiss > (luefZ > 1 ? .45f : .70f) ? 42 : !lauf && heiss > .5f && ausT < 45 ? 34 : 0; if ((nz < 3 && bike) || (mA && mont[MO_LUEFTER] > .5f)) z = 0; luefZ = z; luefN += (z - luefN)*d/(z > luefN ? .9f : 2.2f); // der Cruiser hat keinen Lüfter
   { int i = R[kr[0]].s + R[kr[0]].n/2; f T = p[i]/(r[i]*RG); auspuffH += ((lauf ? grenze((T - 430)/650, .06f, 1) : 0) - auspuffH)*d/(lauf ? 14 : 55); }
   wandK += lauf ? -d*(.022f + .20f*mini(last, 1)) : d/150; wandK = grenze(wandK, 0, 1); static int uhr; if (++uhr >= 60) { uhr = 0; for (int k = 0; k < nR && !R[k].luft; k++) { f T = T0 + (R[k].Tw - T0)*(1 - .42f*wandK); for (int i = R[k].s; i < R[k].s + R[k].n; i++) Tw[i] = T; } }
   f rate = an ? .20f*auspuffH*(1 - auspuffH) : 3.2f*auspuffH*wurzel(auspuffH)*(ausT > 1); knZeit -= d*rate; // Abkühlendes Blech zieht sich zusammen und springt
   if (knZeit < 0) { knZeit = -ln(.5f + .4999f*zufall()); int k = tkN = (tkN + 1) % 3; f hz = 1800*ex(.62f + .62f*zufall()), w = 2*PI*hz/fs, q = ex(-.012f*w*(1 + zufall()*.4f)); tkA[k] = 2*q*cosinus(w); tkB[k] = -q*q; tkV[k] = w*(bike ? .013f : .0085f)*ex(.75f*glocke()); }
   // Anlasser: der Magnetschalter schlägt an, das Ritzel spurt ein; danach läuft er frei aus
-  int al = anlasser > .02f; if (al != anlVor) { klackB += al ? .55f : .45f; if (al) { spurT = .034f; ruckIn += 1; } else ruckIn += .3f; anlVor = al; } if (spurT > 0 && (spurT -= d) <= 0) klackB += .8f; if (al) anlN = om*(bike && nz > 2 ? 21.f : 12.3f)/(2*PI); else anlN *= 1 - d/.26f; anlKraft += ((al ? anlasser : 0) - anlKraft)*d/.02f;
+  int al = anlasser > .02f; if (al != anlVor) { klackB += al ? .55f : .45f; if (al) { spurT = .034f; ruckIn += 1; } else ruckIn += .3f; anlVor = al; } if (spurT > 0 && (spurT -= d) <= 0) klackB += .8f; if (al && mA && mont[MO_ZAHN] > .5f) anlN += (310 - anlN)*d/.22f; else if (al) anlN = om*(bike && nz > 2 ? 21.f : 12.3f)/(2*PI); else anlN *= 1 - d/.26f; anlKraft += ((al ? anlasser : 0) - anlKraft)*d/.02f;
   // Getriebe: Klauen rasten ein, das Spiel im Antrieb schlägt beim Lastwechsel um
   if (gang != gangVor || (fahrt && !fahrVor)) { klackB += bike ? (fahrt && !fahrVor ? 1.5f : .8f) : .16f; gangVor = gang; } fahrVor = fahrt;
   if (fahrt && kupp > .4f) { f g = K(KUPP)*.03f, s = wellM > g ? 1 : wellM < -.6f*g ? -1 : 0; if (s != 0) { if (s*lastVor < 0) klackB += bike ? .40f : .14f; lastVor = s; } }
