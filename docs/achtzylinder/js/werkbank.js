@@ -20,7 +20,7 @@ export class Werkbank {
   neu() { const w = this.w, Z = this.Z; w.welt.updateMatrixWorld(true); w.ketten(w.theta*PI/180); this.frei.clear(); this.wahl = null; this.hatte = null; this.kasten = new D.Box3();
     this.T = ordne(w.welt, w.mot, w.M, o => { const k = this.kasten; if (o.isInstancedMesh) { o.computeBoundingBox(); k.copy(o.boundingBox); } else { o.geometry.boundingBox || o.geometry.computeBoundingBox(); k.copy(o.geometry.boundingBox); } k.applyMatrix4(o.matrixWorld); return { min: k.min.toArray(), max: k.max.toArray() }; });
     for (const q of w.b.nocken) q.bank = this.unit(q.o)?.b ?? 0; for (const v of w.b.ventile) v.bank = w.M.zeilen.findIndex(q => q.j.includes(v.j)); this.steuern(); this.raum(); const aus = Object.entries(Z.aus).filter(([id]) => this.T.has(id)); Z.aus = {}; Z.fest = Object.fromEntries(Object.entries(Z.fest).filter(([id]) => this.T.has(id))); for (const [id, a] of aus) this.heraus(this.T.get(id), a, { sofort: 1 });
-    for (const [id, st] of Object.entries(Z.leit)) { const l = w.leit.l.get(id); if (!l) { delete Z.leit[id]; continue; } st.forEach((b, i) => { if (l.st[i].fest) return; if (b === null) { l.st[i] = { an: null }; w.leit.wecke(l, 2); } else if (b && w.leit.b.has(b) && b !== l.e[i].an) { l.st[i] = { an: b }; w.leit.wecke(l, 2); } }); } this.lockere(); this.wirk(); for (const f of this.hoerer) f('neu'); }
+    for (const [id, st] of Object.entries(Z.leit)) { const l = w.leit.l.get(id); if (!l) { delete Z.leit[id]; continue; } st.forEach((b, i) => { if (l.st[i].fest) return; if (b === null) { l.st[i] = { an: null }; w.leit.wecke(l, 2); } else if (b && w.leit.b.has(b) && b !== l.e[i].an) { l.st[i] = { an: b }; w.leit.wecke(l, 2); } }); } this.lockere(); this.wirk(); if (this.stapel?.fuer !== this.S.motor) this.merkeStand(); for (const f of this.hoerer) f('neu'); }
   unit(o) { let u; o.traverse(q => { u ||= this.T.get(q.userData.teil); }); return u; }
   steuern() { for (const q of [...this.w.b.nocken, ...this.w.b.ventile]) q.zv = (this.Z.zahn[q.bank] || 0)*18; this.w.neu = true; }
   wach() { return this.lebt || !!this.ringe?.visible; }
@@ -84,8 +84,13 @@ export class Werkbank {
   gemerkt(l) { const s = this.w.leben.wege?.find(q => q.leit === l.id); if (s) { s.zu = l.st.some(q => !q.fest && !q.an); s.o = l.x.slice(); s.n = l.n; } }
 
   // ---------- Folgen für den Motor ----------
+  // Rückgängig: Jeder Handgriff legt den Zustand davor auf einen Stapel
+  stand() { const { aus, fest, leit, zahn } = this.Z; return JSON.stringify({ aus, fest, leit, zahn }); }
+  merkeStand() { const s = this.stand(), a = this.stapel ??= []; if (a.fuer !== this.S.motor) { this.stapel = [s]; this.stapel.fuer = this.S.motor; return; } if (a.at(-1) !== s) { a.push(s); if (a.length > 60) a.shift(); } }
+  get kannZurueck() { return this.stapel?.fuer === this.S.motor && this.stapel.length > 1; }
+  zurueck() { if (!this.kannZurueck) { Ton.falsch(); return; } const vor = this.Z.aus; this.stapel.pop(); Object.assign(this.Z, JSON.parse(this.stapel.at(-1))); const innen = [...this.T.values()].find(u => u.innen && !vor[u.id] !== !this.Z.aus[u.id]); if (innen) this.halt(innen); this.waehle(null); this.A.neubau(); this.A.merke(); Ton.klick(); }
   spaet() { clearTimeout(this.uhr); this.uhr = setTimeout(() => this.nach(), 90); }
-  nach() { this.wirk(); this.A.merke(); for (const f of this.hoerer) f('bau'); this.w.neu = true; }
+  nach() { this.wirk(); this.merkeStand(); this.A.merke(); for (const f of this.hoerer) f('bau'); this.w.neu = true; }
   wirk() { const r = wirkung(this.T, this.Z, this.w.leit, this.w.M, { pfropf: this.pfropf?.() }); this.fehler = r.fehler; const h = r.feld.join(); if (h !== this.hatte) { this.hatte = h; this.A.klang.montiere(r.feld); this.A.gemessen?.(); } const o = [...r.ohne].sort((a, b) => a - b); this.Z.f = [...r.feld].map((v, i) => [i, +v.toFixed(3)]).filter(q => q[1]); this.Z.o = o; this.A.rohre(o); for (const l of this.w.leit.l.values()) this.gemerkt(l); if (!this.A.laeuft()) this.auslaufen(r.feld); }
   get ausgebaut() { return Object.keys(this.Z.aus).length; }
   auslaufen(f) { // Der Rechenkern schläft noch: Was offen ist, läuft trotzdem leer
