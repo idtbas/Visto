@@ -7,14 +7,14 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f*(i %
 
 const F_AO = KOPF + `uniform sampler2D tD; uniform vec2 px, pk; uniform float nah, fern, radius, dreh, schub; uniform vec4 fk;
 float ze(vec2 q) { float d = texture(tD, q).x; return nah*fern/(fern - d*(fern - nah)); }
-vec3 ort(vec2 q) { float z = ze(q); return vec3((q*2. - 1. + fk.xy)*pk*z, -z); }
-void main() { float d0 = texture(tD, u).x; if (d0 >= 1.) { aus = vec4(1., 1., 0., 0.); return; } vec3 p = ort(u);
-  vec3 l = ort(u - vec2(px.x, 0.)), r = ort(u + vec2(px.x, 0.)), o = ort(u + vec2(0., px.y)), n_ = ort(u - vec2(0., px.y));
+vec3 ort(vec2 q) { vec2 g = vec2(textureSize(tD, 0)); q = (clamp(floor(q*g), vec2(0.), g - 1.) + .5)/g; float z = ze(q); return vec3((q*2. - 1. + fk.xy)*pk*z, -z); }
+void main() { vec2 gd = vec2(textureSize(tD, 0)), m = (floor(u*gd - .5 + .01) + .5)/gd; float d0 = texture(tD, m).x; if (d0 >= 1.) { aus = vec4(1., 1., 0., 0.); return; } vec3 p = ort(m);
+  vec3 l = ort(m - vec2(px.x, 0.)), r = ort(m + vec2(px.x, 0.)), o = ort(m + vec2(0., px.y)), n_ = ort(m - vec2(0., px.y));
   vec3 dx = abs(l.z - p.z) < abs(r.z - p.z) ? p - l : r - p, dy = abs(n_.z - p.z) < abs(o.z - p.z) ? p - n_ : o - p; vec3 n = normalize(cross(dx, dy)), v = normalize(-p);
   float R = radius*clamp(-p.z*.55, .30, 1.6), rp = R/(-p.z)/pk.y*.5; rp = min(rp, .22); vec2 seite = vec2(pk.y/pk.x, 1.);
-  float w0 = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + dreh), s0 = fract(fract(dot(gl_FragCoord.xy, vec2(.7548776662, .56984029))) + schub), summe = 0.;
+  vec3 wr = fract(vec3(gl_FragCoord.xyx)*vec3(.1031, .1030, .0973)); wr += dot(wr, wr.yzx + 33.33); vec2 zu = fract((wr.xx + wr.yz)*wr.zy); float w0 = fract(zu.x + dreh), s0 = fract(zu.y + schub), summe = 0.;
   const int SL = 2, ST = 5; for (int i = 0; i < SL; i++) { float a = 3.14159265*(float(i) + w0)/float(SL); vec2 om = vec2(cos(a), sin(a)); vec3 dv = vec3(om, 0.), od = dv - dot(dv, v)*v, ax = normalize(cross(dv, v)), pn = n - ax*dot(n, ax); float pl = length(pn), sg = sign(dot(od, pn)), cn = clamp(dot(pn, v)/max(pl, 1e-5), 0., 1.), ga = sg*acos(cn);
-    float h[2]; for (int s = 0; s < 2; s++) { float dir = s == 0 ? -1. : 1., tief = cos(dir*1.57079633 + ga), ch = tief; for (int k = 0; k < ST; k++) { float t = (float(k) + s0)/float(ST); t = t*t + .012; vec2 q = u + dir*om*seite*rp*t; if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) break; vec3 w = ort(q) - p; float lw = length(w), f = clamp(1. - (lw - R*.55)/(R*.45), 0., 1.); ch = max(ch, mix(tief, dot(w/max(lw, 1e-6), v), f)); } h[s] = dir*acos(clamp(ch, -1., 1.)); }
+    float h[2]; for (int s = 0; s < 2; s++) { float dir = s == 0 ? -1. : 1., tief = cos(dir*1.57079633 + ga), ch = tief; for (int k = 0; k < ST; k++) { float t = (float(k) + s0)/float(ST); t = t*t + .012; vec2 q = m + dir*om*seite*rp*t; if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) break; vec3 w = ort(q) - p; float lw = length(w), f = clamp(1. - (lw - R*.55)/(R*.45), 0., 1.); ch = max(ch, mix(tief, dot(w/max(lw, 1e-6), v), f)); } h[s] = dir*acos(clamp(ch, -1., 1.)); }
     float h0 = ga + clamp(h[0] - ga, -1.57079633, 1.57079633), h1 = ga + clamp(h[1] - ga, -1.57079633, 1.57079633); float sn = sin(ga); summe += pl*.25*((cn + 2.*h0*sn - cos(2.*h0 - ga)) + (cn + 2.*h1*sn - cos(2.*h1 - ga))); }
   aus = vec4(clamp(summe/float(SL), 0., 1.), 0., 0., 1.); aus.g = clamp(-p.z/fern, 0., 1.); }`;
 const F_WEICH = KOPF + `uniform sampler2D tA, tD; uniform vec2 ri; uniform float nah, fern; float ze(vec2 q) { float d = texture(tD, q).x; return nah*fern/(fern - d*(fern - nah)); }
