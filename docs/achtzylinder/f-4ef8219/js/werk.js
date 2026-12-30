@@ -2,7 +2,7 @@
 class Achtzylinder extends AudioWorkletProcessor {
   constructor(o) {
     super(); const q = o.processorOptions, x = this.x = new WebAssembly.Instance(new WebAssembly.Module(q.kern), {}).exports, b = x.memory.buffer;
-    this.ein = new Float32Array(b, x.ein(), 48); this.ein.set(q.ein); this.plan = new Float32Array(b, x.plan(), 4096); this.plan.set(q.plan); new Float32Array(b, x.bahn(), q.bahn.length).set(q.bahn); x.start(sampleRate, q.teil, q.koernung);
+    this.ein = new Float32Array(b, x.ein(), 48); this.ein.set(q.ein); this.plan = new Float32Array(b, x.plan(), 4096); this.plan.set(q.plan); new Float32Array(b, x.bahn(), q.bahn.length).set(q.bahn); this.mont = new Float32Array(b, x.montage(), 320); if (q.mont) this.mont.set(q.mont); x.start(sampleRate, q.teil, q.koernung);
     this.aus = new Float32Array(b, x.aus(), 256); this.info = new Float32Array(b, x.info(), 256); this.takt = new Float32Array(b, x.takt(), 16*864); this.tj = 0;
     this.karte();
     this.uhr = 0; this.spiel = 0; this.n = 0; this.blende = 0; this.ziel = 1; this.umbau = null; this.lebt = true;
@@ -11,6 +11,7 @@ class Achtzylinder extends AudioWorkletProcessor {
       if (d.zahlen) { if (this.umbau) this.umbau = { ein: [...this.umbau.ein, ...d.zahlen.ein], plan: d.zahlen.plan }; else { for (const [i, w] of d.zahlen.ein) this.ein[i] = w; this.plan.fill(0); this.plan.set(d.zahlen.plan); x.zahlen(); } } // gleiche Rohre: ohne Lücke
       if (d.umbau) { this.umbau = { ein: [...(this.umbau?.ein || []), ...d.umbau.ein], plan: d.umbau.plan }; this.ziel = 0; }
       if (d.sprung) { this.sprung = this.sprung ? { ein: [...this.sprung.ein, ...d.sprung.ein], setze: [...this.sprung.setze, ...d.sprung.setze] } : d.sprung; this.ziel = 0; } // Ortswechsel: kurz ausblenden, umsetzen, einblenden
+      if (d.mont) this.mont.set(d.mont);
       if (d.setze) for (const [i, w] of d.setze) x.setze(i, w);
       if (d.ende) this.lebt = false;
     };

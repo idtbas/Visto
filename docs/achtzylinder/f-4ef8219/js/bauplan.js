@@ -20,6 +20,12 @@ export class Bau {
     const enden = gruppe.map((g, i) => { if (!Array.isArray(g)) return [this.kr[g], 1]; const s = sekundaer(strang, i, g); s.wirbel.push([.15, .08]); this.verbinde(...g.map(k => [this.kr[k], 1]), [s, 0]); if (!s.nach) return [s, 1]; this.verbinde([s, 1], [s.nach, 0]); this.paare.push([s, s.nach]); return [s.nach, 1]; }); // nach: Rohr hinter einem eigenen Lader je Gruppe
     this.verbinde(...enden, [ziel, 0]);
   }
+  // Ausgebaute Rohre: Es bleibt nur ein Stummel, dahinter ist frei. Was dadurch lose in der Luft hängt, wird ebenfalls zur offenen Mündung
+  ohne(nummern) { // Wo kein Gas mehr hinkommt, genügt ein Deckel: ein Knoten mit nur einem Ende
+    const offen = [], weg = new Set(nummern.map(i => this.abgas[i]).filter(Boolean)), seite = r => r.w[0][1] < 0 ? 0 : 1, auf = (r, n) => { if (this.muend.some(([q, m]) => q === r && m === n)) return; if (this.muend.length < 20) { this.muend.push([r, n, seite(r)]); } else this.knoten.push([[r, n]]); };
+    const vorn = new Map([...weg].map(r => [r, this.kr.includes(r) || this.knoten.some(k => k.some(([q, n]) => q === r && n === 0) && k.some(([q, n]) => n === 1 && !weg.has(q)))])); this.knoten = this.knoten.map(k => k.filter(([q, n]) => !(weg.has(q) && n === 1)));
+    for (const r of weg) { r.bild = { kat: r.kat || 0, topf: !!r.wolle }; r.L = .035; r.wirbel = []; r.kat = 0; r.wolle = null; if (vorn.get(r)) { offen[seite(r)] ??= r.w[0]; auf(r, 1); } else { this.muend = this.muend.filter(([q, n]) => q !== r || n !== 1); this.knoten.push([[r, 1]]); } }
+    const allein = this.knoten.filter(k => k.length === 1 && !(weg.has(k[0][0]))); this.knoten = this.knoten.filter(k => k.length && !allein.includes(k)); for (const [[r, n]] of allein) auf(r, n); return offen; }
   zahlen(kopf, zyl, orte) {
     const alle = [...this.abgas, ...this.saugrohre], nr = r => r ? alle.indexOf(r) : -1, P = new Float32Array(4096);
     const k = { ...kopf, nz: zyl.length, blR0: nr(this.blech[0]), blR1: nr(this.blech[1]), klR0: nr(this.klappen[0]), klR1: nr(this.klappen[1]), rohrL: nr(this.rohrL), schn1: nr(this.schn[0]), schn2: nr(this.schn[1]), lad1: nr(this.lad1), lad2: nr(this.lad2),
@@ -76,7 +82,7 @@ export function plane(e, S) {
   if (aufl === 3) Object.assign(kopf, { rv: .052*Math.sqrt(flussS), jl: 1e-3, nT: 1, kompO: 7.6 }); e.lader?.(kopf, aufl);
   const zyl = Array.from({ length: n }, (_, j) => ({ phi: folge.phi[j], gut: GUT[j]*F.gut, strang: Math.max(0, b.strang.findIndex((_, i) => o.gruppen?.[i]?.flat(3).includes(j))) }));
   if (A.einzel) zyl.forEach((q, j) => { q.strang = e.seite[j]; });
-  const [r, l = r] = ort.muendung, [sr, sl = sr] = ort.strahl;
-  return { kopf, folge, aufl, plan: b.zahlen(kopf, zyl, { kasten: e.wagen.kasten, quellen: [r, l, s.ort, e.block], strahl: [sr, sl], achsen: e.wagen.achsen }), rohre: b.abgas.map(q => ({ w: q.w, d: q.d, l: q.l ?? true, d0: q.d0, d1: q.d1, T: q.T, kat: q.kat || 0, topf: !!q.wolle, kr: b.kr.indexOf(q) })), lader: b.turbine.filter(Boolean).map(([v, n]) => ({ ort: v.w.at(-1), zu: v.w.at(-2), nach: n.w[1] })), saugL: b.sr[0].L, werte: kopf, ort: [r, l], strahl: [sr, sl], phi: zyl.map(q => q.phi), hub: z.hub, V, zwei: b.strang.filter(Boolean).length > 1 };
+  const offen = S.ohne?.length ? b.ohne(S.ohne) : [], [r, l = r] = ort.muendung, einer = ort.muendung.length < 2, [sr, sl = sr] = ort.strahl;
+  return { kopf, folge, aufl, plan: b.zahlen(kopf, zyl, { kasten: e.wagen.kasten, quellen: [offen[0] || einer && offen[1] || r, offen[1] || einer && offen[0] || l, s.ort, e.block], strahl: [sr, sl], achsen: e.wagen.achsen }), rohre: b.abgas.map(q => ({ w: q.w, d: q.d, l: q.l ?? true, d0: q.d0, d1: q.d1, T: q.T, kat: q.kat || 0, topf: !!q.wolle, ...q.bild, kr: b.kr.indexOf(q) })), lader: b.turbine.filter(Boolean).map(([v, n]) => ({ ort: v.w.at(-1), zu: v.w.at(-2), nach: n.w[1] })), saugL: b.sr[0].L, werte: kopf, ort: [r, l], strahl: [sr, sl], phi: zyl.map(q => q.phi), hub: z.hub, V, zwei: b.strang.filter(Boolean).length > 1 };
 }
 const laenge2 = (b, ort) => ort.lg ?? (b.strang[0] ? b.strang[0].reduce((s, r) => s + r.L, 0) : 0);

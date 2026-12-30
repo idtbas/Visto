@@ -21,7 +21,7 @@ export class Buendel {
   stoffe() { for (const q of this.b) this.stoff(q); }
   // Vor jedem Bild: Was sich bewegt hat oder anders sichtbar ist, wandert ins Bündel. Liefert, ob sich etwas getan hat
   folge() { let neu = false; const nr = this.runde = (this.runde || 0) + 1, sicht = o => { if (o === this.welt || !o) return !o || o.visible; const u = o.userData; if (u.sr !== nr) { u.sr = nr; u.sv = o.visible && !u.fort && sicht(o.parent); } return u.sv; }; // sr, sv: Merkzettel, damit jeder Ast nur einmal geprüft wird
-    for (const { m, l, s, alt } of this.b) { let da = 0; for (let j = 0; j < l.length; j++) { const o = l[j], v = sicht(o) ? 1 : 0; if (v !== s[j]) { s[j] = v; m.setVisibleAt(j, !!v); neu = true; } if (!v) continue; da = 1; const e = o.matrixWorld.elements, a = 16*j; let x = false; for (let k = 0; k < 16; k++) if (e[k] !== alt[a + k]) { const f = Math.fround(e[k]); if (f !== alt[a + k]) { alt[a + k] = f; x = true; } } if (x) { m.setMatrixAt(j, o.matrixWorld); neu = true; } } m.visible = !!da; }
+    for (const { m, l, s, alt } of this.b) { let da = 0; for (let j = 0; j < l.length; j++) { const o = l[j], w = o.userData.vs, v = w !== undefined ? w : sicht(o) ? 1 : 0; if (v !== s[j]) { s[j] = v; m.setVisibleAt(j, !!v); neu = true; } if (!v) continue; da = 1; const e = o.matrixWorld.elements, a = 16*j; let x = false; for (let k = 0; k < 16; k++) if (e[k] !== alt[a + k]) { const f = Math.fround(e[k]); if (f !== alt[a + k]) { alt[a + k] = f; x = true; } } if (x) { m.setMatrixAt(j, o.matrixWorld); neu = true; } } m.visible = !!da; }
     return neu; }
 }
 export { EBENE };
