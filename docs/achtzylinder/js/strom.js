@@ -20,9 +20,9 @@ export const STROMER = { id: 'strom', name: 'Elektro', strom: true, kurz: '6 Pol
   vorn: { art: 1, p: 2, nut: 48, di: 142, da: 215, la: 112, N: 18, stab: 29, schraeg: .9, imax: 950, mmax: 240, pmax: 147e3, nmax: 18000, z: [29, 80, 25, 84] },
   gemein: { zellen: 96, kap: 230, rib: .042, pakku: 366e3, plad: 95e3, tot: .35, guete: 1, spiel: .0016, steif: 14500, gehM: 1, gehD: 1, kuehl: 135, chemie: 0, zwk: 550, kapsel: .62, lagerg: 24 },
   daten: { J: .02, reib: 0, leer: 1000, rot: 18000, ia: 9.036, rad: .335, masse: 1830, cw: .325, kupp: 420, kn0: 0, knb: 1, haft: 9.6, drossel: 0, einzel: 0, brenn: 1, mech: 1, mode: 1, kabMotor: 0, offen: 0, kabine: 1, kettO: 0, kettA: 0, duesen: 0, anlM: 0, anlN: 30, tankV: 80, oelV: 2.1, wasV: 9, akku: 33, getrA: 0, quiF: 860, brKr: 9.8 },
-  gaenge: [1], block: [-1.12, 0, .36], front: [1.42, 0, .36],
+  gaenge: [1], block: [-1.05, 0, .36], front: [1.24, 0, .36],
   // Was Zeichnung und Oberfläche von jedem Motor erwarten: Zylinder, Rohre und Abgasanlage gibt es hier nicht
-  zyl: { n: 0, bohr: .09, hub: .09, pleuel: .15, verd: 10 }, seite: [], ventile: { ne: 0, na: 0, de: 0, da: 0 }, folgen: [{ name: '', text: '', phi: [0] }], anlagen: [{ name: '', text: '', kat: 0, fae: 0 }], kruemmer: [['', '']], zeigX: [], klappe: false, saug: { ort: [2.0, 0, .45], rohr: [.3, .04, .04] }, serie: {}, mik: { motor: [-1.12, .1, .98], saug: [2.45, .1, .5] } };
+  zyl: { n: 0, bohr: .09, hub: .09, pleuel: .15, verd: 10 }, seite: [], ventile: { ne: 0, na: 0, de: 0, da: 0 }, folgen: [{ name: '', text: '', phi: [0] }], anlagen: [{ name: '', text: '', kat: 0, fae: 0 }], kruemmer: [['', '']], zeigX: [], klappe: false, saug: { ort: [2.0, 0, .45], rohr: [.3, .04, .04] }, serie: {}, mik: { motor: [-1.05, .1, .98], saug: [2.45, .1, .5] } };
 export const EI = Object.fromEntries('iu iv iw id iq ud uq uzk amp soc twi tro tum twas takk pmech fe takt bereit et fehler wh zurueck km mv nv twv pverl npumpe noelp nluefter the soll schuetz tgetr fw m radVv idv iqv thev kraft usoc reku thrv thr iav ibv'.split(' ').map((n, i) => [n, 64 + i])); // Plätze der Messwerte, wie in infoStrom
 const NULL = { nz: 0, bohr: .09, hub: .09, pleuel: .15, verd: 10, de: .03, ne: 2, le: .01, da: .03, na: 2, la: .01, halbE: 120, halbA: 120 };
 export function planeStrom(e, S) {
@@ -31,5 +31,5 @@ export function planeStrom(e, S) {
   KOPF.forEach((n, i) => { P[i] = Number.isFinite(k[n]) ? k[n] : 0; }); const K = KOPF.length, ORT = K + 6, Z = 176; P.set(e.wagen.kasten, K);
   const orte = [[2.0, -.25, .45], [.1, 0, .22], e.front, e.block], n = [1, 0, 0]; orte.forEach((q, i) => q.forEach((x, a) => { P[ORT + 4*a + i] = x; })); P.set([...n, -1, 0, 0], ORT + 12);
   MASCHINE.forEach((n, i) => { P[Z + i] = h[n]; P[Z + MASCHINE.length + i] = e.allrad ? v[n] : 0; }); FELDER.forEach((n, i) => { P[Z + 2*MASCHINE.length + i] = G[n]; }); if (2*MASCHINE.length + FELDER.length > 80) throw new Error('Bauplan: zu viele Werte');
-  return { kopf: k, folge: { phi: [0] }, aufl: 0, plan: P.slice(0, 260), rohre: [], lader: [], saugL: .3, werte: { ...k, tankV: G.zellen*G.kap*3.65/1000 }, ort: [[2.0, 0, .4], [-1.23, 0, .36]], strahl: [[1, 0, 0], [-1, 0, 0]], phi: [0], hub: .1, V: 0, zwei: false, h, v: e.allrad ? v : null, gemein: G };
+  return { kopf: k, folge: { phi: [0] }, aufl: 0, plan: P.slice(0, 260), rohre: [], lader: [], saugL: .3, werte: { ...k, tankV: G.zellen*G.kap*3.65/1000 }, ort: [[2.0, 0, .4], e.block], strahl: [[1, 0, 0], [-1, 0, 0]], phi: [0], hub: .1, V: 0, zwei: false, h, v: e.allrad ? v : null, gemein: G };
 }
