@@ -41,9 +41,33 @@ Bild und Ton lesen dieselben Zahlen. Wer den Hub verstellt, bekommt längere Kur
 
 - **Ohne Unterbrechung:** Bleiben die Rohre gleich, übernimmt der laufende Motor neue Zahlen zwischen zwei Rechenschritten (`zahlen` in `kern/motor.c`). Andere Rohre brauchen ein neues Netz, dann wird der Ton kurz aus- und wieder eingeblendet.
 - **Einzeln hören:** Jede Baugruppe lässt sich allein anhören. Das Mikrofon wandert dazu ans Teil und danach zurück.
-- **Vereinfacht:** Die Nockenwellen liegen bei jedem Motor oben, auch beim Cruiser und beim Dragster. Die Karosserie ist nur eine Hülle. Halter, Schläuche und Schrauben sind Zutat des Bildes und haben keinen Einfluss auf den Ton.
+- **Vereinfacht:** Die Nockenwellen liegen bei jedem Motor oben, auch beim Cruiser und beim Dragster. Die Karosserie ist nur eine Hülle. Halter sind Zutat des Bildes und haben keinen Einfluss auf den Ton.
 
 3D-Darstellung mit [three.js](https://threejs.org) (MIT, Lizenz in `lib/LICENSE-three.txt`), unverändert mitgeliefert.
+
+### Schrauben, Regal, Messplatz
+
+Jedes Teil lässt sich aus- und einbauen, jede Schraube drehen, jedes Kabel abziehen und neu verlegen. Was fehlt oder falsch steckt, fehlt auch im Rechenkern.
+
+| Aufgabe | Datei |
+|---|---|
+| Regeln der Montage: was woran sitzt, was davor sitzt, was ein fehlendes Teil im Kern bewirkt, Kabelnetz mit Kurzschluss | `js/montage.js` |
+| Ausbauen, ablegen, einbauen, Drehmoment, Stecker, Rückgängig | `js/werkbank.js`, Bedienfeld in `js/handseite.js` |
+| Schrauben aller Größen | `js/bolzen3d.js` |
+| Kabel und Schläuche als Seile mit Steckern | `js/leitung3d.js` |
+| Regal: Motor von null, Bilder der Teile, blaue Umrisse, Ziehen aus dem Regal, Baufolge, Motorständer | `js/regal.js` |
+| Ausführungen je Teil, Nachrüstteile, Leitungen von der Rolle | `js/katalog.js` |
+| Sensoren und ihre Signale | `js/signale.js`, Bedienfeld in `js/messseite.js` |
+| Tisch, Koffer, Messbox, Laptop, Multimeter, Endoskop, Zündlichtpistole | `js/geraete3d.js`, `js/endoskop.js` |
+| Das Betriebssystem des Laptops und seine Programme | `js/laptopos.js`, `js/laptopapps.js`, `js/handbuch.js` |
+| Kennfeld für Zündung und Gemisch, das der Laptop in das Steuergerät schreibt | `js/kennfeld.js` |
+| Tipp-Knopf und geführte Aufgaben | `js/tipps.js`, `js/aufgaben.js`, `js/messaufgaben.js` |
+| Tastatur und Trackpad | `js/tastatur.js` |
+| Geräusche der Werkbank, alle gerechnet | `js/geraeusch.js` |
+
+- **Baufolge:** Die Reihenfolge im Regal kommt aus denselben Regeln wie das Zerlegen. Ein Teil erscheint nach seinem Träger und vor allem, was es verdeckt.
+- **Bilder der Teile:** Der Browser zeichnet sie beim Öffnen aus den echten 3D-Teilen, also passen sie immer zum Umbau.
+- **Bündelung:** Tausende Einzelteile landen in wenigen Zeichenaufrufen (`js/buendel.js`). Sie bleiben trotzdem einzeln anfassbar.
 
 ### Betriebsstoffe
 
