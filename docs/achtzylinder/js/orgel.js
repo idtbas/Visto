@@ -9,6 +9,7 @@ const WEISS = [0, 2, 4, 5, 7, 9, 11, 12], SCHWARZ = [1, 3, 6, 8, 10];
 export class Orgel {
   constructor({ ton, stand }) { this.ton = ton; this.stand = stand; this.lied = -1; this.z = 0; }
   stimme(e, S) { // höchster Ton knapp unter der Höchstdrehzahl
+    if (e.strom) { this.n = f0 => f0; this.fmax = 1060; this.leer = 110; this.basis = this.grund(12); return; } // Der Elektromotor steht still und singt den Ton selbst
     const phi = (e.folgen[S.kurbel] || e.folgen[0]).phi, z = new Set(phi.map(p => Math.round(p % 720))).size, oben = Math.min(S.grenze, e.daten.rot)*.965; this.n = f0 => f0*120/z; const fmax = oben*z/120; this.fmax = fmax; this.leer = e.daten.leer*1.05*z/120; this.basis = this.grund(12);
   }
   grund(hoch) { const m = Math.floor(12*Math.log2(this.fmax/440)) - hoch; return 440*2**(m/12); } // im Kammerton-Raster

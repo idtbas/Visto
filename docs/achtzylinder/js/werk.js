@@ -26,7 +26,7 @@ class Achtzylinder extends AudioWorkletProcessor {
     this.blende = b;
     // Überlast erkennen: läuft die Wanduhr dem Ton davon, war die Rechnung zu langsam
     if (this.n % 64 === 0) { const j = Date.now(), t = currentTime*1000; if (this.uhr) { const v = (j - this.uhr) - (t - this.ton); if (j - this.uhr < 700 && v > -80) this.spiel = Math.max(0, this.spiel*.93 + v); else this.spiel = 0; if (this.spiel > 90 && this.n > 900) { this.port.postMessage({ ueberlast: this.spiel }); this.spiel = 0; } } this.uhr = j; this.ton = t; }
-    if (++this.n % 6 === 0) { const p = new Float32Array(this.x.memory.buffer, this.x.druck(), z + 1).slice(); const nz = this.plan[0], j = this.tj = (this.tj + 1) % nz, t = this.takt.slice(j*864, j*864 + 864); this.port.postMessage({ p, info: this.info.slice(), j, takt: t }, [p.buffer, t.buffer]); } // Verlauf des letzten Umlaufs, je Sendung ein Zylinder
+    if (++this.n % 6 === 0) { const p = new Float32Array(this.x.memory.buffer, this.x.druck(), z + 1).slice(); const nz = this.plan[0] || 2, j = this.tj = (this.tj + 1) % nz, t = this.takt.slice(j*864, j*864 + 864); this.port.postMessage({ p, info: this.info.slice(), j, takt: t }, [p.buffer, t.buffer]); } // Verlauf des letzten Umlaufs, je Sendung ein Zylinder
     return this.lebt;
   }
 }
