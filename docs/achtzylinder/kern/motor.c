@@ -11,6 +11,23 @@ enum { K_NZ, K_BOHR, K_HUB, K_PLEUEL, K_VERD, K_DE, K_NE, K_LE, K_DA, K_NA, K_LA
   K_VENTM, K_KOLBM, K_STEUT, K_FEDN, K_OKTAN, K_KLOPFR, K_ZUENDV, K_QFAKT, K_UNW1, K_UNW2, K_SCHAUF, K_LAGERT, K_WGOFFEN, K_BOVART, K_ALS, K_LADEART, K_GETRA, K_GETRH, K_SCHALTZ, K_Z1, K_Z2, K_Z3, K_Z4, K_Z5, K_Z6, K_Z7, K_ACHSZ,
   K_REIFA, K_STOLLA, K_STOLLN, K_KAVF, K_GRIFF, K_GRIFFQ, K_QUIA, K_QUIF, K_RADJ, K_BRART, K_BRLOCH, K_BRQ, K_BRF, K_BRM, K_BRKR, K_KUPPA, K_BLOCKD, K_ZWEIRAD, K_GRIFFA, K_LEERF, K_TANKV, K_OELV, K_WASV, K_AKKU, K_TROCKEN, K_NUA, K_NUB, K_HUL,
   K_KA0, K_KA1, K_KA2, K_KA3, K_KA4, K_KA5, K_QX0, K_QY0 = K_QX0 + 4, K_QZ0 = K_QY0 + 4, K_QR0 = K_QZ0 + 4, K_ZYL = 176, K_ROHRE = K_ZYL + 5*MZ };
+// Zwei Kerne aus einer Quelle: ohne ELEK der Verbrenner, mit ELEK der elektrische Antrieb (strom.c)
+#if ELEK
+static void geraetStrom(void); static void probeStrom(void); static void stromNeu(void); static void stromStart(void); static int stromSetze(int was, f x); static void infoStrom(void);
+#define GERAET_STROM geraetStrom(); return;
+#define PROBE_STROM probeStrom(); return;
+#define UMBAU_STROM stromNeu(); return;
+#define START_STROM stromStart(); stromNeu();
+#define SETZE_STROM if (stromSetze(was, x)) return;
+#define INFO_STROM infoStrom(); return;
+#else
+#define GERAET_STROM
+#define PROBE_STROM
+#define UMBAU_STROM
+#define START_STROM
+#define SETZE_STROM
+#define INFO_STROM
+#endif
 static f plan[4096];
 EXPORT(plan) f *plan_(void) { return plan; }
 #define K(x) plan[K_##x]
@@ -186,6 +203,7 @@ static f blendeA(f x) { f d = K(DROSSEL), a = 6.f + 78.f*x; f k = PI/180; f b = 
 static void setzeGang(f g) { zielGang = grenze(g, 1, K(GAENGE)); schaltT = (zielGang > gang ? .16f : .24f)*K(SCHALTZ); }
 static void nebenSteuern(f d); static void stoffeSteuern(f d); static f zuendT_(void);
 static void geraet(void) {
+  GERAET_STROM
   montSteuern(.001f); nebenSteuern(.001f); teileSteuern(.001f); stoffeSteuern(.001f);
   const int einz = K(EINZEL) > .5f; const f d = .001f, IA = K(IA), RAD = K(RAD), rot = K(ROT), nL = K(LEER), skL = nL/760, skR = rot/8250; zeit += d; nIst = om*30/PI; nD += ((nIst - nVor)/d - nD)*.02f; nVor = nIst; f an = AN_, gas = grenze(ein[P_GAS], 0, 1), br = ein[P_BREMSE]; if (mA) { if (mont[MO_PEDAL] > .5f) gas = 0; br *= 1 - mont[MO_BREMSE]; } int fahrt = ein[P_MODUS] > .5f && ein[P_MODUS] < 1.5f, rennen = fahrt && ein[P_BAHN] > .5f;
   // Fahrer auf der Strecke
@@ -377,6 +395,10 @@ static void koerper(void) {
 #include "stoffe.c"
 static f zuendT_(void) { return zuendT; }
 #include "hoeren.c"
+#if ELEK
+#include "felder.c"
+#include "strom.c"
+#endif
 #define P_HISS 4.8e-3f
 #ifndef GLATT_T
 #define GLATT_T 9.0e-5f // Zeitkonstante bei voller Strömung, 1800 Hz; abgestimmt nach Hörurteil
@@ -384,7 +406,7 @@ static f zuendT_(void) { return zuendT; }
 #endif
 static f uMit[2], glP[2][2]; static f gitK[2][31], gitP[2][32]; static int gitI;
 static f strN[2][2]; static f faltK[31]; static f faltP[3][32]; static int faltI;
-static void probe(void) { // ein Abtastwert Schall an den Quellen, Schalldruck in 1 m Abstand
+static void probe(void) { PROBE_STROM // ein Abtastwert Schall an den Quellen, Schalldruck in 1 m Abstand
   for (int s = 0; s < teil; s++) { quelle[0] = quelle[1] = quelle[2] = 0; schritt(); for (int q = 0; q < 3; q++) faltP[q][faltI] = quelle[q]; faltI = (faltI + 1) & 31; } taktSchreiben();
   koerper(); blechKlang(); const f k0 = 1.2f/(4*PI);
   for (int q = 0; q < 3; q++) { f y = 0; if (teil == 1) y = faltP[q][(faltI - 1) & 31]; else for (int i = 0; i < 31; i++) y += faltK[i]*faltP[q][(faltI - 1 - i) & 31]; if (q < 2) { gitP[q][gitI] = y; y = 0; for (int i = 0; i < 31; i++) y += gitK[q][i]*gitP[q][(gitI - i) & 31]; } roh[q] = y*k0; } gitI = (gitI + 1) & 31;
@@ -418,28 +440,31 @@ static void gitterStart(void) {
       v *= 8.686f*GITTER*(1 - stufe(fr, 5500, 13000)); v = v/(1 + v/26); G[m_] = hoch(10, .05f*mini(v, 10)); }
     for (int i = 0; i < 31; i++) { f x = G[0]; for (int m_ = 1; m_ < 16; m_++) x += 2*G[m_]*cosinus(2*PI*m_*(i - 15)/31); gitK[s][i] = x/31; } }
 }
+#if !ELEK
 #include "felder.c"
+#endif
 static void zylStart(void) { for (int j = 0; j < nz; j++) { Zyl *z = &Z[j]; f th = um(theta - z->phi)*PI/180, a = HUB/2, s = sinus(th), c = cosinus(th);
     z->V = VC + AK*(a + PLEUEL - a*c - wurzel(PLEUEL*PLEUEL - a*a*s*s)); z->p = P0; z->T = 330; z->m = P0*z->V/(RG*330); z->U = z->m*uvonT(330); z->x = 0; z->brennt = 0; z->roh = 0; z->bm = 0; z->wz = 1; } }
 INL void fuelle(f *M_, f *U_, f *P_, f *T_, f V, f T, f g) { *P_ = P0; *T_ = T; *M_ = P0*V/(RG*T); *U_ = *M_*RG/(g - 1)*T; }
 static f modeA, blockA; static void gussNeu(void) { if (modeA != K(MODE) || blockA != K(BLOCKD)) { modeA = K(MODE); blockA = K(BLOCKD); koerperStart(); } } // anderer Block, andere Eigenschwingungen
 EXPORT(umbau) void umbau_(void) { // Rohrnetz nach dem Bauplan neu bauen, der Motor läuft weiter
-  netz(); ventile(); gussNeu(); halbE_ = K(HALBE)*(1 + .9f*flatt); halbA_ = K(HALBA)*(1 + .9f*flatt); zylStart(); nM = 0; aS[0] = aS[1] = nMs[0] = nMs[1] = 0; flamme[0] = flamme[1] = 0; IG[0] = 0; for (int i = 0; i < 7; i++) IG[i + 1] = plan[K_G1 + i]; teileNetz();
+  UMBAU_STROM netz(); ventile(); gussNeu(); halbE_ = K(HALBE)*(1 + .9f*flatt); halbA_ = K(HALBA)*(1 + .9f*flatt); zylStart(); nM = 0; aS[0] = aS[1] = nMs[0] = nMs[1] = 0; flamme[0] = flamme[1] = 0; IG[0] = 0; for (int i = 0; i < 7; i++) IG[i + 1] = plan[K_G1 + i]; teileNetz();
   const f *q = plan + muAnf; int n = (int)*q++; for (int k = 0; k < n; k++, q += 3) { int ro = (int)q[0], re = (int)q[1], s = (int)q[2]; M[nM++] = (Mund){ ro, re, s, 0, 0, 0 }; if (s < 2) { aS[s] += Af[R[ro].s + R[ro].n]; nMs[s]++; } } gitterStart();
   plV = K(PLV); kaV = K(KAV); llV = maxi(K(LLV), .0015f); fuelle(&plM, &plU, &plP, &plT, plV, 300, GF); fuelle(&kaM, &kaU, &kaP, &kaT, kaV, 295, GF); fuelle(&llM, &llU, &llP, &llT, llV, 300, GF); for (int b = 0; b < 4; b++) fuelle(&tuM[b], &tuU[b], &tuP[b], &tuT[b], maxi(K(TUV), 5e-4f), 700, GA); ladM = 0; laderStart();
 }
 EXPORT(zahlen) void zahlen_(void) { // neue Zahlen bei gleichem Rohrnetz: ohne Tonlücke übernehmen
+  UMBAU_STROM
   AK = PI/4*BOHR*BOHR; VH = AK*HUB; VC = VH/(K(VERD) - 1); VG = VH*nz; lL = lA*K(LEERF); ventile(); gussNeu(); for (int i = 0; i < 7; i++) IG[i + 1] = plan[K_G1 + i]; f v = K(PLV)/plV; plM *= v; plU *= v; plV = K(PLV); v = K(KAV)/kaV; kaM *= v; kaU *= v; kaV = K(KAV); v = maxi(K(LLV), .0015f)/llV; llM *= v; llU *= v; llV = maxi(K(LLV), .0015f);
 }
 EXPORT(start) void start_(f rate, int unterteilung, f koernung) {
   fs = rate; teil = unterteilung; fein = koernung; dt = 1/(fs*teil); theta = 40; om = 0; gang = 1; zielGang = 1; tempo = 0; kaltT = 1; einL = 118; ausL = 118; klappe = 1; seitStart = 0; zeit = 0; zaehler = 0;
-  umbau_(); leerI = 14e-6f*lL; blechStart(); koerperStart(); kabineStart(); nebenStart(); stoffeVoll(); montStart();
+  umbau_(); leerI = 14e-6f*lL; blechStart(); koerperStart(); kabineStart(); nebenStart(); stoffeVoll(); montStart(); START_STROM
   f s = 0; for (int i = 0; i < 31; i++) { f x = (i - 15)*.5f*.93f, h = x == 0 ? 1 : sinus(PI*x)/(PI*x), w = .42f + .5f*cosinus(PI*(i - 15)/16) + .08f*cosinus(2*PI*(i - 15)/16); faltK[i] = h*w; s += faltK[i]; } for (int i = 0; i < 31; i++) faltK[i] /= s;
 }
-EXPORT(setze) void setze_(int was, f x) { if (was == 0) theta = x; if (was == 1) om = x*PI/30; if (was == 2) tempo = radV = x; if (was == 3) { kaltT = wandK = x; } if (was == 4) gang = zielGang = x; if (was == 5) { seitStart = 5; zaehler = (u32)(fs*teil); } if (was == 6) autoX = x; if (was == 7) hoerNeu = 1; if (was == 9) { stoffeVoll(); if (x > .5f) { st[ST_OELT] = 95; st[ST_WAST] = 90; } } if (was >= 20 && was < 20 + ST_ANZ) { st[was - 20] = x; if (was == 20 + ST_SPRITP) leit = x; } if (was == 50) { ratN = x == 3 ? 5 : x == 4 ? 1 : 4; ratT = 0; ratA = (int)x; } if (was == 8) { bS = x; if (ein[P_BAHN] > 1.5f) { bX = x; bY = bW = 0; } else bahnOrt(); } }
+EXPORT(setze) void setze_(int was, f x) { SETZE_STROM if (was == 0) theta = x; if (was == 1) om = x*PI/30; if (was == 2) tempo = radV = x; if (was == 3) { kaltT = wandK = x; } if (was == 4) gang = zielGang = x; if (was == 5) { seitStart = 5; zaehler = (u32)(fs*teil); } if (was == 6) autoX = x; if (was == 7) hoerNeu = 1; if (was == 9) { stoffeVoll(); if (x > .5f) { st[ST_OELT] = 95; st[ST_WAST] = 90; } } if (was >= 20 && was < 20 + ST_ANZ) { st[was - 20] = x; if (was == 20 + ST_SPRITP) leit = x; } if (was == 50) { ratN = x == 3 ? 5 : x == 4 ? 1 : 4; ratT = 0; ratA = (int)x; } if (was == 8) { bS = x; if (ein[P_BAHN] > 1.5f) { bX = x; bY = bW = 0; } else bahnOrt(); } }
 static void stillen(void) { // nach einem Rechenfehler alle Klangspeicher leeren
     for (int o = 0; o < 2; o++) { strN[o][0] = strN[o][1] = zischE[o] = strahlU[o] = uS[o] = flamme[o] = 0; for (int i = 0; i < 4; i++) zz[o][i] = 0; for (int i = 0; i < 512; i++) zischL[o][i] = 0; } ruhe = 0; for (int q = 0; q < 2; q++) { uMit[q] = glP[q][0] = glP[q][1] = 0; for (int i = 0; i < 32; i++) gitP[q][i] = 0; } for (int q = 0; q < 3; q++) { for (int i = 0; i < 32; i++) faltP[q][i] = 0; for (int i = 0; i < 1024; i++) hd_[q][i] = 0; } for (int i = 0; i < 4; i++) hs_[i] = 0; blechStart(); nebenLeer(); zischDE = drL[0] = drL[1] = 0;
 }
-static void mehrInfo(void) { info[17] = leerI*1e6f; info[18] = winkelVerst; info[42] = lader; info[43] = plP*1e-5f; info[44] = bX; info[45] = bY; info[46] = bW; info[47] = bS; info[48] = hatGas; info[49] = bremsW; info[50] = startB; info[51] = einL; info[52] = ausL; info[53] = wastegate; info[54] = llP*1e-5f; info[55] = abblas; info[56] = zeit; info[57] = drosselA; info[58] = fang; info[59] = aufl == 2 ? tuP[0]*1e-5f : 0; info[60] = flatt; info[61] = llT; info[112] = radV; info[113] = gleit; info[114] = klopfN; info[115] = klopfJ; { f s = 0; for (int j = 0; j < nz; j++) s += Z[j].kv; info[116] = s/nz; } info[117] = kruemT; info[118] = bremsT; info[119] = quietsch; info[120] = aQuer; info[121] = turboT; info[122] = fakF1; info[123] = fakF2; info[124] = wellM; info[125] = K(UNW1)*om*om; info[126] = K(UNW2)*om*om; info[9] = anlN; info[10] = luefN; info[62] = tankN; info[63] = beschl; info[127] = heiss; info[226] = aQuer;
+static void mehrInfo(void) { INFO_STROM info[17] = leerI*1e6f; info[18] = winkelVerst; info[42] = lader; info[43] = plP*1e-5f; info[44] = bX; info[45] = bY; info[46] = bW; info[47] = bS; info[48] = hatGas; info[49] = bremsW; info[50] = startB; info[51] = einL; info[52] = ausL; info[53] = wastegate; info[54] = llP*1e-5f; info[55] = abblas; info[56] = zeit; info[57] = drosselA; info[58] = fang; info[59] = aufl == 2 ? tuP[0]*1e-5f : 0; info[60] = flatt; info[61] = llT; info[112] = radV; info[113] = gleit; info[114] = klopfN; info[115] = klopfJ; { f s = 0; for (int j = 0; j < nz; j++) s += Z[j].kv; info[116] = s/nz; } info[117] = kruemT; info[118] = bremsT; info[119] = quietsch; info[120] = aQuer; info[121] = turboT; info[122] = fakF1; info[123] = fakF2; info[124] = wellM; info[125] = K(UNW1)*om*om; info[126] = K(UNW2)*om*om; info[9] = anlN; info[10] = luefN; info[62] = tankN; info[63] = beschl; info[127] = heiss; info[226] = aQuer;
   for (int j = 0; j < MZ; j++) { Zyl *z = &Z[j]; info[64 + j] = j < nz ? z->p : P0; info[80 + j] = z->funke; info[96 + j] = z->T; z->funke *= .5f; if (z->brennt && z->wb > .01f && z->wb < .97f) z->funke = 1; } }
 #include "schnittstelle.c"
