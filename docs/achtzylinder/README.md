@@ -1,6 +1,6 @@
 # Motoren zum Anhören
 
-Motorenwerkstatt im Browser: neun fertige Motoren, acht Vorlagen und beliebig viele eigene. Jedes Teil von der Kurbelwelle bis zum Reifen lässt sich ändern, in 3D ansehen und anhören. Kein Ton der Simulation ist aufgenommen. Alles, was man hört, entsteht in Echtzeit aus der gerechneten Gasströmung und aus Schwingungen der Bauteile. Einstieg ist `index.html`, ohne Bauschritt und ohne Internet. Hauptgerät ist ein Tablet im Querformat mit Kopfhörern.
+Motorenwerkstatt im Browser: neun fertige Verbrenner, ein Elektroantrieb, acht Vorlagen und beliebig viele eigene. Jedes Teil von der Kurbelwelle bis zum Reifen lässt sich ändern, in 3D ansehen und anhören. Kein Ton der Simulation ist aufgenommen. Alles, was man hört, entsteht in Echtzeit aus der gerechneten Gasströmung, beim Elektroantrieb aus den Magnetkräften, und aus Schwingungen der Bauteile. Einstieg ist `index.html`, ohne Bauschritt und ohne Internet. Hauptgerät ist ein Tablet im Querformat mit Kopfhörern.
 
 ## Die Motoren
 
@@ -17,7 +17,26 @@ Motorenwerkstatt im Browser: neun fertige Motoren, acht Vorlagen und beliebig vi
 | Cruiser V2, 1,87 l | Harley-Davidson 114 | 161 / 155 Nm | 70 / 69 kW |
 | Eigenbau | keines | 1 bis 16 Zylinder; Reihe, V, Boxer oder W | |
 
-Alle laufen auf demselben Rechenkern. Ein Motor besteht nur aus Daten in `js/motoren.js`: Maße, Zündfolgen, Ventile, Ansaugung, Krümmer und Abgasanlagen.
+Diese laufen auf demselben Rechenkern. Ein Motor besteht nur aus Daten in `js/motoren.js`: Maße, Zündfolgen, Ventile, Ansaugung, Krümmer und Abgasanlagen.
+
+## Der Elektroantrieb
+
+Vorbild für die Maße ist der Heckantrieb des Tesla Model 3: Dauermagnetmotor mit 6 Polen und 54 Nuten, einstufig übersetzt mit 31/81 und 24/83 Zähnen, also 9,04 zu 1. Er hat einen eigenen Rechenkern (`kern/strom.c`, übersetzt nach `js/kernstrom.js`), Fahrwerk, Raum und Gehör teilt er mit den Verbrennern.
+
+| Teil | Modell | Datei |
+|---|---|---|
+| Wechselrichter | sechs Transistoren schalten die Akkuspannung im wählbaren Takt auf die Wicklungen, mit Totzeit, gerechnet in 192.000 Schritten je Sekunde | `kern/strom.c` |
+| Motor | drei Phasenströme im mitdrehenden Bezug, Sättigung, Feldschwächung, Dauermagnete, Kurzschlussläufer oder Reluktanz | `kern/strom.c`, Maße in `js/strom.js` |
+| Klang | Luftspaltfeld an jedem Zahn, daraus nach Maxwell die Zugkraft, daraus Schwingungen von Ständerring und Gehäuse; dazu Zahneingriffe, Lager, Pumpen, Schütze und der Warnton für Fußgänger | `kern/strom.c` |
+| Akku | Ruhespannung, Innenwiderstand, Erwärmung, Laden und Bremsen in den Akku | `kern/strom.c` |
+| Was sich umbauen lässt | Pole, Nuten, Wicklung, Magnete, Schrägung, Luftspalt, Transistoren, Takt, Zellen, zweiter Motor vorn | `js/strombau.js` |
+| 3D-Modell mit Wicklung, Wechselrichter, Akku und sichtbarem Drehfeld | | `js/strom3d.js` |
+| Montageregeln und Fehlercodes | | `js/strommontage.js` |
+| Namen, Ausführungen, geführte Aufgaben | | `js/stromnamen.js`, `js/stromaufgaben.js` |
+
+- **Fehler wie in echt:** Ohne Pilotleitung bleiben die Schütze offen, zwei vertauschte Phasen lösen die Überstromabschaltung aus, ein durchgebrannter Transistor lässt den Motor ruckeln.
+- **Nachgelesen:** Zähnezahlen, Nuten und Pole, Bauart der Motoren vorn und hinten, Durchmesser des Ständers.
+- **Angenommen:** Takt des Wechselrichters, Eigenschwingungen, Dämpfung und alle Pegel. Sie liegen in üblicher Größe, gemessen ist nichts davon.
 
 ## Die Werkstatt
 
@@ -125,7 +144,7 @@ Zwei Ohren wie beim Kunstkopf, aber ohne Kapsel und ohne Anschlag. Die Lautstär
 
 Umschalter „Original“: `js/original.js` spielt fertige Hörproben aus `ton/` Byte für Byte so ab, wie sie sind. Die Dateien gehören nicht zum Repo und liegen nur im Artefakt; ohne sie bleibt die Simulation. `python3 pruefen/huellkurve.py` zeichnet ihre Kurve neu.
 
-`js/bauplan.js` übersetzt einen Motor in Rohre, Knoten und Öffnungen für den Kern. Oberfläche: `js/app.js`, Zeichnung `js/bild.js`, `js/wagen.js` und `js/zylinder.js`, Strecke `js/strecke.js`, Motororgel `js/orgel.js`, Tonausgabe `js/klang.js` und `js/werk.js` (AudioWorklet). `js/kern.js` ist der übersetzte Rechenkern, erzeugt mit `sh kern/bau.sh` (clang und wasm-ld).
+`js/bauplan.js` übersetzt einen Motor in Rohre, Knoten und Öffnungen für den Kern. Oberfläche: `js/app.js`, Zeichnung `js/bild.js`, `js/wagen.js` und `js/zylinder.js`, Strecke `js/strecke.js`, Motororgel `js/orgel.js`, Tonausgabe `js/klang.js` und `js/werk.js` (AudioWorklet). `js/kern.js` und `js/kernstrom.js` sind die übersetzten Rechenkerne, erzeugt mit `sh kern/bau.sh` (clang und wasm-ld).
 
 ## Was belegt ist und was nicht
 
@@ -157,6 +176,7 @@ node pruefen/seite.mjs bilder motoren r5,r4   # nur eine Auswahl
 - Fünfzylinder: [Audi MediaCenter, RS 3](https://www.audi-mediacenter.com/en/high-performance-redefined-audi-rs-3-sportback-and-rs-3-sedan-14310/the-engine-legendary-five-cylinder-14313)
 - Superbike: [BMW Motorrad, S 1000 RR](https://www.bmw-motorrad.co.uk/en/models/sport/s1000rr/technicaldata.html)
 - Cruiser: [Milwaukee-Eight](https://www.wikipedia.org/wiki/Harley-Davidson_Milwaukee-Eight_engine)
+- Elektroantrieb: [Zähnezahlen](https://insideevs.com/news/518692/tesla-model-3y-drive-units/), [Betriebsanleitung Model 3](https://www.tesla.com/ownersmanual/model3/en_mo/GUID-E414862C-CFA1-4A0B-9548-BE21C32CAA58.html), [Nuten und Pole](https://digitalcommons.calpoly.edu/cgi/viewcontent.cgi?article=4644&context=theses), [Maße des Ständers](https://strathprints.strath.ac.uk/84639/1/Bhuiyan_etal_Springer_2023_Modelling_and_optimization_of_interior.pdf), [andere Angabe zum Durchmesser](https://www.sciencedirect.com/science/article/pii/S2590123025011831)
 - Zündfolgen: [Firing order](https://en.wikipedia.org/wiki/Firing_order)
 - Reifen: Rollgeräuschformel aus CNOSSOS-EU, Fahrzeugklasse 1, aus dem Gedächtnis übernommen und nicht nachgeschlagen
 - Ohrkurven: KEMAR-Messungen von Bill Gardner und Keith Martin, MIT Media Lab, 1994
