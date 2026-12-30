@@ -189,7 +189,7 @@ async function starten() { if (laeuft) return; $('stand').textContent = 'Rohre w
 async function anwerfen() { const kalt = !S.an || !(info?.[0] > e.daten.leer*.6); if (kalt && service.hindert()) return false; try { await starten(); } catch { return false; } if (kalt) { klang.direkt([[1, e.daten.leer*1.2], [3, 0], [5, 0], [24, 95], [25, 90]]); setze({ an: 1 }); } return true; } // läuft er noch nicht, sofort warm starten
 $('start').onclick = async () => { if (original()) { datei.laeuft ? datei.halt() : datei.spiele(); return; } const an = S.an ? 0 : 1; orgelAus(); lauf = null; try { await starten(); } catch { return; } setze({ an }); };
 klang.beiFehler = t => { $('stand').textContent = t + ' Bitte die Seite neu laden.'; };
-klang.beiRohren = () => bild.baue(e, P); klang.beiStufe = () => zeige(); klang.beiKnacken = () => { $('stand').textContent = 'Zu viel für dieses Gerät, bitte eine kleinere Rechenstufe wählen'; };
+klang.beiRohren = () => bild.baue(e, P); klang.beiStufe = () => zeige(); klang.beiKnacken = () => { $('stand').textContent = 'Rechenstufe zu hoch für dieses Gerät'; };
 klang.beiBild = d => { const vor = info; info = d.info; if (werk && d.takt) werk.leben.verlauf(d.j, d.takt, info); bild.auto = info[16]; if (kurs()) { bild.bahnOrt = [info[44], info[45], info[46]]; bild.neu = true; } bild.flamme = [info[38], info[39]]; if (klang.rohre) bild.wellen(d, klang.rohre, S.zeit < 1); if (vor && kurs()) rennen(vor, info); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { datei.halt(); service.giesse(0); service.sichere(); merke(); } if (laeuft && !original()) { if (document.hidden) { tritt('gas', 0); orgelAus(); klang.schlafen(true); } else klang.schlafen(false); } });
 
