@@ -53,6 +53,7 @@ Jedes Teil lässt sich aus- und einbauen, jede Schraube drehen, jedes Kabel abzi
 |---|---|
 | Regeln der Montage: was woran sitzt, was davor sitzt, was ein fehlendes Teil im Kern bewirkt, Kabelnetz mit Kurzschluss | `js/montage.js` |
 | Ausbauen, ablegen, einbauen, Drehmoment, Stecker, Rückgängig | `js/werkbank.js`, Bedienfeld in `js/handseite.js` |
+| Leitungen am heißen Krümmer: qualmen, dann durchgeschmort | `js/hitze.js` |
 | Schrauben aller Größen | `js/bolzen3d.js` |
 | Kabel und Schläuche als Seile mit Steckern | `js/leitung3d.js` |
 | Regal: Motor von null, Bilder der Teile, blaue Umrisse, Ziehen aus dem Regal, Baufolge, Motorständer | `js/regal.js` |

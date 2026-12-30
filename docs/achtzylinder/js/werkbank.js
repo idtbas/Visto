@@ -5,19 +5,20 @@ import { formen } from './leitung3d.js';
 import { EBENE } from './buendel.js';
 import { G as Ton } from './geraeusch.js';
 import { info as teilInfo, GRUPPE } from './namen.js';
+import { Hitze } from './hitze.js';
 const PI = Math.PI, kl = (x, a, b) => Math.min(b, Math.max(a, x)), V = (x, y, z) => new D.Vector3(x, y, z), sanft = t => t*t*(3 - 2*t), HOCH = V(0, 0, 1), EIN = new D.Quaternion();
 const zahl = (x, n = 0) => (+x).toFixed(n).replace('.', ',').replace('-', '−');
 
 export class Werkbank {
   constructor(w, A) { // w: Werkstatt, A: { S, klang, info, laeuft, merke, setze, zeige, service, rohre, stand }
-    this.w = w; this.A = A; w.tisch = this; this.frei = new Map(); this.an = false; this.wahl = null; this.fehler = []; this.T = new Map(); this.locker = []; this.hoerer = new Set(); this.gr = new D.Group(); this.gr.visible = false; w.s.add(this.gr); this.strahl = new D.Raycaster(); this.strahl.layers.enable(EBENE); this.ringe = null; this.greifen(); w.leit.beiRuhe = l => this.gemerkt(l); w.leit.verborgen = q => { const u = this.T.get(q.o.userData.teil); return !!u && this.aufRegal(u); }; }
+    this.w = w; this.A = A; w.tisch = this; this.hitze = new Hitze(this); this.frei = new Map(); this.an = false; this.wahl = null; this.fehler = []; this.T = new Map(); this.locker = []; this.hoerer = new Set(); this.gr = new D.Group(); this.gr.visible = false; w.s.add(this.gr); this.strahl = new D.Raycaster(); this.strahl.layers.enable(EBENE); this.ringe = null; this.greifen(); w.leit.beiRuhe = l => this.gemerkt(l); w.leit.verborgen = q => { const u = this.T.get(q.o.userData.teil); return !!u && this.aufRegal(u); }; }
   get S() { return this.A.S; }
   get Z() { const m = this.S.mont ??= {}; return m[this.S.motor] ??= leer(); }
   get echt() { return !this.S.egal; }
   leereAblage() { delete this.S.mont?.[this.S.motor]; }
 
   // ---------- Nach jedem Aufbau des Modells ----------
-  neu() { const w = this.w, Z = this.Z; w.welt.updateMatrixWorld(true); w.ketten(w.theta*PI/180); this.frei.clear(); this.wahl = null; this.hatte = null; this.kasten = new D.Box3();
+  neu() { const w = this.w, Z = this.Z; w.welt.updateMatrixWorld(true); w.ketten(w.theta*PI/180); this.hitze.neu(); this.frei.clear(); this.wahl = null; this.hatte = null; this.kasten = new D.Box3();
     this.T = ordne(w.welt, w.mot, w.M, o => { const k = this.kasten; if (o.isInstancedMesh) { o.computeBoundingBox(); k.copy(o.boundingBox); } else { o.geometry.boundingBox || o.geometry.computeBoundingBox(); k.copy(o.geometry.boundingBox); } k.applyMatrix4(o.matrixWorld); return { min: k.min.toArray(), max: k.max.toArray() }; });
     for (const q of w.b.nocken) q.bank = this.unit(q.o)?.b ?? 0; for (const v of w.b.ventile) v.bank = w.M.zeilen.findIndex(q => q.j.includes(v.j)); this.steuern(); this.raum(); this.geraete?.neu(); this.eigene(); const aus = Object.entries(Z.aus).filter(([id]) => this.T.has(id)); Z.aus = {}; Z.fest = Object.fromEntries(Object.entries(Z.fest).filter(([id]) => this.T.has(id))); for (const [id, a] of aus) this.heraus(this.T.get(id), a, { sofort: 1 });
     this.regalLeit(); this.leitHer(); this.lockere(); this.wirk(); if (this.stapel?.fuer !== this.S.motor) this.merkeStand(); for (const f of this.hoerer) f('neu'); }
@@ -26,18 +27,19 @@ export class Werkbank {
   eigene() { const L = this.Z.eigen; if (!L?.length) return; for (const q of L) if (!this.w.leit.l.has(q.id)) this.legLeitung(q); this.w.leit.netz(); }
   legLeitung(q) { const M = this.w.M, y = this.my0 - .75 - (q.nr % 5)*.16, n = 9, w = Array.from({ length: n }, (_, i) => [M.xm - q.L/2 + q.L*i/(n - 1), y + Math.sin(i*1.3)*.05, .02 + q.r]); return this.w.leit.dazu({ id: q.id, n: q.n, w, r: q.r, farbe: q.farbe, e: [0, 1].map(i => ({ typ: q.typ[i], an: null, s: q.s?.[i] || 1 })), f: q.f || {}, eigen: 1, steif: q.steif ?? .5, max: q.L*1.6 }); }
   neueLeitung(v) { const Z = this.Z, L = Z.eigen ??= [], nr = 1 + Math.max(0, ...L.map(q => q.nr)), q = { ...v, id: 'e' + nr, nr }; L.push(q); const l = this.legLeitung(q); l.st = [{ an: null }, { an: null }]; this.w.leit.netz(); this.w.leit.wecke(l, 2); this.merkeL(l); this.nach(); return l; }
-  regalLeit() { const Z = this.Z, baum = this.T.je.get('Kabelbaum') || []; for (const l of this.w.leit.l.values()) { if (l.werkzeug) continue; const ast = l.st.some(s => s.fest), u = ast && baum.find(u => (u.b ?? 0) === (l.stamm ?? 0)), weg = Z.ab?.[l.id] || u && this.anker(u)?.art === 2 ? 1 : 0; if (l.aus !== weg) { l.aus = weg; for (const i of [0, 1]) l.m[i]?.forEach(o => { o.userData.vs = weg ? 0 : undefined; }); l.neu = 1; this.w.neu = true; } } }
+  regalLeit() { const Z = this.Z, baum = this.T.je.get('Kabelbaum') || []; for (const l of this.w.leit.l.values()) { if (l.werkzeug) continue; const du = Z.durch?.[l.id] ? 1 : 0; if ((l.durch || 0) !== du) { l.durch = du; l.hitze = 0; this.w.leit.netzAlt = 1; this.w.neu = true; } const ast = l.st.some(s => s.fest), u = ast && baum.find(u => (u.b ?? 0) === (l.stamm ?? 0)), weg = Z.ab?.[l.id] || u && this.anker(u)?.art === 2 ? 1 : 0; if (l.aus !== weg) { l.aus = weg; for (const i of [0, 1]) l.m[i]?.forEach(o => { o.userData.vs = weg ? 0 : undefined; }); l.neu = 1; this.w.neu = true; } } }
   nimmLeitung(l, i = 0) { // eine Leitung aus dem Regal: Sie liegt auf der Matte, das erste Ende kommt in die Hand
-    delete this.Z.ab?.[l.id]; l.aus = 0; const M = this.w.M, n = l.n, m = l.L0/2; l.st = l.st.map(s => s.fest ? s : { an: null }); if (!l.st.some(s => s.fest)) { for (let k = 0; k <= n; k++) { l.x[3*k] = M.xm - m + 2*m*k/n; l.x[3*k + 1] = this.my0 - .7 + Math.sin(k*.6)*.04; l.x[3*k + 2] = .05 + l.r; } l.v.set(l.x); } this.regalLeit(); this.w.leit.wecke(l, 2); this.merkeL(l); this.nach(); this.waehle({ stecker: { l, i } }); }
+    delete this.Z.ab?.[l.id]; delete this.Z.durch?.[l.id]; l.aus = 0; const M = this.w.M, n = l.n, m = l.L0/2; l.st = l.st.map(s => s.fest ? s : { an: null }); if (!l.st.some(s => s.fest)) { for (let k = 0; k <= n; k++) { l.x[3*k] = M.xm - m + 2*m*k/n; l.x[3*k + 1] = this.my0 - .7 + Math.sin(k*.6)*.04; l.x[3*k + 2] = .05 + l.r; } l.v.set(l.x); } this.regalLeit(); this.w.leit.wecke(l, 2); this.merkeL(l); this.nach(); this.waehle({ stecker: { l, i } }); }
   weiter(l, i) { return this.geraete?.weiter(l, i) || (this.w.leit.frei(l, 1 - i) && !l.werkzeug && this.w.leit.passt(l, 1 - i).length ? { l, i: 1 - i } : null); }
   nullen(wie = 'alles') { // leerer Ständer, volles Regal
-    const Z = this.Z; if (this.S.an) this.A.setze({ an: 0 }); this.waehle(null); this.merkeStand(); Z.fest = {}; Z.zahn = {}; Z.aus = {}; const L = zerlegtFuer(this.T, wie); for (const u of L) Z.aus[u.id] = 2; const weg = new Set(L), los = q => { for (let u = q && this.T.get(q.o.userData.teil); u; u = u.t) if (weg.has(u)) return true; return false; };
+    const Z = this.Z; if (this.S.an) this.A.setze({ an: 0 }); this.waehle(null); this.merkeStand(); Z.fest = {}; Z.zahn = {}; Z.aus = {}; Z.durch = {}; const L = zerlegtFuer(this.T, wie); for (const u of L) Z.aus[u.id] = 2; const weg = new Set(L), los = q => { for (let u = q && this.T.get(q.o.userData.teil); u; u = u.t) if (weg.has(u)) return true; return false; };
     Z.ab = {}; for (const l of this.w.leit.l.values()) { if (l.werkzeug) continue; const b = l.e.map((e, i) => (l.eigen ? l.st[i].an : e.an) && this.w.leit.b.get(l.eigen ? l.st[i].an : e.an)); if (!b.some(los) && !(l.st.some(s => s.fest) && (this.T.je.get('Kabelbaum') || []).some(u => weg.has(u)))) continue; if (!l.st.some(s => s.fest)) Z.ab[l.id] = 1; Z.leit[l.id] = l.st.map(s => s.fest ? 0 : null); }
     Z.null = { wie, t: 0, teile: L.filter(u => !u.bolz).length, bolzen: L.filter(u => u.bolz).length }; this.A.leeren?.(); this.A.neubau(); this.A.merke(); }
   unit(o) { let u; o.traverse(q => { u ||= this.T.get(q.userData.teil); }); return u; }
   steuern() { for (const q of [...this.w.b.nocken, ...this.w.b.ventile]) q.zv = (this.Z.zahn[q.bank] || 0)*18; this.w.neu = true; }
   wach(dt) { const g = this.geraete?.takt(dt), r = this.regal?.bild(dt); return this.lebt || !!this.ringe?.visible || g || r; }
-  danach(dt, I) { this.ringeSetzen(); }
+  danach(dt, I) { this.ringeSetzen(); this.hitze.bild(dt, I); }
+  liegt(u) { return !sitzt(this.Z, u); }
   kaesten(was) { if (was === 'matte') { const k = new D.Box3(), b = new D.Box3(); for (const q of this.frei.values()) if (q.art === 1) k.union(b.setFromCenterAndSize(q.zp || q.p, V(q.d.length(), q.d.length(), .05).multiplyScalar(.8))); if (k.isEmpty()) k.setFromCenterAndSize(V(this.w.M.xm, this.my0 - .5, 0), V(1.6, .9, .05)); return k; } return null; }
   kastenVon(u) { const k = new D.Box3(), b = new D.Box3(); for (const o of u.o) { const g = o.isInstancedMesh ? (o.computeBoundingBox(), o.boundingBox) : o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); k.union(b.copy(g).applyMatrix4(this.lage(o, u))); } return k; }
   hin(k, eng = 3.4) { const w = this.w, c = k.getCenter(V()), R = Math.max(.05, k.getSize(V()).length()/2), v = w.k.position.clone().sub(w.o.target).normalize(), aus = V(w.M.xm, w.M.ym, w.M.zm), r = c.clone().sub(aus); v.z = Math.max(v.z, .25); v.normalize(); r.z *= .5; if (r.length() > .08 && r.length() < .9 && r.normalize().dot(v) < -.1) v.reflect(r).normalize(); v.z = Math.max(.12, v.z); v.normalize(); w.angefasst = true; w.geh(c.clone().addScaledVector(v, Math.max(.32, R*eng)), c); }
@@ -88,17 +90,17 @@ export class Werkbank {
   alles() { // alles wieder zusammen: zuerst, was unten liegt, dann was darüber gehört. Kabel zurück auf Serie, Schrauben fest
     const L = Object.keys(this.Z.aus).map(id => this.T.get(id)).filter(Boolean), offen = new Set(L.filter(u => !u.bolz)), r = []; while (offen.size) { let u = [...offen].find(u => !(u.t && offen.has(u.t) && !u.matte) && ![...offen].some(v => v !== u && v.vor.includes(u))); u ||= [...offen][0]; offen.delete(u); r.push(u); }
     let t = 0; const s = Math.min(.14, 5/(r.length || 1)), dreh = (B, t0) => B.forEach((b, k) => { this.hinein(b, { warte: t0 + k*.02 }); const q = this.frei.get(b.id); if (q) q.leise = 1; }); for (const u of r) { this.hinein(u, { warte: t }); dreh(u.bolzen.filter(b => this.Z.aus[b.id]), t + .6); t += s; } dreh(L.filter(b => this.Z.aus[b.id]), t);
-    this.Z.fest = {}; this.Z.zahn = {}; delete this.Z.ab; delete this.Z.null; this.regalLeit(); for (const l of this.w.leit.l.values()) if (!l.eigen && !l.werkzeug) l.st.forEach((q, i) => { if (!q.fest && q.an !== l.e[i].an) this.w.leit.stecke(l, i, l.e[i].an); }); this.Z.leit = Object.fromEntries(Object.entries(this.Z.leit).filter(([id]) => this.w.leit.l.get(id)?.werkzeug || this.w.leit.l.get(id)?.eigen)); this.lockere(); if (L.length) Ton.ratsche(.6, 14); this.nach(); }
+    this.Z.fest = {}; this.Z.zahn = {}; delete this.Z.ab; delete this.Z.null; delete this.Z.durch; this.regalLeit(); for (const l of this.w.leit.l.values()) if (!l.eigen && !l.werkzeug) l.st.forEach((q, i) => { if (!q.fest && q.an !== l.e[i].an) this.w.leit.stecke(l, i, l.e[i].an); }); this.Z.leit = Object.fromEntries(Object.entries(this.Z.leit).filter(([id]) => this.w.leit.l.get(id)?.werkzeug || this.w.leit.l.get(id)?.eigen)); this.lockere(); if (L.length) Ton.ratsche(.6, 14); this.nach(); }
 
   // ---------- Stecker ----------
   trenne(l, i, leise) { this.w.leit.zieh(l, i); this.merkeL(l); if (!leise) Ton.stecker(1); this.w.neu = true; }
   stecke(l, i, id) { const alt = this.w.leit.viele(id) ? [] : [...this.w.leit.l.values()].filter(q => q.st.some((e, k) => e.an === id && (q !== l || k !== i))); this.w.leit.stecke(l, i, id); this.merkeL(l); alt.forEach(q => this.merkeL(q)); Ton.stecker(0); this.w.neu = true; this.nach(); }
   merkeL(l) { const st = l.st.map(s => s.fest ? undefined : s.an ?? null), wie = l.st.every((s, i) => s.fest || s.an === l.e[i].an); if (wie) delete this.Z.leit[l.id]; else this.Z.leit[l.id] = st.map(x => x === undefined ? 0 : x); }
-  gemerkt(l) { const s = this.w.leben.wege?.find(q => q.leit === l.id); if (s) { s.zu = l.st.some(q => !q.fest && !q.an); s.o = l.x.slice(); s.n = l.n; } }
+  gemerkt(l) { const s = this.w.leben.wege?.find(q => q.leit === l.id); if (s) { s.zu = !!l.durch || l.st.some(q => !q.fest && !q.an); s.o = l.x.slice(); s.n = l.n; } }
 
   // ---------- Folgen für den Motor ----------
   // Rückgängig: Jeder Handgriff legt den Zustand davor auf einen Stapel
-  stand() { const { aus, fest, leit, zahn, ab, eigen, null: n } = this.Z; return JSON.stringify({ aus, fest, leit, zahn, ab: ab || {}, eigen: eigen || [], null: n ? { ...n, t: 0 } : 0 }); }
+  stand() { const { aus, fest, leit, zahn, ab, eigen, durch, null: n } = this.Z; return JSON.stringify({ aus, fest, leit, zahn, ab: ab || {}, durch: durch || {}, eigen: eigen || [], null: n ? { ...n, t: 0 } : 0 }); }
   merkeStand() { if (this.regal?.setzt) return; const s = this.stand(), a = this.stapel ??= []; if (a.fuer !== this.S.motor) { this.stapel = [s]; this.stapel.fuer = this.S.motor; return; } if (a.at(-1) !== s) { a.push(s); if (a.length > 60) a.shift(); } }
   get kannZurueck() { return this.stapel?.fuer === this.S.motor && this.stapel.length > 1; }
   zurueck() { if (!this.kannZurueck) { Ton.falsch(); return; } const vor = this.Z.aus, zeit = this.Z.null?.t; this.stapel.pop(); Object.assign(this.Z, JSON.parse(this.stapel.at(-1))); if (this.Z.null) this.Z.null.t = zeit || 0; const innen = [...this.T.values()].find(u => u.innen && !vor[u.id] !== !this.Z.aus[u.id]); if (innen) this.halt(innen); this.waehle(null); this.A.neubau(); this.A.merke(); Ton.klick(); }

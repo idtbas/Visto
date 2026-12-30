@@ -73,9 +73,9 @@ export function zerlegtFuer(T, wie) { // Welche Teile liegen am Anfang einzeln i
 // ---------- Wirkung ----------
 // L: { signal(art, i) → Leitung, die in der Buchse dieser Art steckt, oder null; weg(typ) … } siehe netzwerk()
 export function netzwerk(leit) { // Kabel als Netz: Welche Buchse hängt woran?
-  const b = [...leit.b.values()], in_ = new Map(); for (const l of leit.l.values()) if (!l.aus) l.st.forEach((s, i) => { if (s.an) in_.set(s.an, { l, i }); });
+  const b = [...leit.b.values()], in_ = new Map(); for (const l of leit.l.values()) if (!l.aus && !l.durch) l.st.forEach((s, i) => { if (s.an) in_.set(s.an, { l, i }); });
   const buchsen = art => b.filter(q => q.f?.art === art), steckt = q => in_.get(q.id) || null, gegen = (q) => { const s = steckt(q); if (!s) return null; const e = s.l.st[1 - s.i]; return e.fest ? null : e.an ? leit.b.get(e.an) : null; };
-  const nb = new Map(), dran = (a, z, l) => { if (!nb.has(a)) nb.set(a, []); nb.get(a).push([z, l]); }; for (const l of leit.l.values()) if (!l.aus && !l.werkzeug && ['pol', 'oese'].includes(l.e[0].typ) && l.st[0].an && l.st[1].an) { dran(l.st[0].an, l.st[1].an, l); dran(l.st[1].an, l.st[0].an, l); }
+  const nb = new Map(), dran = (a, z, l) => { if (!nb.has(a)) nb.set(a, []); nb.get(a).push([z, l]); }; for (const l of leit.l.values()) if (!l.aus && !l.durch && !l.werkzeug && ['pol', 'oese'].includes(l.e[0].typ) && l.st[0].an && l.st[1].an) { dran(l.st[0].an, l.st[1].an, l); dran(l.st[1].an, l.st[0].an, l); }
   const zusammen = q => { const S = new Set(), W = q ? [q.id] : []; while (W.length) { const a = W.pop(); if (S.has(a)) continue; S.add(a); W.push(...(nb.get(a) || []).map(q => q[0])); } return new Set([...S].map(a => leit.b.get(a)?.f?.art)); }; // welche Klemmen über dicke Kabel miteinander verbunden sind
   const pfad = (q, z) => { const von = new Map([[q.id, null]]), W = [q.id]; for (const a of W) { if (a === z.id) { const L = []; for (let k = a; von.get(k); k = von.get(k)[0]) L.push(von.get(k)[1]); return L; } for (const [n, l] of nb.get(a) || []) if (!von.has(n)) { von.set(n, [a, l]); W.push(n); } } return []; };
   return { b, buchsen, steckt, gegen, zusammen, pfad };
@@ -83,6 +83,7 @@ export function netzwerk(leit) { // Kabel als Netz: Welche Buchse hängt woran?
 const nr = j => 'Zylinder ' + (j + 1);
 export function wirkung(T, Z, leit, M, w = {}) { // w: Werte des Bauplans. Liefert { feld, fehler, plan }
   const f = new Float32Array(FELD), F = [], je = T.je, alle = n => je.get(n) || [], ok = u => sitzt(Z, u), da = n => alle(n).every(ok), fehlt = n => alle(n).length > 0 && !da(n), teil = n => { const L = alle(n); return L.length ? L.filter(u => !ok(u)).length/L.length : 0; }, N = netzwerk(leit), set = (k, x) => { f[MO[k]] = Math.max(f[MO[k]], +x); }, zyl = (j, k, x) => { f[64 + 16*j + MZ[k]] = Math.max(f[64 + 16*j + MZ[k]], +x); }, melde = (code, text, tun, schwer = 1) => { if (!F.some(q => q.text === text)) F.push({ code, text, tun, schwer }); };
+  for (const l of leit.l.values()) if (l.durch && !l.aus && l.st.some(s => s.an)) melde('', l.na + ' ist durchgeschmort', 'Tippe die Leitung an und nimm eine neue. Verlege sie weiter weg vom Krümmer.', 2);
   const baeume = alle('Kabelbaum'), lebt = b => { const q = N.buchsen('ecu')[b]; return ok(alle('Motorsteuergerät')[0] || { id: '' }) && (!baeume.length || baeume.every(u => u.b !== b || ok(u))) && (!q || !!N.steckt(q)); };
   if (Z.ecuTot) melde('U0100', 'Das Motorsteuergerät antwortet nicht', 'Schreibe das Kennfeld mit dem Laptop noch einmal.', 3); const ecu = !!Z.ecuTot || fehlt('Motorsteuergerät') || !M.zeilen.some((_, i) => lebt(i)); if (ecu) { set('ecu', 1); if (!Z.ecuTot) melde('U0100', 'Das Motorsteuergerät ist nicht verbunden', 'Stecke den Kabelbaum am Steuergerät an.', 3); }
   // Signal einer Buchse: der richtige Stecker, ein fremder oder keiner
