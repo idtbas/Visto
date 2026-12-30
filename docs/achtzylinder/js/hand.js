@@ -5,6 +5,7 @@ import { veredle } from './stoff.js';
 import { G as Ton } from './geraeusch.js';
 import { istBlock } from './montage.js';
 const PI = Math.PI, kl = (x, a, b) => Math.min(b, Math.max(a, x)), V = (x = 0, y = 0, z = 0) => new D.Vector3(x, y, z), sanft = t => t*t*(3 - 2*t), HOCH = V(0, 0, 1), EIN = new D.Quaternion();
+const LOS = 24; // so weit muss die Maus wandern, bevor ein neues Teil greift, in Bildpunkten
 const OBEN = new Set(['kurbel', 'kopf', 'zuend']), UNTEN = /^(Ölpumpe|Ansaugrohr|Ansaugsieb|Ölwanne|Schwallblech|Kupferdichtring|Ölablassschraube|Hauptlager|Pleueldeckel|Lagerschalen|Kurbelwelle$)/, FEST = /^(Kupplungsglocke|Getriebegehäuse|Kabelbaum|Krümmerrohr|Kupplungs)/;
 
 export class Hand {
@@ -15,7 +16,7 @@ export class Hand {
 
   // ---------- Nehmen und weglegen ----------
   nimm(u, o = {}) { // o.von: Bildpunkt, an dem das Teil auftaucht; o.sitz: Das Teil sitzt noch und wird herausgezogen
-    const B = this.B, q = B.frei.get(u.id); if (!q) return; if (this.q === q) return; const war = this.q; if (war) this.weg(1); q.hand = 1; q.flug = null; this.q = q; this.fang = null; this.s = 1; this.an = 0; this.druck = 0; this.v.set(0, 0, 0); this.ruhe = 0; this.zeig = null; this.modus = o.modus || 'regal'; this.kippe = V(); this.sammle();
+    const B = this.B, q = B.frei.get(u.id); if (!q) return; if (this.q === q) return; const war = this.q; if (war) this.weg(1); q.hand = 1; q.flug = null; this.q = q; this.fang = null; this.s = 1; this.an = 0; this.druck = 0; this.strecke = 0; this.v.set(0, 0, 0); this.ruhe = 0; this.zeig = null; this.modus = o.modus || 'regal'; this.kippe = V(); this.sammle();
     if (o.sitz) { const z = this.sitze.find(z => z.v === u); if (z) { this.fang = z; this.s = 0; this.an = 1; this.zieht = 1; } } else if (q.art === 2) { const r = this.w.cv.getBoundingClientRect(), k = this.w.k; k.updateMatrixWorld(); const x = o.von ? kl((o.von[0] - r.left)/r.width*2 - 1, -1.1, 1.25) : 1.2, y = o.von ? 1 - (o.von[1] - r.top)/r.height*2 : -.75; const d = this.tiefe(q); q.p.copy(this.punkt(x, y, d)); q.q.copy(this.ruheLage(q)); } B.bunde(); B.G(q); this.w.neu = true; }
   weg(gleich) { const q = this.q; if (!q) return; this.q = null; this.fang = null; q.hand = 0; const B = this.B; if (q.art === 1 && q.zp) q.flug = { t: .27, warte: 0, dauer: .45, p0: q.p.clone(), q0: q.q.clone(), p1: q.zp, q1: q.zq, dir: V(), s: 0, dreh: 0, hin: 1 }; else if (q.art === 2 && !gleich) q.flug = { t: .3, warte: 0, dauer: .35, p0: q.p.clone(), q0: q.q.clone(), p1: this.punkt(1.3, -.9, this.tiefe(q)), q1: q.q.clone(), dir: V(), s: 0, dreh: 0, hin: 1 }; B.bunde(); }
   // Das Teil in der Hand wird zu einem seiner Geschwister: Kolben ist Kolben, aber jeder hat seinen Zylinder
@@ -32,10 +33,11 @@ export class Hand {
 
   // ---------- Finger, Zeiger, Klick ----------
   // Was der Finger zuerst trifft: das Teil in der Hand, sonst nichts. Der Zeiger einer Maus oder eines Trackpads trägt es, ohne dass man drückt
-  zeiger(x, y, art) { if (!this.q && !this.werkz) return; if (!this.zg) this.zg = { x, y, dx: 0, dy: 0 }; Object.assign(this.zg, { x, y, art }); this.ruhe = 0; this.w.neu = true; }
+  // Ein neues Teil greift erst, wenn sich die Maus bewegt hat: Sonst rutscht es unter dem ruhenden Zeiger von allein an den nächsten Platz
+  zeiger(x, y, art) { if (!this.q && !this.werkz) return; if (!this.zg) this.zg = { x, y, dx: 0, dy: 0 }; this.strecke += Math.hypot(x - this.zg.x, y - this.zg.y); Object.assign(this.zg, { x, y, art }); this.ruhe = 0; this.w.neu = true; }
   fort() { if (this.zg && !this.zg.haelt) { this.zg = null; this.w.neu = true; } }
   druecke(x, y, art) { this.rekt = this.w.cv.getBoundingClientRect(); if (this.werkz && this.festL.length) { const b = this.naheFest(x, y, 46); if (b || this.zg?.b) { this.zg = { x, y, dx: 0, dy: 0, art, haelt: 1 }; this.w.neu = true; return true; } return false; }
-    if (!this.q) return false; const maus = art === 'mouse'; if (maus && this.zg) { if (this.fang) { this.druck = 1; this.zg.haelt = 1; this.w.neu = true; return true; } return false; }
+    if (!this.q) return false; const maus = art === 'mouse'; if (maus && this.zg) { if (this.fang) { this.druck = 1; this.zg.haelt = 1; this.w.neu = true; return true; } if (this.strecke < LOS && this.nahPx < this.fangPx && !this.dreht) { this.strecke = LOS; this.druck = 1; this.zg.haelt = 1; this.w.neu = true; return true; } return false; }
     if (!this.trifft(x, y)) return false; const p = this.aufBild(this.q.p); this.zg = { x, y, art, dx: p.x - x, dy: p.y - y, haelt: 1 }; Ton.fassen?.(); return true; }
   los(ab) { const z = this.zg; if (!z) return; z.haelt = 0; if (this.werkz) { if (z.art !== 'mouse') this.zg = null; this.R.hinFest(2); this.w.neu = true; return; } if (!this.q) { this.zg = null; return; } if (this.fang && !ab && !(this.modus === 'zug' && this.zieht && this.s > .12)) { this.druck = 1; if (z.art !== 'mouse') this.zg = null; this.w.neu = true; return; }
     if (z.art !== 'mouse' || this.modus === 'zug') { this.zg = null; if (this.modus === 'zug') { this.lege(); return; } const h = this.aufMatte(z.x + z.dx, z.y + z.dy); if (h && !this.q.u.bolz) this.legeAb(h); } this.w.neu = true; }
@@ -54,7 +56,7 @@ export class Hand {
     if (z) { const f = Math.exp(-dt*7); z.dx *= f; z.dy = z.art === 'mouse' ? z.dy*f : z.dy*f - 46*(1 - f); zx = z.x + z.dx; zy = z.y + z.dy; da = true; }
     // Der nächste passende Platz, gemessen im Bild
     let best = null, bd = 1e9, bt = 1; if (da) for (const s of S) { this.aufBild(s.p, pxA); this.aufBild(s.E, pxB); if (pxA.z > 1) continue; const ax = pxB.x - pxA.x, ay = pxB.y - pxA.y, L = Math.hypot(ax, ay), t = L > 4 ? ((zx - pxA.x)*ax + (zy - pxA.y)*ay)/(L*L) : 0, tt = kl(t, 0, 1), d = Math.hypot(zx - pxA.x - ax*tt, zy - pxA.y - ay*tt) - (s === this.fang ? 14 : 0); if (d < bd) { bd = d; best = s; bt = t; s.L = L; } }
-    this.nahPx = bd; const rad = kl(this.pxR(q, best?.E || q.p)*.55, 30, 84) + (z?.art === 'mouse' ? 0 : 12); if (best && !this.fang && bd < rad && !this.dreht) this.fasse(best); else if (this.fang && !this.druck && (!best || best !== this.fang && bd < rad*.8 || bd > rad*1.6 || bt > 1.35 && this.fang.L > 42)) this.lasse_();
+    this.nahPx = bd; const rad = kl(this.pxR(q, best?.E || q.p)*.55, 30, 84) + (z?.art === 'mouse' ? 0 : 12); this.fangPx = rad; if (best && !this.fang && bd < rad && !this.dreht && (z?.art !== 'mouse' || this.strecke >= LOS)) this.fasse(best); else if (this.fang && !this.druck && (!best || best !== this.fang && bd < rad*.8 || bd > rad*1.6 || bt > 1.35 && this.fang.L > 42)) this.lasse_();
     const F = this.fang; let ruhig = true; this.lampeZ = z || F ? kl(1.25 - bd/420, .45, 1) : .45; this.leuchteAuf(best || this.haupt());
     if (F) { this.an = Math.min(1, this.an + dt*7); const eng = F.L <= 42 || !da, zS = this.druck ? 0 : eng ? z?.art === 'touch' && bd < 40 && (this.warte = (this.warte || 0) + dt) > .30 ? 0 : 1 : kl(bt, 0, 1); const m = q.d.length(), v = dt/(q.u.bolz ? .30 : .26 + Math.min(.45, m*.55)), vor = this.s; this.s = this.zieht ? kl(zS, this.s - v*2.5, this.s + v*3.5) : kl(zS, this.s - v*(this.an < 1 ? .4 : 1), this.s + v*2); if (this.zieht && this.s > .5) { this.zieht = 0; Ton.fassen?.(); } if (this.s < vor - 1e-4) { this.gleit = (this.gleit || 0) + vor - this.s; if (this.gleit > .22) { this.gleit = 0; q.u.bolz ? Ton.ratsche(0, 2, .006) : Ton.gleiten?.(m); } if (q.u.n === 'Pleuel') for (const r of [.62, .56, .50]) if (vor > r && this.s <= r) Ton.knack(0); }
       const A = F.p.clone().addScaledVector(F.dir, F.s0*this.s), W = this.lageFuer(q, F), f = 1 - Math.exp(-dt*(10 + 22*this.an)); if (this.an < 1) { q.p.lerp(A, f); q.q.slerp(W, f); } else { q.p.copy(A); q.q.copy(W); } if (q.u.bolz) q.q.premultiply(new D.Quaternion().setFromAxisAngle(F.dir, (1 - this.s)*-11)); this.v.set(0, 0, 0); B.G(q); if (this.s <= .02 && this.an >= 1 && !this.zieht) { this.setze(F.v); return true; } ruhig = !z && !this.druck; w.schattenNeu = true; return !ruhig || this.an < 1; }
