@@ -11,6 +11,7 @@ import { Orgel, LIEDER } from './orgel.js';
 import { Original, ORIGINALE } from './original.js';
 import { Service } from './service.js';
 import { info as teilInfo } from './namen.js';
+import { Tastatur } from './tastatur.js';
 import { Tipps } from './tipps.js';
 import { aufgaben, freierTipp } from './aufgaben.js';
 import { tonQuelle } from './geraeusch.js';
@@ -97,8 +98,8 @@ function modell() { const t = performance.now(); modellAlt = false; try { if (!l
 // Werkbank: Teile, Schrauben, Kabel von Hand
 let tisch = null, hseite = null; const sage = (t, u = '') => { schild(''); const s = $('schild'); clearTimeout(schildUhr); s.hidden = false; s.innerHTML = `<b>${t}</b>${u ? `<span>${u}</span>` : ''}`; const B = $('buehne').getBoundingClientRect(); s.style.left = Math.max(14, (B.width - s.offsetWidth)/2) + 'px'; s.style.top = '86px'; schildUhr = setTimeout(() => { s.hidden = true; }, 3600); };
 async function werkbankAuf(w) { const [{ Werkbank }, { Handseite }] = await Promise.all([import('./werkbank.js'), import('./handseite.js')]); tonQuelle(() => klang.ctx?.state === 'running' ? klang.ctx : null); if (!S.mont || typeof S.mont !== 'object') S.mont = {};
-  tisch = new Werkbank(w, { S, klang, service, info: () => laeuft ? info : null, laeuft: () => laeuft, merke, setze, sage, klopfe: null, gemessen: () => { kurveAlt = true; }, rohre: o => { if ((S.ohne || []).join() === o.join()) return; P = entwurf(); klang.umbaue(paket()); if (!laeuft) bild.baue(e, P); kurveAlt = true; } });
-  hseite = new Handseite(tisch, { S, merke, sage }); tisch.hoerer.add(w_ => { tipps.takt(); if (w_ === 'wahl' && tisch.wahl && !tisch.wahl.zieht && $('auf').offsetParent && $('auf').getAttribute('aria-expanded') !== 'true') $('auf').click(); }); // am Telefon öffnet sich das Bedienfeld mit Object.assign(window.__v8, { tisch, hseite, tipps }); tisch.modus(!!S.hand); if (S.hand) hseite.zeige(); }
+  tisch = new Werkbank(w, { S, klang, service, info: () => laeuft ? info : null, laeuft: () => laeuft, merke, setze, sage, klopfe: null, gemessen: () => { kurveAlt = true; }, neubau: () => { modellAlt = true; }, rohre: o => { if ((S.ohne || []).join() === o.join()) return; P = entwurf(); klang.umbaue(paket()); if (!laeuft) bild.baue(e, P); kurveAlt = true; } });
+  hseite = new Handseite(tisch, { S, merke, sage }); tisch.hoerer.add(w_ => { tipps.takt(); if (w_ === 'wahl' && tisch.wahl && !tisch.wahl.zieht && $('auf').offsetParent && $('auf').getAttribute('aria-expanded') !== 'true') $('auf').click(); }); Object.assign(window.__v8, { tisch, hseite, tipps }); tisch.modus(!!S.hand); if (S.hand) hseite.zeige(); }
 function hand(an) { S.hand = an; if (werk) { if (an) { werk.zerZiel = werk.zer = 0; $('zerlegen').value = 0; if (werk.fokus === 'brand') werk.blick('motor'); } tisch?.modus(!!an); werk.zerlegt = -1; } schild(''); hseite?.zeige(); zeige(); merke(); }
 const wissen = () => ({ S, B: tisch, info: () => laeuft ? info : null, laeuft: () => laeuft, e: () => e, werte: () => P.werte, seite: () => hseite?.teil });
 const tipps = new Tipps({ lage: () => tisch ? freierTipp(wissen()) : { t: 'Einen Moment, der Motor wird noch aufgebaut.' }, aufgaben: () => tisch?.w.welt ? aufgaben(wissen()) : [], zeige: z => { if (!S.hand) { hand(1); quelle('bauen'); } if (z.teil && tisch.wahl?.teil !== z.teil || z.stecker) hseite.teil = 'schrauben'; tisch.zeig(z); } });
@@ -138,7 +139,7 @@ const karten = () => { const k = (d, u, b, t, an) => `<button ${d}${an === undef
   $('garage').innerHTML = [...MOTOREN, stamm('eigen', S.um.eigen)].map(m => k(`data-id="${m.id}"`, umriss(m.wagen), m.id === 'eigen' ? 'Von Null' : m.name, m.id === 'eigen' ? 'Ein bis 16 Zylinder, alles deins' : m.kurz + (S.um[m.id] ? ', umgebaut' : ''), m.id === S.motor)).join('') + (M.length ? '<h3>Deine Motoren</h3>' + M.map(([id, m]) => k(`data-id="${id}"`, '', m.name, kurz(id), id === S.motor)).join('') : '') + '<h3>Vorlagen zum Weiterbauen</h3>' + VORLAGEN.map((v, i) => k(`data-v="${i}"`, '', v.name, v.kurz)).join(''); };
 const garage = auf => { if (auf) karten(); $('garage').hidden = !auf; $('motorwahl').setAttribute('aria-expanded', auf); };
 $('motorwahl').onclick = () => garage($('garage').hidden); $('garage').onclick = ev => { const d = ev.target.closest('button')?.dataset; if (!d) return; garage(false); if (d.v) vorlage(VORLAGEN[d.v]); else tausche(d.id); };
-function vorlage(v) { const da = Object.entries(S.meine).find(([, m]) => m.name === v.name); let i = 1; while (S.meine['m' + i]) i++; const id = da ? da[0] : 'm' + i; if (!da) { S.meine[id] = { stamm: v.stamm, name: v.name }; S.um[id] = { ...v.um }; S.je[id] = { ...v.S }; } if (original()) S.quelle = 'bauen'; tausche(id); } addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('garage').hidden) { garage(false); $('motorwahl').focus(); } });
+function vorlage(v) { const da = Object.entries(S.meine).find(([, m]) => m.name === v.name); let i = 1; while (S.meine['m' + i]) i++; const id = da ? da[0] : 'm' + i; if (!da) { S.meine[id] = { stamm: v.stamm, name: v.name }; S.um[id] = { ...v.um }; S.je[id] = { ...v.S }; } if (original()) S.quelle = 'bauen'; tausche(id); }
 async function tausche(id) { // anderer Motor samt Fahrzeug; jeder behält seine Einstellungen
   if (id === S.motor) return; service.giesse(0); service.sichere(); horche(0); const platz = platzNr(), war = S.quelle === 'original'; orgelAus(); lauf = null; tritt('gas', 0); tritt('bremse', 0);
   S.je[S.motor] = Object.fromEntries(Object.keys(serie(e)).map(k => [k, S[k]])); S.motor = id; const e0 = stamm(basis(), um()); Object.assign(S, serie(e0), S.je[id]); e = motor(); if (!S.je[id]?.grenze) S.grenze = e.daten.rot; S.pruefN = klemm(S.pruefN, e.daten.leer*1.2, e.daten.rot*.95); Object.assign(S, { gang: 0, szene: 0 }); if (war && !ORIGINALE[id]) S.quelle = 'bauen'; if (original()) S.an = 0; if (laeuft) klang.schlafen(original()); bank.kurven = {}; await einbauen(platz);
@@ -172,7 +173,7 @@ for (const k of ['gas', 'bremse']) { const el = $(k); let id = null; const auf =
   for (const x of ['pointerup', 'pointercancel']) el.addEventListener(x, ev => { if (ev.pointerId !== id) return; id = null; if (!(k === 'gas' && $('halten').checked)) tritt(k, 0); }); }
 function tritt(k, v) { S[k] = v; klang.setze({ [k]: v }); $(k).firstElementChild.style.transform = `scaleY(${v})`; }
 $('halten').onchange = ev => { if (!ev.target.checked) tritt('gas', 0); };
-const taste = { ' ': 'gas', w: 'gas', s: 'bremse' }; for (const [art, v] of [['keydown', 1], ['keyup', 0]]) addEventListener(art, ev => { const k = taste[ev.key]; if (!k || ev.repeat || /INPUT/.test(ev.target.tagName) || (ev.key === ' ' && ev.target.tagName === 'BUTTON' && !ev.target.classList.contains('pedal'))) return; ev.preventDefault(); fuss(k, v); });
+const tastatur = new Tastatur({ S, werk: () => werk, tisch: () => tisch, hseite: () => hseite, tipps, fuss, los: (k, v) => tritt(k, v), info: () => laeuft ? info : null, sage, merke }); window.__v8.tastatur = tastatur;
 
 // ---------- Start ----------
 let laeuft = false, info = null, letzte = 0, lauf = null;

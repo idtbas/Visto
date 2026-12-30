@@ -12,9 +12,9 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="bilder/zeichen-180.png">
 <link rel="apple-touch-icon" href="bilder/zeichen-180.png">
-<link rel="stylesheet" href="f-4ef8219/css/app.css">
-<link rel="modulepreload" href="f-4ef8219/js/klang.js">
-<link rel="modulepreload" href="f-4ef8219/js/werkstatt.js">
+<link rel="stylesheet" href="f-6dabc86/css/app.css">
+<link rel="modulepreload" href="f-6dabc86/js/klang.js">
+<link rel="modulepreload" href="f-6dabc86/js/werkstatt.js">
 </head>
 <body>
 <main id="app">
@@ -28,12 +28,15 @@
       <div class="wahl" id="zoom" role="group" aria-label="Ausschnitt"></div>
       <div class="wahl" id="blick" role="group" aria-label="Ausschnitt des Modells"></div>
       <button class="kn" id="tipp" aria-expanded="false" aria-controls="tippBox">Tipp</button>
+      <button class="kn" id="tastenK" aria-expanded="false" aria-controls="hilfe" aria-label="Tasten anzeigen">?</button>
       <button class="kn nurklein" id="auf" aria-expanded="false">Einstellungen</button>
     </div>
     <div id="werkleiste"><div class="wahl" id="huelle" role="group" aria-label="Gehäuse"></div><label id="zerlegenR"><span>Zerlegen</span><input type="range" id="zerlegen" min="0" max="1" step=".01" value="0"></label><div class="wahl" id="zeit3" role="group" aria-label="Zeitlupe für Bild und Ton"></div></div>
     <p id="lage" aria-live="polite"></p>
     <div id="meldung" role="status" hidden></div><div id="schild" role="status" hidden></div><p id="brandText" hidden></p>
     <div id="tippBox" role="status" hidden></div>
+    <div id="schwebe" aria-hidden="true" hidden></div><div id="menue" role="menu" hidden></div>
+    <div id="hilfe" role="dialog" aria-label="Tastatur und Trackpad" hidden></div>
     <div id="garage" role="group" aria-label="Motor aussuchen" hidden></div>
   </section>
 
@@ -126,6 +129,6 @@
     <button class="pedal" id="gas" aria-label="Gaspedal, höher drücken gibt mehr Gas"><i></i><span>Gas</span></button>
   </section>
 </main>
-<script type="module" src="f-4ef8219/js/app.js"></script>
+<script type="module" src="f-6dabc86/js/app.js"></script>
 </body>
 </html>
