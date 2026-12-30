@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Motoren zum Anhören</title>
+<meta name="claude:search" content="Motoren bauen, betanken, sehen und hören: 3D-Werkstatt mit Kurbeltrieb, Ventilen, Anlasser, Lichtmaschine, Ölkreislauf, Turboladern, Getriebe und Bremsen. Benzin, Öl und Kühlwasser selbst einfüllen, Verbrennung live im Zylinder sehen. V8, V6, V10, V12, W16, Boxer, Fünfzylinder Turbo, Superbike, Cruiser V2 oder eigener Motor mit 1 bis 16 Zylindern. Der Ton entsteht live aus der berechneten Gasströmung. Leistungskurve, Garage, Rundkurs, frei aufstellbares Mikrofon. Umschaltbar auf unveränderte Hörproben.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Motoren">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="bilder/zeichen-180.png">
+<link rel="apple-touch-icon" href="bilder/zeichen-180.png">
+<link rel="stylesheet" href="f-2485079/css/app.css">
+<link rel="modulepreload" href="f-2485079/js/klang.js">
+<link rel="modulepreload" href="f-2485079/js/werkstatt.js">
+</head>
+<body>
+<main id="app">
+  <section id="buehne" aria-label="Fahrzeug von oben und von der Seite mit Mikrofon">
+    <canvas id="bild" tabindex="0" role="application" aria-label="Mikrofon verschieben: ziehen oder Pfeiltasten. Obere Hälfte Draufsicht, untere Hälfte Seitenansicht für die Höhe."></canvas>
+    <canvas id="werk" tabindex="0" role="application" aria-label="Der Motor als Modell. Ziehen dreht ihn, zwei Finger zoomen und verschieben, Antippen öffnet die Baugruppe."></canvas><p id="werkText"></p>
+    <div id="original" hidden><div id="oWagen"></div><canvas id="oWelle" tabindex="0" role="slider" aria-label="Stelle in der Datei" aria-valuemin="0"></canvas></div>
+    <div id="oben">
+      <button id="motorwahl" aria-expanded="false" aria-controls="garage"></button>
+      <div class="wahl" id="quelle" role="group" aria-label="Woher kommt der Ton?"></div>
+      <div class="wahl" id="zoom" role="group" aria-label="Ausschnitt"></div>
+      <div class="wahl" id="blick" role="group" aria-label="Ausschnitt des Modells"></div>
+      <button class="kn nurklein" id="auf" aria-expanded="false">Einstellungen</button>
+    </div>
+    <div id="werkleiste"><div class="wahl" id="huelle" role="group" aria-label="Gehäuse"></div><label id="zerlegenR"><span>Zerlegen</span><input type="range" id="zerlegen" min="0" max="1" step=".01" value="0"></label><div class="wahl" id="zeit3" role="group" aria-label="Zeitlupe für Bild und Ton"></div></div>
+    <p id="lage" aria-live="polite"></p>
+    <div id="meldung" role="status" hidden></div><div id="schild" role="status" hidden></div><p id="brandText" hidden></p>
+    <div id="garage" role="group" aria-label="Motor aussuchen" hidden></div>
+  </section>
+
+  <aside id="tafel">
+  <div id="bau">
+    <div id="bauKopf"><button id="zurueck" aria-label="Zurück zur Stückliste"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg></button><h2 id="bauName"></h2></div>
+    <div id="b-bau">
+      <ul id="liste"></ul>
+      <div id="gruppe">
+        <div class="wahl" id="solo" role="group" aria-label="Was ist zu hören?"></div><p id="soloText"></p>
+        <div id="g-kurbel"><h3>Varianten der Kurbelwelle</h3><div class="wahl umbruch" id="kurbel"></div><p id="kurbelText"></p></div>
+        <div id="g-auspuff">
+          <h3>Abgasanlage</h3><div class="wahl umbruch" id="anlage"></div><p id="anlageText"></p>
+          <div id="faecherK"><h3>Krümmer</h3><div class="wahl umbruch" id="faecher"></div><p id="faecherText"></p></div>
+          <div id="katK"><h3>Katalysatoren</h3><div class="wahl" id="kat"></div></div>
+          <div id="klappeK"><h3>Abgasklappen</h3><div class="wahl" id="klappe"></div></div>
+          <label class="regler"><span>Rohrweite <output></output></span><input type="range" id="weite" min=".6" max="1.6" step=".02"></label>
+          <label class="regler"><span>Länge der Krümmerrohre <output></output></span><input type="range" id="kruemmer" min=".4" max="2" step=".05"></label>
+          <label class="regler" id="wolleK"><span>Dämmwolle in den Dämpfern <output></output></span><input type="range" id="wolle" min="0" max=".6" step=".01"></label>
+          <label class="schalter" id="xK"><input type="checkbox" id="x"> X-Verbindung zwischen den Strängen</label>
+        </div>
+        <div id="g-stoffe" hidden></div>
+        <div id="g-alle" hidden></div>
+        <div id="teile"></div>
+        <div id="g-zuend"><h3>Zündkerzen</h3><div id="kerzen" role="group" aria-label="Zündkerzen"><canvas id="zyl" aria-hidden="true"></canvas></div><p>Antippen klemmt eine Kerze ab. In Zeitlupe siehst du jeden Takt.</p></div>
+      </div>
+      <div id="bauFuss"><p id="eckdaten"></p><div class="knreihe"><button class="kn" id="ablegen">In die Garage stellen</button><button class="kn" id="serie">Zurück auf Serie</button><button class="kn" id="loeschen">Aus der Garage werfen</button></div></div>
+    </div>
+    <div id="ergebnis" aria-label="Leistung auf dem Prüfstand">
+      <p id="warnung" role="status"></p>
+      <div class="kurven"><figure><figcaption><b>–</b> Nm <i></i><small></small></figcaption><svg viewBox="0 0 200 62" preserveAspectRatio="none" role="img" aria-label="Drehmoment über der Drehzahl"><line class="null" x1="0" x2="200" y1="60" y2="60"/><path class="alt"/><path class="neu"/><line class="jetzt" y1="0" y2="60" style="display:none"/><line class="strich" y1="0" y2="60" style="display:none"/></svg></figure>
+      <figure><figcaption><b>–</b> PS <i></i><small></small></figcaption><svg viewBox="0 0 200 62" preserveAspectRatio="none" role="img" aria-label="Leistung über der Drehzahl"><line class="null" x1="0" x2="200" y1="60" y2="60"/><path class="alt"/><path class="neu"/><line class="jetzt" y1="0" y2="60" style="display:none"/><line class="strich" y1="0" y2="60" style="display:none"/></svg></figure></div>
+      <div id="achse"><span id="nVon"></span><span id="legende" hidden><u class="neu"></u>Umbau <u class="alt"></u>Serie</span><span id="nBis"></span></div>
+    </div>
+  </div>
+    <div id="reiter" role="tablist"></div>
+    <div class="blatt" id="b-mikro">
+      <h2>Mikrofon hinstellen</h2>
+      <div class="wahl umbruch" id="plaetze"></div>
+      <div id="masse"></div>
+      <h2>Womit wird gehört?</h2>
+      <div class="wahl umbruch" id="typ"></div>
+      <p id="typText"></p>
+      <h2>Aussteuerung</h2>
+      <div class="wahl" id="auto"></div>
+      <label class="regler" id="pegelR"><span>Anschlag bei <output></output></span><input type="range" id="pegel" min="85" max="150" step="1"></label>
+      <p id="pegelText"></p>
+      <h2>Was ist zu hören?</h2>
+      <div class="wahl" id="stumm"></div>
+      <p>Einzeln abschalten, um zu hören, was woher kommt.</p>
+    </div>
+    <div class="blatt" id="b-spiel" hidden>
+      <div><h2>Rennstrecke</h2><div class="wahl" id="bahn"></div>
+        <div id="rundK"><div class="wahl" id="fahrer"></div><button class="kn" id="sprint">Start mit Vollgas</button><h3>Wo stehst du?</h3><div class="wahl umbruch" id="streckenort"></div></div>
+        <p id="zeit_" aria-live="polite"></p><table id="besten"></table></div>
+      <div><h2>Motororgel</h2><p>Jeder Ton ist eine Drehzahl. Drück eine Taste oder lass ihn ein Lied spielen.</p>
+        <div id="tasten"></div><div class="wahl umbruch" id="lieder"></div><button class="kn" id="orgelAus">Orgel ausschalten</button></div>
+    </div>
+    <div class="blatt" id="b-ort" hidden>
+      <h2>Umgebung</h2><div class="wahl umbruch" id="raum"></div><p id="raumText"></p>
+      <h2>Straße</h2><div class="wahl umbruch" id="belag"></div>
+      <h2>Traktionskontrolle</h2><div class="wahl" id="schlupf"></div><p>Ausgeschaltet drehen die Räder durch. Gas und Bremse zugleich gibt einen Burnout.</p>
+      <h2>Zeitlupe</h2><div class="wahl" id="zeit"></div><p>In Zeitlupe laufen die Druckwellen sichtbar durch die Rohre. Rot ist Überdruck, Blau Unterdruck. Der Ton wird entsprechend tiefer.</p>
+      <h2>Rechenleistung</h2><div class="wahl umbruch" id="fein"></div><p id="feinText"></p>
+      <h2>Motortemperatur</h2><button class="kn" id="kalt">Kalten Motor starten</button>
+    </div>
+  </aside>
+
+  <section id="fahren" aria-label="Bedienung">
+    <button id="start" aria-pressed="false"><b>Motor starten</b><span id="stand">Ton an, am besten mit Kopfhörern</span></button>
+    <div id="mitte">
+      <div class="wahl" id="modus"></div>
+      <div id="gaenge" class="wahl" hidden></div>
+      <label class="regler" id="pruefR" hidden><span>Drehzahl gehalten <output></output></span><input type="range" id="pruefN" min="850" max="8200" step="50"></label>
+      <label class="schalter" id="haltenR"><input type="checkbox" id="halten"> Gas stehen lassen</label>
+    </div>
+    <div id="oWahl" hidden><div class="wahl" id="szenen"></div><p>Deine Datei, unverändert. Tippe in die Kurve, um zu springen.</p></div>
+    <div id="uhr">
+      <div id="n"><b>0</b><span>/min</span></div><div id="lampen"></div>
+      <div class="band" id="nBand"><i></i></div>
+      <div id="neben"><span id="v"></span><span id="moment"></span><span id="lade"></span></div>
+    </div>
+    <div id="schall">
+      <div id="db"><b>–</b><span>dB(A) am Mikrofon</span></div>
+      <div class="band" id="dbBand"><i></i><u></u></div>
+      <div id="ueb"><span id="uKap">Kapsel</span><span id="uDig">Aufnahme</span></div>
+    </div>
+    <button class="pedal" id="bremse" aria-label="Bremse"><i></i><span>Bremse</span></button>
+    <button class="pedal" id="gas" aria-label="Gaspedal, höher drücken gibt mehr Gas"><i></i><span>Gas</span></button>
+  </section>
+</main>
+<script type="module" src="f-2485079/js/app.js"></script>
+</body>
+</html>
