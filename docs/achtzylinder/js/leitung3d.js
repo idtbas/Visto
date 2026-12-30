@@ -132,6 +132,7 @@ export class Leitungen {
   viele(id) { return ['pol', 'oese'].includes(this.b.get(id)?.typ); } // auf einen Pol oder Bolzen passen mehrere Kabelschuhe übereinander
   stecke(l, i, id) { const s = l.st[i]; if (!this.viele(id)) for (const q of this.l.values()) q.st.forEach((e, k) => { if (e.an === id && (q !== l || k !== i)) { e.an = null; this.wecke(q); } }); l.st[i] = { an: id }; void s; this.wecke(l); }
   zieh(l, i) { l.st[i] = { an: null }; this.wecke(l); }
+  haengt(id) { for (const q of this.l.values()) if (!q.aus && !q.werkzeug && q.st.some(e => e.an === id)) return true; return false; } // hängt dort irgendein Kabel? Gilt auch für Pole und Bolzen
   belegt(id) { if (this.viele(id)) return null; for (const q of this.l.values()) for (let i = 0; i < 2; i++) if (q.st[i].an === id && !q.aus) return { l: q, i }; return null; }
   passt(l, i) { const t = l.e[i].typ; return [...this.b.values()].filter(q => (q.typ === t || q.typen?.includes(t)) && (t !== 'schlauch' && t !== 'multi' || Math.abs((q.s || 1) - (l.e[i].s || 1)) < 1e-3) && (!q.wenn || q.wenn()) && !this.verborgen?.(q)); }
   // ---------- Schritt ----------

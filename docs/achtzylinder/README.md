@@ -33,6 +33,7 @@ Vorbild für die Maße ist der Heckantrieb des Tesla Model 3: Dauermagnetmotor m
 | 3D-Modell mit Wicklung, Wechselrichter, Akku und sichtbarem Drehfeld | | `js/strom3d.js` |
 | Montageregeln und Fehlercodes | | `js/strommontage.js` |
 | Namen, Ausführungen, geführte Aufgaben | | `js/stromnamen.js`, `js/stromaufgaben.js` |
+| Messplatz | 17 Sensoren passen an den Antrieb, dazu Multimeter, Diagnose und die Laptop-Programme „Drehfeld“ und „Umrichter“; acht geführte Messungen | `js/messstrom.js` |
 
 - **Fehler wie in echt:** Ohne Pilotleitung bleiben die Schütze offen, zwei vertauschte Phasen lösen die Überstromabschaltung aus, ein durchgebrannter Transistor lässt den Motor ruckeln.
 - **Nachgelesen:** Zähnezahlen, Nuten und Pole, Bauart der Motoren vorn und hinten, Durchmesser des Ständers.

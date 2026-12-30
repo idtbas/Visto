@@ -126,7 +126,7 @@ static void probeStrom(void) {
     for (int k = 0; k <= zwei; k++) { maschine(k, d, c0, c1, a5); for (int c = 0; c < 4; c++) eH[k][c][hI] = a5[c]; }
     traeg = c1; if (c1 >= 1) { traeg = 0; fTakt = taktWahl(); traegF = fTakt; if (eBereit) for (int k = 0; k <= zwei; k++) regler(k, 1/fTakt); }
     // Zwischenkreis: Der Kondensator puffert, was die Schalter in Stücken ziehen
-    { const f iw = motStrom[0] + motStrom[1], C = maxi(FW(ZWK)*1e-6f, 6e-5f)*(EMO(KOND) > .5f ? .12f : 1); f Ri = FW(RIB) + .004f; if (eSchuetz >= 3) { iAkku += d*(uSoc - uZk - Ri*iAkku)/6e-6f; iAkku = grenze(iAkku, -6000, 6000); } else if (eSchuetz == 2) iAkku = (uSoc - uZk)/28.f; else iAkku = 0; uZk += d*(iAkku - iw)/C; if (eSchuetz < 2) uZk *= 1 - d*(eT < 0 ? 9 : .25f); uZk = grenze(uZk, 0, 900); }
+    { const f iw = motStrom[0] + motStrom[1], C = maxi(FW(ZWK)*1e-6f, 6e-5f)*(EMO(KOND) > .5f ? .12f : 1); f Ri = FW(RIB) + .004f; if (eSchuetz >= 3) { iAkku += d*(uSoc - uZk - Ri*iAkku)/6e-6f; iAkku = grenze(iAkku, -6000, 6000); } else if (eSchuetz == 2) iAkku = (uSoc - uZk)/28.f; else iAkku = 0; uZk += d*(iAkku - iw)/C; if (eSchuetz < 2) uZk *= 1 - d*(eT < 0 ? 1.3f : .25f); uZk = grenze(uZk, 0, 900); }
     hI = (hI + 1) & 31;
     if (pulsI < 144) { Masch *m = &me[0]; f *q = takt + (144 + pulsI)*6; q[0] = m->strom[0]; q[1] = m->strom[1]; q[2] = m->strom[2]; { f x = m->duty[0], a = .5f - .5f*x, b = .5f + .5f*x, h = maxi(0, mini(b, c1) - maxi(a, c0)); q[3] = c1 > c0 ? h/(c1 - c0)*uZk : 0; x = m->duty[1]; a = .5f - .5f*x; b = .5f + .5f*x; h = maxi(0, mini(b, c1) - maxi(a, c0)); q[4] = c1 > c0 ? h/(c1 - c0)*uZk : 0; } q[5] = iAkku; pulsI++; } }
   if (++pulsZ > (u32)(fs*.06f)) { pulsZ = 0; pulsI = 0; } takten();
