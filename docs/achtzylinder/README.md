@@ -31,6 +31,11 @@ Bild und Ton lesen dieselben Zahlen. Wer den Hub verstellt, bekommt längere Kur
 | Leistungsprüfstand: fährt den umgebauten Motor im Hintergrund durch das Drehzahlband | `js/kurve.js` |
 | Grundkörper: Rohre, Zahnräder, Nocken, Schaufelräder, Federn, Speichen | `js/geo.js` |
 | Baugruppen aus den Maßen des Motors: Kurbeltrieb, Ventiltrieb, Lader, Krümmer, Getriebe, Räder, Bremsen, Hülle des Wagens | `js/teile3d.js` |
+| Anbauteile: Anlasser mit Ritzel, Anker und Kohlebürsten, Lichtmaschine, Pumpen, Riemen und Ketten, Kühler, Batterie, Kabel, Tank, Messstab | `js/anbau3d.js` |
+| Flüssigkeiten mit sichtbarem Spiegel in Wanne, Tank und Kühler | `js/fluessig3d.js` |
+| Was sich bewegt: Verbrennung im Zylinder, Gassäulen, Einspritzstrahl, Ölkreislauf, Dampf, Qualm, Kanister | `js/leben3d.js` |
+| Betriebsstoffe einfüllen, Messstab, Warnlampen, Meldungen, Reparatur | `js/service.js` |
+| Name und ein Satz Erklärung zu jedem Einzelteil | `js/namen.js` |
 | Szene, Licht, Kamera, Zerlegen, Glühen, Zeitlupe | `js/werkstatt.js` |
 | Klopfton eines angetippten Teils aus den Eigentönen eines freien Balkens | `js/klopfen.js` |
 
@@ -39,6 +44,23 @@ Bild und Ton lesen dieselben Zahlen. Wer den Hub verstellt, bekommt längere Kur
 - **Vereinfacht:** Die Nockenwellen liegen bei jedem Motor oben, auch beim Cruiser und beim Dragster. Die Karosserie ist nur eine Hülle. Halter, Schläuche und Schrauben sind Zutat des Bildes und haben keinen Einfluss auf den Ton.
 
 3D-Darstellung mit [three.js](https://threejs.org) (MIT, Lizenz in `lib/LICENSE-three.txt`), unverändert mitgeliefert.
+
+### Betriebsstoffe
+
+Ein neuer Motor steht trocken da. Benzin, Öl und Kühlwasser füllt man selbst ein, und was fehlt, fehlt auch im Rechenkern (`kern/stoffe.c`).
+
+| Zustand | Folge |
+|---|---|
+| Tank leer | Druck in der Benzinleitung fällt, der Motor stottert und geht aus. Der Anlasser dreht weiter, bis die Batterie leer ist |
+| Zu wenig Öl | Pumpe zieht Luft, Öldruck bricht ein, Lager reiben und klopfen, am Ende geht der Motor fest |
+| Zu viel Öl | Die Kurbelwelle schlägt es zu Schaum, es verbrennt blau |
+| Zu wenig Kühlwasser | Unter Last kocht er, danach Fressschaden |
+| Batterie leer | Der Magnetschalter klackt, mehr nicht |
+
+- **Verbrauch:** Jede Einspritzung zieht ihre Menge aus dem Tank. Bei Vollgas kommen 230 bis 290 g je kWh heraus. Auf Wunsch läuft das Benzin zehn- oder hundertmal so schnell weg, oder alles bleibt immer voll.
+- **Verbrennung im Bild:** Der Kern schreibt für jeden Zylinder Druck, Temperatur und verbrannten Anteil in 144 Schritten je Arbeitsspiel mit. Daraus entstehen Größe und Farbe der Flamme, auch in der Zeitlupe.
+- **Je Motor gemerkt:** Füllstände und Schäden bleiben beim Motorwechsel und beim Neuladen erhalten.
+- **Verkürzt:** Einfüllen, Schäden und Überhitzen gehen schneller als in Wirklichkeit.
 
 ## Was gerechnet wird
 
@@ -87,9 +109,10 @@ Es ist kein Abbild bestimmter Fahrzeuge und keine Software der genannten Herstel
 
 ```
 node pruefen/motor.mjs                    # alles, etwa acht Minuten
-node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: farbe, ruhe, leben, umbau, lader, fahrt, spiel, baukasten, regler, mikrofon
+node pruefen/motor.mjs kraft              # Drehmoment und Leistung; auch: farbe, ruhe, leben, umbau, lader, fahrt, spiel, baukasten, regler, stoffe, mikrofon
 node pruefen/motor.mjs leben v6,r4        # nur einzelne Motoren
-node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: teile, motoren, spielen, umbau, werkstatt, vorlagen, original
+node pruefen/seite.mjs bilder masse       # Browser (braucht playwright); auch: teile, stoffe, vorrat, motoren, spielen, umbau, aufladung, eigenbau, werkstatt, vorlagen, original
+node pruefen/seite.mjs bilder motoren r5,r4   # nur eine Auswahl
 ```
 
 ## Quellen
