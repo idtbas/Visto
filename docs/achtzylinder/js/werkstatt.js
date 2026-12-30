@@ -74,7 +74,7 @@ export class Werkstatt {
   zerlege(z) { this.zerZiel = z; this.neu = true; }
   zeichne(dt, I, S) { // I: Messwerte aus dem Kern, S: Einstellungen
     // Kommt das Gerät nicht mit, wird das Bild etwas gröber gerechnet statt zu ruckeln
-    if (I && !this.fest) { this.mitte = (this.mitte ?? .016)*.94 + dt*.06; this.traege = this.mitte > .032 ? (this.traege || 0) + 1 : 0; if (this.traege > 45 && this.schaerfe > .5) { this.schaerfe = Math.max(.5, this.schaerfe*.8); this.traege = 0; } }
+    if (I && !this.fest) { this.mitte = (this.mitte ?? .016)*.94 + dt*.06; this.traege = this.mitte > .032 ? (this.traege || 0) + 1 : 0; if (this.traege > 45 && this.schaerfe > .5) { this.schaerfe = Math.max(.5, this.schaerfe*.8); this.traege = 0; } this.fluessig = this.mitte < .019 ? (this.fluessig || 0) + 1 : 0; if (this.fluessig > 300 && this.schaerfe < 1 && (this.zurueck ??= 0) < 3) { this.schaerfe = Math.min(1, this.schaerfe*1.25); this.zurueck++; this.fluessig = 0; } } // läuft es wieder flüssig, wird es wieder scharf
     if (this.leuchtAus) { this.leuchtT -= dt; this.leuchtM.opacity = .62*Math.min(1, this.leuchtT)*(.72 + .28*Math.cos(this.leuchtT*9)); this.neu = true; if (this.leuchtT <= 0) this.leuchtAus(); }
     if (!this.welt || !this.groesse()) return; const b = this.b, M = this.M, e = this.e, S3 = this.S3, n = I ? I[0] : 0, laeuft = n > 3;
     if (this.fahrt) { const f = this.fahrt; f.t = Math.min(1, f.t + dt/.7); const q = f.t*f.t*(3 - 2*f.t); this.k.position.lerpVectors(f.p0, f.p, q); this.o.target.lerpVectors(f.z0, f.z, q); if (f.t >= 1) this.fahrt = null; this.neu = true; } this.o.update();
