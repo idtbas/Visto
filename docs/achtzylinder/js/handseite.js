@@ -10,7 +10,7 @@ export const setz = (o, h) => { if (o.dataset.h !== h) { o.dataset.h = h; o.inne
 export class Handseite {
   constructor(B, A) { this.B = B; this.A = A; this.teil = A.S.hteil || 'schrauben'; this.seiten = { schrauben: [() => this.schrauben(), 'Schrauben'] }; const el = $('handInhalt');
     el.addEventListener('click', ev => { const b = ev.target.closest('[data-t]'); if (b && !b.matches('input')) this.tu(b.dataset.t, b.dataset.w, b); }); el.addEventListener('input', ev => { const t = ev.target.dataset.t; if (t) this.zug(t, +ev.target.value, ev.target); });
-    $('handTeil').addEventListener('click', ev => { const k = ev.target.closest('button')?.dataset.k; if (k) this.oeffne(k); }); B.hoerer.add(w => { if (w === 'neu') this.fehlerAuf = false; if (w === 'wahl' && B.wahl && !B.wahl.zieht) { const x = B.wahl; this.teil = this.seiten.messen && (x.geraet || x.stecker?.l.werkzeug || x.leitung?.werkzeug) ? 'messen' : x.geraet ? this.teil : 'schrauben'; } this.zeige(); }); }
+    $('handTeil').addEventListener('click', ev => { const k = ev.target.closest('button')?.dataset.k; if (k) this.oeffne(k); }); B.hoerer.add(w => { if (w === 'neu') this.fehlerAuf = false; if (w === 'wahl' && B.wahl && !B.wahl.zieht) { const x = B.wahl; this.teil = this.seiten.messen && (x.geraet || x.stecker?.l.werkzeug || x.leitung?.werkzeug) ? 'messen' : x.geraet || this.teil === 'regal' && (B.Z.null || x.stecker || x.leitung) ? this.teil : 'schrauben'; } this.zeige(); }); }
   dazu(k, n, f) { this.seiten[k] = [f, n]; }
   oeffne(k) { this.teil = this.A.S.hteil = k; $('b-hand').scrollTop = 0; this.B.waehle(null); this.teil = k; this.A.merke(); this.A.umgeblaettert?.(k); this.zeige(); }
   tu(t, w, b) { const B = this.B, x = B.wahl, u = x?.teil, Z = B.Z; const f = {
