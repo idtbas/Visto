@@ -9,6 +9,7 @@ function zisch(t, d, f, laut, guete = .7, bis) { const c = ton(), T = c.currentT
 const z = (a, b) => a + (b - a)*Math.random();
 export const G = {
   ratsche(t = 0, n = 7, s = .010, fest = false) { const k = 1 - Math.min(.5, s*20); for (let i = 0; i < n; i++) { const q = t + i*.030 + z(0, .003), f = z(2700, 3000)*(.7 + .5*k); schlag(q, [[f, .10, .012], [f*1.63, .06, .009], [f*.42, .05, .016]], .22, .8); } if (fest) schlag(t + n*.030 + .02, [[900, .2, .03], [2100, .12, .02]], .3); },
+  funken(t = 0) { for (let i = 0; i < 16; i++) { const a = t + Math.random()**1.6*.9; schlag(a, [[z(2600, 6200), z(.05, .22), z(.002, .008)], [z(900, 1900), .05, .006]], z(.4, 1), .5); } }, // Kurzschluss
   knack(t = 0) { schlag(t, [[1850, .3, .020], [3300, .2, .014], [620, .25, .035]], .6); schlag(t + .028, [[1500, .15, .02]], .4); }, // Drehmomentschlüssel löst aus
   bruch() { schlag(0, [[480, .5, .08], [1320, .35, .14], [2870, .2, .10]], .9, 2); zisch(.01, .08, 2400, .3); },
   stecker(auf, t = 0) { schlag(t, [[auf ? 1500 : 1150, .14, .012], [auf ? 3100 : 2500, .08, .008]], .5, 1.4); if (auf) schlag(t + .045, [[2300, .18, .010], [4200, .08, .006]], .5, 1.2); },
