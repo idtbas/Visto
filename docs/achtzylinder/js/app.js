@@ -32,7 +32,8 @@ const WICHTIG = new Set(['druck', 'lachgas', 'pressluft', 'klappe', 'ausfall', '
 function umgebaut() { if (!laeuft) bild.baue(e, P); modellAlt = kurveAlt = true; }
 
 // ---------- Originale ----------
-const szenen = () => ORIGINALE[S.motor], original = () => S.quelle === 'original' && !!szenen(), datei = new Original($('oWelle'), () => zeige());
+const TON = !/\.github\.io$/.test(location.hostname); // die Tondateien des Nutzers liegen nicht auf der öffentlichen Seite
+if (!TON && S.quelle === 'original') S.quelle = 'bauen'; const szenen = () => TON && ORIGINALE[S.motor], original = () => S.quelle === 'original' && !!szenen(), datei = new Original($('oWelle'), () => zeige());
 function quelle(q) { // bauen, fahren oder original
   if (q === S.quelle && (q !== 'original' || szenen())) return; const war = original();
   if (q === 'original') { orgelAus(); lauf = null; horche(0); tritt('gas', 0); tritt('bremse', 0); if (!szenen()) { S.quelle = q; tausche(ORIGINALE[basis()] ? basis() : 'v8'); return; } if (laeuft) { setze({ an: 0 }); klang.schlafen(true); } } else if (war) { datei.halt(); if (laeuft) klang.schlafen(false); }
@@ -56,7 +57,7 @@ const amEnde = (v, d) => { const nah = [1, 2].find(i => gleich(PLAETZE[i][1]()))
 const mitfahren = () => ({ ...PLAETZE[0][1](), strasse: 0 }), kurs = () => S.modus === 1 && S.bahn;
 const stellen = (p, z) => { klang.springe(p); setze({ ...p, zoom: z }); };
 const zeigen = [
-  wahl('quelle', ['Bauen', 'Fahren', 'Original'], ['bauen', 'fahren', 'original'], quelle, q => S.quelle === q),
+  wahl('quelle', ['Bauen', 'Fahren', ...(TON ? ['Original'] : [])], ['bauen', 'fahren', ...(TON ? ['original'] : [])], quelle, q => S.quelle === q),
   wahl('szenen', () => (szenen() || []).map(s => s[0]), () => zahlen(szenen()?.length || 0), i => setze({ szene: i }), i => S.szene === i),
   einfach('zoom', 'zoom', () => ['Nah', e.art !== 'rad' ? 'Wagen' : 'Bike', kurs() && S.strasse ? 'Strecke' : 'Weit'], ['nah', 'wagen', 'weit']),
   wahl('plaetze', PLAETZE.map(p => p[0]), PLAETZE, ([, p, z]) => { p = p(); const neu = { strasse: 0, ...p, ...(p.strasse ? { bahn: 0 } : {}), ...(p.strasse && S.raum === 2 ? { my: -3 } : p.strasse && S.raum === 3 ? { raum: 0 } : {}) }; klang.springe(neu, p.strasse && !(S.strasse && !S.bahn) ? [[6, -45], [2, 14], [4, 2]] : []); setze({ zoom: z, ...neu }); }, p => !(S.bahn && S.strasse) && gleich(p[1]())),
