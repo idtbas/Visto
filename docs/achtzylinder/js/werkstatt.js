@@ -74,12 +74,13 @@ export class Werkstatt {
   // ---------- Bild ----------
   groesse() { const w = this.cv.clientWidth, h = this.cv.clientHeight, q = Math.min(devicePixelRatio || 1, 2)*(this.schaerfe ??= 1); if (!w || !h) return false; if (this.gross[0] !== w || this.gross[1] !== h || this.gross[2] !== q) { this.gross = [w, h, q]; this.r.setPixelRatio(q); this.r.setSize(w, h, false); this.k.aspect = w/h; this.k.updateProjectionMatrix(); this.rauch.material.uniforms.h.value = h*q; if (this.fokus && !this.angefasst) this.blick(this.fokus, true, this.eng); this.neu = true; } return true; }
   // Bildtakt beobachten: Nur wenn eine gröbere Rechnung das Bild wirklich flüssiger macht, bleibt sie. Bremst etwas anderes, etwa der Stromsparmodus mit festen 30 Bildern, bleibt das Bild scharf
-  anpassen(dt) { if (this.fest) return; const a = this.takt ??= { m: .016, n: 0, vor: 0 }; a.m = a.m*.95 + dt*.05; a.n++; if (a.vor && a.n > 90) { if (a.m > a.vor*.85) { this.schaerfe = a.alt; a.sperre = (a.sperre || 1)*4; a.warte = 600*a.sperre; } a.vor = 0; a.n = 0; } if (a.warte > 0) { a.warte--; return; }
-    if (!a.vor && a.n > 60 && a.m > .030 && this.schaerfe > .5) { a.vor = a.m; a.alt = this.schaerfe; this.schaerfe = Math.max(.5, this.schaerfe*.72); a.n = 0; } else if (!a.vor && a.n > 600 && a.m < .018 && this.schaerfe < 1 && (a.hoch = (a.hoch || 0) + 1) < 3) { this.schaerfe = Math.min(1, this.schaerfe/.72); a.n = 0; } }
+  anpassen() { const a = this.takt ??= { n: 0, z: 0, warte: 0, sperre: 1, gut: 0 }, z = performance.now(); if (this.fest) return; if (!a.z || z - a.zuletzt > 1500) { a.z = z; a.n = 0; } a.zuletzt = z; a.n++; if (z - a.z < 1200 || a.n < 5) return; const m = (z - a.z)/a.n; a.z = z; a.n = 0; // mittlere Bilddauer in Millisekunden
+    if (a.vor) { const v = a.vor; a.vor = 0; if (m > v*.85) { this.schaerfe = a.alt; a.warte = 20*a.sperre; a.sperre *= 4; return; } } if (a.warte > 0) { a.warte--; return; }
+    if (m > 30 && this.schaerfe > .5) { a.vor = m; a.alt = this.schaerfe; this.schaerfe = Math.max(.5, this.schaerfe*(m > 90 ? .5 : .72)); a.gut = 0; } else if (m < 18 && this.schaerfe < 1 && ++a.gut > 8 && (a.hoch = (a.hoch || 0) + 1) < 3) { this.schaerfe = Math.min(1, this.schaerfe/.72); a.gut = 0; } }
   zerlege(z) { this.zerZiel = z; this.neu = true; }
   zeichne(dt, I, S) { // I: Messwerte aus dem Kern, S: Einstellungen
     // Kommt das Gerät nicht mit, wird das Bild etwas gröber gerechnet statt zu ruckeln
-    if (I) this.anpassen(dt);
+    if (I) this.anpassen();
     if (this.leuchtAus) { this.leuchtT -= dt; this.leuchtM.opacity = .62*Math.min(1, this.leuchtT)*(.72 + .28*Math.cos(this.leuchtT*9)); this.neu = true; if (this.leuchtT <= 0) this.leuchtAus(); }
     if (!this.welt || !this.groesse()) return; const b = this.b, M = this.M, e = this.e, S3 = this.S3, n = I ? I[0] : 0, laeuft = n > 3;
     if (this.fahrt) { const f = this.fahrt; f.t = Math.min(1, f.t + dt/.7); const q = f.t*f.t*(3 - 2*f.t); this.k.position.lerpVectors(f.p0, f.p, q); this.o.target.lerpVectors(f.z0, f.z, q); if (f.t >= 1) this.fahrt = null; this.neu = true; } this.o.update();
