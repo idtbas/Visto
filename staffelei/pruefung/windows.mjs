@@ -11,8 +11,7 @@ const daten = path.join(process.env.LOCALAPPDATA, "Staffelei");
 fs.mkdirSync(bilder, { recursive: true });
 const warte = ms => new Promise(r => setTimeout(r, ms));
 const pruefe = (was, ok, mehr = "") => { console.log((ok ? "ok      " : "FEHLER  ") + was + (mehr ? "  " + mehr : "")); if (!ok) process.exitCode = 1; };
-// Kleine Vorschau ins Protokoll, damit man das Fenster auch dort ansehen kann.
-const bildschirm = name => execFileSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.resolve(bilder, name)}.png'); $k=New-Object System.Drawing.Bitmap $i,768,([int](768*$b.Height/$b.Width)); $m=New-Object System.IO.MemoryStream; $k.Save($m,[System.Drawing.Imaging.ImageFormat]::Jpeg); 'VORSCHAU ${name} '+[Convert]::ToBase64String($m.ToArray())`], { stdio: ["ignore", "inherit", "inherit"] });
+const bildschirm = name => execFileSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.resolve(bilder, name)}.png')`]);
 
 function starte() {
   const p = spawn(exe, [], { env: { ...process.env, STAFFELEI_WEBVIEW: "--remote-debugging-port=9333" }, stdio: "ignore" });

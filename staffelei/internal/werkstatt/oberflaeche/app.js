@@ -177,7 +177,7 @@ function zeigeKnoepfe() {
   $("stopp").hidden = !malt && !(b?.maler ?? []).some(m => m.malt > 0);
   const leer = !$("text").value.trim();
   $("los").textContent = leer && b?.vorlage && !bemalt() && !malt ? "Nachmalen" : malt ? "Dazu sagen" : "Senden";
-  $("los").disabled = !(c.lage === "bereit" || malt) || (leer && !(b?.vorlage && !bemalt() && !malt) && !(anhang?.neu)) || (!b && !anhang);
+  $("los").disabled = !(c.lage === "bereit" || malt) || (leer && !(b?.vorlage && !bemalt() && !malt) && !(anhang?.neu)) || (leer && !b && !anhang);
   $("text").placeholder = !b ? "Bild hier einfügen und schreiben, was Claude damit machen soll" : !bemalt() ? (b.vorlage ? "Was soll Claude tun? Leer lassen heißt: 1:1 nachmalen" : "Was soll auf die Leinwand?")
     : "Was soll sich ändern? Zum Beispiel: Haare kupferrot, Hintergrund unscharf";
   if (b) {
@@ -243,6 +243,8 @@ addEventListener("anhang", zeigeAnhang);
 $("eingabe").onsubmit = async e => {
   e.preventDefault();
   if ($("los").disabled) return;
+  // Ohne Bild und ohne Leinwand: Claude malt frei nach der Beschreibung.
+  if (!stand().bild && !anhang?.neu && !(await rufe("/api/leer", { w: 1600, h: 1200 }))) return;
   const t = text.value.trim(), daten = { text: t, bereich: zustand.bereich, ebene: gewaehlt()?.name ?? "" };
   if (anhang?.neu) {
     if (!(await neuesBild(anhang.blob, anhang.name))) return;

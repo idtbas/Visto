@@ -21,7 +21,9 @@ jobs:
       - name: Bauen
         run: |
           go vet ./...
-          go build -trimpath -ldflags "-s -w -H windowsgui" -o Staffelei.exe .
+          $env:CGO_ENABLED = "0"
+          go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui" -o Staffelei.exe .
+          (Get-FileHash Staffelei.exe).Hash.ToLower()
       - uses: actions/upload-artifact@v4
         with:
           name: Staffelei

@@ -33,7 +33,7 @@ Werkzeuge für Claude: `status`, `ansehen`, `ebene_anlegen`, `malen`, `entwurf`,
 Bauen (auch unter Linux oder macOS):
 
 ```
-GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o Staffelei.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui" -o Staffelei.exe .
 go test ./...
 ```
 
