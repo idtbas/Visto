@@ -124,6 +124,7 @@ i.strich{width:1px;height:20px;background:var(--linie);margin:0 4px}
 #pin{position:absolute;right:16px;top:16px;margin:0;background:var(--weiss);padding:6px 6px 0;box-shadow:0 2px 3px #0004,0 6px 18px #0003;touch-action:none}
 #pin img{display:block;max-width:150px;max-height:150px;-webkit-user-drag:none}
 #pin figcaption{font:500 12.5px/22px var(--schmal);text-align:center;color:var(--matt)}
+#pin.klein img{max-width:78px;max-height:78px}
 #teiler{position:absolute;top:0;bottom:0;width:0;touch-action:none;cursor:ew-resize}
 #teiler::before{content:"";position:absolute;inset:0 -1px;background:var(--weiss);box-shadow:0 0 5px #0008}
 #teiler i{position:absolute;top:50%;left:-17px;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:var(--weiss);box-shadow:0 1px 6px #0007}

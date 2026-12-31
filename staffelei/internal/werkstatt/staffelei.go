@@ -74,8 +74,9 @@ type Staffelei struct {
 	sicherWecker   *time.Timer
 	sichern        sync.Mutex
 
-	claude *Runde
-	log    *log.Logger
+	claude   *Runde
+	log      *log.Logger
+	logDatei *os.File
 }
 
 type ereignis struct {
@@ -106,7 +107,8 @@ func Neu(daten, bilder string) *Staffelei {
 	}
 	os.MkdirAll(filepath.Join(daten, "Bilder"), 0o700)
 	if f, err := os.Create(filepath.Join(daten, "protokoll.txt")); err == nil {
-		s.log = log.New(f, "", log.LstdFlags)
+		s.logDatei = f
+		s.log.SetOutput(f)
 	}
 	if b, err := os.ReadFile(filepath.Join(daten, "einstellungen.json")); err == nil {
 		json.Unmarshal(b, &s.einst)
@@ -335,7 +337,7 @@ func beschreibeAufruf(name string, roh json.RawMessage) (string, string) {
 	case "malen":
 		var l []string
 		detail := 0
-		for _, q := range p.Auftraege {
+		for i, q := range p.Auftraege {
 			n := q.Ebene
 			if n == "" {
 				n = "alles"
@@ -346,8 +348,12 @@ func beschreibeAufruf(name string, roh json.RawMessage) (string, string) {
 			if !slices.Contains(l, n) {
 				l = append(l, n)
 			}
-			if p.Maler == "" {
+			switch {
+			case q.Maler == "" || p.Maler == q.Maler:
+			case p.Maler == "" && i == 0:
 				p.Maler = q.Maler
+			default: // mehrere Maler auf einmal: Die Leitung verteilt
+				p.Maler = "Claude"
 			}
 			detail = max(detail, q.Detail)
 		}

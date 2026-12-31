@@ -67,6 +67,10 @@ func (s *Staffelei) Ende() {
 	}
 	s.SichereJetzt()
 	os.Remove(filepath.Join(s.Daten, "laufzeit.json"))
+	if s.logDatei != nil {
+		s.log.SetOutput(io.Discard)
+		s.logDatei.Close()
+	}
 }
 
 func gleich(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }

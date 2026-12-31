@@ -30,7 +30,10 @@ export function setzeBild(stand) {
   original.hidden = true;
   vergleiche(false);
   $("pin").hidden = !b?.vorlage;
-  if (b?.vorlage) original.src = $("pin").firstElementChild.src = "/api/vorlage?" + sitzung;
+  if (b?.vorlage) {
+    original.src = $("pin").firstElementChild.src = "/api/vorlage?" + sitzung;
+    $("pin").firstElementChild.onload = () => sicht.passt && einpassen();
+  }
   einpassen();
   holer?.abort();
   weckLive?.();
@@ -211,8 +214,18 @@ export function einpassen() {
   if (!sicht.w) return;
   const f = flaeche(), l = 74, r = 40, o = 30, u = 78;
   sicht.s = Math.min((f.width - l - r) / sicht.w, (f.height - o - u) / sicht.h, 2);
-  sicht.x = l + (f.width - l - r - sicht.w * sicht.s) / 2;
-  sicht.y = o + (f.height - o - u - sicht.h * sicht.s) / 2;
+  const b = sicht.w * sicht.s, h = sicht.h * sicht.s;
+  sicht.x = l + (f.width - l - r - b) / 2;
+  sicht.y = o + (f.height - o - u - h) / 2;
+  // Das angepinnte Foto soll das Bild nicht verdecken: erst ausweichen, dann
+  // kleiner werden.
+  const pin = $("pin");
+  pin.classList.remove("klein");
+  if (!pin.hidden) {
+    const frei = f.width - 32 - (pin.offsetWidth || 162);
+    if (sicht.y < 200 && sicht.x + b > frei) sicht.x = Math.max(l, frei - b);
+    pin.classList.toggle("klein", sicht.y < 200 && sicht.x + b > frei + 4);
+  }
   sicht.passt = true;
   lege();
 }
