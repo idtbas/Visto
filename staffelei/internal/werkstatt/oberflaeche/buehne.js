@@ -212,7 +212,7 @@ export function lege() {
 }
 export function einpassen() {
   if (!sicht.w) return;
-  const f = flaeche(), l = 74, r = 40, o = 30, u = 78;
+  const f = flaeche(), karte = getComputedStyle($("ebenen")).position === "fixed", l = 74, r = karte ? 16 : 40, o = karte ? 72 : 30, u = 78;
   sicht.s = Math.min((f.width - l - r) / sicht.w, (f.height - o - u) / sicht.h, 2);
   const b = sicht.w * sicht.s, h = sicht.h * sicht.s;
   sicht.x = l + (f.width - l - r - b) / 2;
@@ -223,8 +223,8 @@ export function einpassen() {
   pin.classList.remove("klein");
   if (!pin.hidden) {
     const frei = f.width - 32 - (pin.offsetWidth || 162);
-    if (sicht.y < 200 && sicht.x + b > frei) sicht.x = Math.max(l, frei - b);
-    pin.classList.toggle("klein", sicht.y < 200 && sicht.x + b > frei + 4);
+    if (sicht.y < 240 && sicht.x + b > frei) sicht.x = Math.max(l, frei - b);
+    pin.classList.toggle("klein", sicht.y < 240 && sicht.x + b > frei + 4);
   }
   sicht.passt = true;
   lege();

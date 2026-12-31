@@ -313,7 +313,7 @@ function zeigeEbenen(b) {
     const v = zuletztBild.get(e.id);
     if (v?.marke !== marke && Date.now() - (v?.t ?? 0) > 900) {
       zuletztBild.set(e.id, { marke, t: Date.now() });
-      k.querySelector("img").src = `/api/ebene/${e.id}?seite=88&m=${encodeURIComponent(marke)}`;
+      k.querySelector("img").src = `/api/ebene/${e.id}?seite=88${e.art === "frei" ? "&sicht" : ""}&m=${encodeURIComponent(marke)}`;
     }
     const soll = vorher ? vorher.nextSibling : l.firstChild;
     if (soll !== k) l.insertBefore(k, soll);
@@ -362,6 +362,7 @@ const zurueck = n => rufe("/api/zurueck", { n });
 $("zurueck").onclick = () => zurueck(1);
 $("vor").onclick = () => zurueck(-1);
 $("tempo").onchange = e => rufe("/api/einstellungen", { tempo: 10 ** +e.target.value });
+$("ebenenAuf").onclick = () => $("ebenenAuf").setAttribute("aria-expanded", $("ebenen").classList.toggle("offen"));
 $("sichern").onclick = async () => {
   const a = await rufe("/api/exportieren");
   if (a) melde("Gesichert: " + a.pfad.split(/[\\/]/).pop(), { knopf: "Ordner öffnen", tu: () => rufe("/api/ordner") });

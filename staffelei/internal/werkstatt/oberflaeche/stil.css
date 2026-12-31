@@ -192,6 +192,15 @@ dialog p{margin:0 0 10px;color:var(--matt)}
 #meldungen button:hover{background:#ffffff22}
 #fallen{position:fixed;inset:0;background:#1b1c1cb8;z-index:8;display:grid;place-items:center;pointer-events:none}
 #fallen span{background:var(--weiss);padding:40px 60px;font:600 28px/1 var(--schmal);box-shadow:0 20px 60px #0008}
-@media (max-width:1240px){#ebenen{width:228px}body{grid-template-columns:316px minmax(0,1fr) auto}#tempoFeld{display:none}}
-@media (max-width:980px){#ebenen{display:none}#leiste .strich,#raffer{display:none}}
+@media (max-width:1240px){#leiste .strich:has(+#tempoFeld){display:none}#ebenen{width:228px}body{grid-template-columns:316px minmax(0,1fr) auto}#tempoFeld{display:none}}
+#ebenenAuf{display:none}
+@media (max-width:1100px){
+  body{grid-template-columns:300px minmax(0,1fr)}
+  #ebenen{position:fixed;right:12px;top:12px;width:272px;max-height:calc(100% - 96px);border-radius:10px;box-shadow:0 2px 3px #0004,0 6px 18px #0003;z-index:3}
+  #ebenen>header{padding:8px}
+  #ebenen:not(.offen)>:not(header){display:none}
+  #ebenenAuf{display:grid}
+  #pin{top:74px;right:12px}
+}
+@media (max-width:860px){#leiste .strich,#raffer{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

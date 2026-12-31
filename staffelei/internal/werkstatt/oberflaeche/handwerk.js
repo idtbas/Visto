@@ -86,9 +86,23 @@ function vereinfache(p, max) { // gleichmäßig ausdünnen
 const runde = p => p.map(([x, y]) => [Math.round(x), Math.round(y)]);
 
 // ---- Bewegen: Rahmen mit Griffen ----
+// Der Rahmen liegt eng um das, was auf der Ebene zu sehen ist. Der Server
+// dreht und skaliert um dieselbe Mitte.
+let teil = null;
+async function holeTeil(e, marke) {
+  teil = { marke };
+  const a = await fetch(`/api/ebene/${e.id}?seite=700&sicht&t=${Date.now()}`);
+  if (!a.ok) return;
+  const [x, y, b, h] = a.headers.get("X-Rahmen").split(",").map(Number), bild = await createImageBitmap(await a.blob());
+  if (teil.marke === marke) teil = { marke, x, y, w: b, h, bild };
+}
 function rahmen() {
-  const e = gewaehlt();
-  if (!e) return null;
+  const g = gewaehlt();
+  if (!g) return null;
+  const marke = [g.id, g.striche, g.x, g.y, g.w, g.h, zustand.stand.bild.verlauf?.length, zustand.stand.bild.stelle].join();
+  if (teil?.marke !== marke && !zug) holeTeil(g, marke);
+  if (!teil?.bild) return null;
+  const e = { ...teil, id: g.id };
   const l = lage ?? { dx: 0, dy: 0, faktor: 1, grad: 0 };
   const mx = e.x + e.w / 2 + l.dx, my = e.y + e.h / 2 + l.dy, a = (l.grad * Math.PI) / 180;
   const ecke = (u, v) => {
@@ -98,7 +112,6 @@ function rahmen() {
   const oben = ecke(0, -1), n = 30;
   return { e, a, m: [sicht.x + mx * sicht.s, sicht.y + my * sicht.s], ecken: [ecke(-1, -1), ecke(1, -1), ecke(1, 1), ecke(-1, 1)], dreh: [oben[0] + Math.sin(a) * n, oben[1] - Math.cos(a) * n], oben };
 }
-let probe = null; // Bild der Ebene für die Vorschau
 
 // ---- Zeiger ----
 const ort = e => { const f = buehne.getBoundingClientRect(); return [e.clientX - f.left, e.clientY - f.top]; };
@@ -145,8 +158,6 @@ drueber.onpointerdown = async e => {
       const wie = nah(r.dreh) ? "drehen" : r.ecken.some(nah) ? "groesse" : "schieben";
       lage = { dx: 0, dy: 0, faktor: 1, grad: 0 };
       zug = { art: "bewegen", wie, start: p, m: r.m };
-      probe = new Image();
-      probe.src = `/api/ebene/${r.e.id}?seite=700&t=${Date.now()}`;
     }
   }
 };
@@ -263,13 +274,13 @@ zeichner.push((k, jetzt) => {
   if (w.art === "bewegen") {
     const r = rahmen();
     if (r) {
-      if (lage && probe?.complete && probe.naturalWidth) {
+      if (lage) {
         const g = r.e, f = lage.faktor * sicht.s;
         k.save();
         k.translate(...r.m);
         k.rotate(r.a);
         k.globalAlpha = 0.75;
-        k.drawImage(probe, (-g.w * f) / 2, (-g.h * f) / 2, g.w * f, g.h * f);
+        k.drawImage(r.e.bild, (-g.w * f) / 2, (-g.h * f) / 2, g.w * f, g.h * f);
         k.restore();
       }
       doppellinie(k, () => { k.beginPath(); r.ecken.forEach((p, i) => k[i ? "lineTo" : "moveTo"](...p)); k.closePath(); k.moveTo(...r.oben); k.lineTo(...r.dreh); });

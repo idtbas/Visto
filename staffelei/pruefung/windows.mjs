@@ -11,7 +11,8 @@ const daten = path.join(process.env.LOCALAPPDATA, "Staffelei");
 fs.mkdirSync(bilder, { recursive: true });
 const warte = ms => new Promise(r => setTimeout(r, ms));
 const pruefe = (was, ok, mehr = "") => { console.log((ok ? "ok      " : "FEHLER  ") + was + (mehr ? "  " + mehr : "")); if (!ok) process.exitCode = 1; };
-const bildschirm = name => execFileSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.resolve(bilder, name)}.png')`]);
+// Kleine Vorschau ins Protokoll, damit man das Fenster auch dort ansehen kann.
+const bildschirm = name => execFileSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${path.resolve(bilder, name)}.png'); $k=New-Object System.Drawing.Bitmap $i,768,([int](768*$b.Height/$b.Width)); $m=New-Object System.IO.MemoryStream; $k.Save($m,[System.Drawing.Imaging.ImageFormat]::Jpeg); 'VORSCHAU ${name} '+[Convert]::ToBase64String($m.ToArray())`], { stdio: ["ignore", "inherit", "inherit"] });
 
 function starte() {
   const p = spawn(exe, [], { env: { ...process.env, STAFFELEI_WEBVIEW: "--remote-debugging-port=9333" }, stdio: "ignore" });
@@ -93,9 +94,9 @@ pruefe("Gespräch vollständig", (await text(s, "#verlauf")).includes("Fertig ge
 
 await s.fill("#text", "HUT");
 await s.click("#los");
-await warte(400);
+await s.waitForFunction(() => document.querySelector("#liste").textContent.includes("Hut"));
 await s.waitForFunction(() => document.querySelector("#stopp").hidden);
-pruefe("Entwurf gerastert und gemalt", (await text(s, "#liste")).includes("Hut"));
+pruefe("Entwurf gerastert und gemalt", true);
 
 await s.click("#werkzeuge button[value=pinsel]");
 const f = await (await s.$("#halter")).boundingBox();
@@ -103,11 +104,11 @@ await s.mouse.move(f.x + f.width * 0.3, f.y + f.height * 0.8);
 await s.mouse.down();
 for (let i = 1; i < 20; i++) await s.mouse.move(f.x + f.width * (0.3 + i * 0.02), f.y + f.height * (0.8 + Math.sin(i / 3) * 0.03));
 await s.mouse.up();
-await s.waitForFunction(() => document.querySelector("#liste").innerText.includes("Meine Striche"));
+await s.waitForFunction(() => document.querySelector("#liste").textContent.includes("Meine Striche"));
 pruefe("eigener Pinsel malt", true);
 await warte(800);
 await s.keyboard.press("Control+z");
-await s.waitForFunction(() => !document.querySelector("#liste").innerText.includes("Meine Striche"));
+await s.waitForFunction(() => !document.querySelector("#liste").textContent.includes("Meine Striche"));
 pruefe("Strg+Z nimmt es zurück", true);
 
 await s.click("#sichern");

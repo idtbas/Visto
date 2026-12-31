@@ -164,8 +164,9 @@ func (s *Staffelei) wege() http.Handler {
 		id, _ := strconv.Atoi(r.PathValue("id"))
 		seite, _ := strconv.Atoi(r.URL.Query().Get("seite"))
 		if a != nil {
-			if im := a.Miniatur(id, min(max(seite, 48), 900)); im != nil {
+			if im, o := a.Miniatur(id, min(max(seite, 48), 900), r.URL.Query().Has("sicht")); im != nil {
 				w.Header().Set("Content-Type", "image/png")
+				w.Header().Set("X-Rahmen", fmt.Sprintf("%d,%d,%d,%d", o.X0, o.Y0, o.X1-o.X0, o.Y1-o.Y0))
 				png.Encode(w, im)
 				return
 			}

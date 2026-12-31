@@ -308,9 +308,10 @@ func (a *Atelier) Farbe(x, y int) (vorlage, bild [3]uint8, ok bool) {
 	return vorlage, mittel(a.Zusammen(r, nil)), true
 }
 
-// Miniatur zeigt eine Ebene klein und durchsichtig, zugeschnitten auf ihren
-// bemalten Bereich.
-func (a *Atelier) Miniatur(id, seite int) image.Image {
+// Miniatur zeigt eine Ebene klein und durchsichtig. Mit sicht wird sie auf den
+// Teil zugeschnitten, auf dem etwas gemalt ist; o ist die Lage des gezeigten
+// Teils auf der Leinwand.
+func (a *Atelier) Miniatur(id, seite int, sicht bool) (_ image.Image, o pinsel.Rahmen) {
 	a.mu.RLock()
 	i := slices.IndexFunc(a.Ebenen, func(e *Ebene) bool { return e.ID == id })
 	var e *Ebene
@@ -319,12 +320,17 @@ func (a *Atelier) Miniatur(id, seite int) image.Image {
 	}
 	a.mu.RUnlock()
 	if e == nil {
-		return nil
+		return nil, o
 	}
 	e.sperre.sperren(alles)
 	defer e.sperre.freigeben(alles)
-	s := max(1, float64(max(e.W, e.H))/float64(seite))
-	w, h := max(1, int(float64(e.W)/s)), max(1, int(float64(e.H)/s))
+	o = e.rahmen()
+	if sicht {
+		o = e.sichtRahmen().Schnitt(o)
+	}
+	x0, y0, bw, bh := o.X0-e.X, o.Y0-e.Y, o.X1-o.X0, o.Y1-o.Y0
+	s := max(1, float64(max(bw, bh))/float64(seite))
+	w, h := max(1, int(float64(bw)/s)), max(1, int(float64(bh)/s))
 	im := image.NewNRGBA(image.Rect(0, 0, w, h))
 	n := max(1, int(s/3))
 	for y := 0; y < h; y++ {
@@ -333,7 +339,7 @@ func (a *Atelier) Miniatur(id, seite int) image.Image {
 			var k float32
 			for v := 0; v < 3; v++ {
 				for u := 0; u < 3; u++ {
-					px, py := min(int(float64(x)*s)+u*n, e.W-1), min(int(float64(y)*s)+v*n, e.H-1)
+					px, py := min(x0+int(float64(x)*s)+u*n, e.W-1), min(y0+int(float64(y)*s)+v*n, e.H-1)
 					q := e.buf[(py*e.W+px)*4:]
 					m := float32(1)
 					if e.Maske != nil {
@@ -350,7 +356,7 @@ func (a *Atelier) Miniatur(id, seite int) image.Image {
 			}
 		}
 	}
-	return im
+	return im, o
 }
 
 // SetzeTitel benennt das Bild um.
