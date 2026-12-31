@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Staffelei</title>
+<link rel="icon" href="symbol.svg">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<aside id="gespraech" aria-label="Gespräch mit Claude">
+  <header>
+    <h1>Staffelei</h1>
+    <button class="zeichen" id="knopfNeu" title="Neues Bild (Strg+N)" aria-label="Neues Bild"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+    <button class="zeichen" id="knopfGalerie" title="Deine Bilder" aria-label="Deine Bilder"><svg viewBox="0 0 20 20"><path d="M3.5 5.5h13v11h-13zM6.5 3h7M6 13.5l3-3.5 2.3 2.5 1.5-1.5 2 2.5"/></svg></button>
+    <button class="zeichen" id="knopfEinst" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 20 20"><path d="M3 6h6M13 6h4M3 14h3M10 14h7"/><circle cx="11" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg></button>
+  </header>
+  <div id="verbindung" role="status"></div>
+  <ol id="verlauf" aria-live="polite"></ol>
+  <div id="team"></div>
+  <form id="eingabe">
+    <div id="anhang"></div>
+    <textarea id="text" rows="3" maxlength="20000" placeholder="Bild hier einfügen und schreiben, was Claude damit machen soll" aria-label="Nachricht an Claude"></textarea>
+    <div id="palette">
+      <div id="tupfer" role="slider" tabindex="0" aria-label="Zahl der Maler" aria-valuemin="1" aria-valuemax="16"></div>
+      <span id="malerzahl"></span>
+    </div>
+    <div class="reihe">
+      <button type="button" class="zeichen" id="knopfBild" title="Bild auswählen" aria-label="Bild auswählen"><svg viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zM3 13l4-4 3 3 2-2 5 4.5"/><circle cx="13" cy="8" r="1.2"/></svg></button>
+      <span class="luft"></span>
+      <button type="button" id="stopp" hidden>Anhalten</button>
+      <button type="submit" class="voll" id="los">Nachmalen</button>
+    </div>
+    <input type="file" id="datei" accept="image/*" hidden>
+  </form>
+</aside>
+
+<main id="buehne">
+  <div id="halter"><canvas id="bild"></canvas><img id="original" alt="Vorlage" draggable="false" hidden></div>
+  <canvas id="drueber"></canvas>
+  <div id="teiler" hidden role="slider" tabindex="0" aria-label="Vergleich zwischen Vorlage und Bild" aria-valuemin="0" aria-valuemax="100"><i></i><b>Vorlage</b><b>Gemalt</b></div>
+
+  <section id="leer">
+    <div class="blatt" id="ablage">
+      <p class="gross">Leg ein Bild auf die Staffelei</p>
+      <p>Hierher ziehen, mit Strg+V einfügen oder aussuchen. Claude malt es dann Strich für Strich nach, und du schaust zu.</p>
+      <div class="reihe">
+        <button class="voll" id="leerBild">Bild aussuchen</button>
+        <button id="leerLeinwand">Leere Leinwand</button>
+      </div>
+    </div>
+    <div id="zuletzt"></div>
+  </section>
+
+  <nav id="werkzeuge" aria-label="Werkzeuge" hidden></nav>
+  <div id="optionen" hidden></div>
+  <figure id="pin" hidden title="Gedrückt halten: Vorlage ganz zeigen"><img alt="Vorlage"><figcaption>Vorlage</figcaption></figure>
+
+  <footer id="leiste" hidden>
+    <button class="zeichen" id="zurueck" aria-label="Rückgängig"><svg viewBox="0 0 20 20"><path d="M7 4 3.5 7.5 7 11M4 7.5h7.5a4 4 0 0 1 0 8H8"/></svg></button>
+    <button class="zeichen" id="vor" aria-label="Wiederholen"><svg viewBox="0 0 20 20"><path d="m13 4 3.5 3.5L13 11M16 7.5H8.5a4 4 0 0 0 0 8H12"/></svg></button>
+    <i class="strich"></i>
+    <button class="zeichen" id="kleiner" title="Verkleinern (−)" aria-label="Verkleinern"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+    <button id="zoom" title="Einpassen (0)">100 %</button>
+    <button class="zeichen" id="groesser" title="Vergrößern (+)" aria-label="Vergrößern"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+    <i class="strich"></i>
+    <button id="vergleich" aria-pressed="false">Vergleichen</button>
+    <button id="raffer">Zeitraffer</button>
+    <i class="strich"></i>
+    <label id="tempoFeld" title="Wie schnell die Pinsel zu sehen sind. Claude malt im Hintergrund immer mit vollem Tempo.">Tempo <input type="range" id="tempo" min="-1.6" max="1.6" step="0.1"></label>
+    <span id="offen" role="status"></span>
+  </footer>
+</main>
+
+<aside id="ebenen" aria-label="Ebenen" hidden>
+  <header><input id="titel" aria-label="Titel des Bildes" maxlength="60" spellcheck="false"><button class="voll" id="sichern" title="Als PNG in deinen Bilderordner">Sichern</button></header>
+  <ul id="liste"></ul>
+  <section id="auswahl" hidden></section>
+</aside>
+
+<dialog id="dialog"></dialog>
+<div id="meldungen" role="alert"></div>
+<div id="fallen" hidden><span>Bild loslassen</span></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
