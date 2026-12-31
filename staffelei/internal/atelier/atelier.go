@@ -304,13 +304,12 @@ func (a *Atelier) NeuerEntwurf(name string, bild *image.NRGBA, x, y int, maler s
 			su[3] += float64(p[3])
 		}
 	}
-	for k := 0; k < 3; k++ {
-		e.Grund[k] = uint8(su[k] / su[3])
-	}
-	e.Grund[3] = 255
 	// Durchsichtige Stellen haben keine Farbe: Farbe vom Rand nach außen ziehen
-	zieheFarbe(e.Ziel, e.Maske, e.W, e.H, e.Grund)
+	zieheFarbe(e.Ziel, e.Maske, e.W, e.H)
+	// Auch der Grundton kommt mit dem Pinsel auf die Ebene.
+	e.Striche = grundierung(e.W, e.H, [3]float32{float32(su[0] / su[3] / 255), float32(su[1] / su[3] / 255), float32(su[2] / su[3] / 255)}, a.MalerNr(maler))
 	e.buf = neuerPuffer(e.W, e.H, e.Grund)
+	maleAlle(e.buf, e.W, e.H, e.Striche)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if alt, err := a.finde(name); err == nil {
@@ -339,13 +338,30 @@ func (a *Atelier) NeuerEntwurf(name string, bild *image.NRGBA, x, y int, maler s
 	return e, nil
 }
 
+// grundierung bedeckt eine Fläche lückenlos mit breiten, deckenden Bahnen.
+func grundierung(w, h int, farbe [3]float32, maler uint8) []pinsel.Strich {
+	r := min(max(float32(min(w, h))/8, 4), 60)
+	bahnen := int(float32(h)/(1.4*r)) + 1
+	st := make([]pinsel.Strich, bahnen)
+	for i := range st {
+		y := (float32(i) + 0.5) * float32(h) / float32(bahnen)
+		f := pinsel.Form{N: 2, R0: r, R1: r, Deck: 1}
+		f.P[0], f.P[1] = [2]float32{0, y}, [2]float32{float32(w), y}
+		if i%2 == 1 { // hin und her
+			f.P[0], f.P[1] = f.P[1], f.P[0]
+		}
+		st[i] = pinsel.Neu(&f, farbe, farbe, maler)
+	}
+	return st
+}
+
 func (e *Ebene) stilllegen() {
 	e.mu.Lock()
 	e.weg = true
 	e.mu.Unlock()
 }
 
-func zieheFarbe(ziel, maske []uint8, w, h int, grund [4]uint8) {
+func zieheFarbe(ziel, maske []uint8, w, h int) {
 	da := make([]bool, w*h)
 	var rand []int
 	for i := range da {
@@ -380,7 +396,7 @@ func (a *Atelier) verdeckt(e *Ebene) []bool {
 		return v
 	}
 	for _, o := range a.Ebenen[i+1:] {
-		if !o.Sichtbar || o.Deckkraft < 1 || o.Maske == nil || o.Grund[3] == 0 {
+		if !o.Sichtbar || o.Deckkraft < 1 || o.Maske == nil || o.Art == ArtFrei {
 			continue
 		}
 		s := o.rahmen().Schnitt(e.rahmen())

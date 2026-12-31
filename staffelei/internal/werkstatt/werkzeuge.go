@@ -498,11 +498,12 @@ func (s *Staffelei) wEntwurf(ctx context.Context, roh json.RawMessage) ([]Teil, 
 	if p.Detail == 0 {
 		p.Detail = 8
 	}
+	grund := len(e.Striche)
 	r, err := a.Male(e, nil, p.Detail, p.Maler, "", func() bool { return ctx.Err() != nil })
 	if err != nil {
 		return nil, err
 	}
-	return s.mitAnsicht(a, pinsel.Rahmen{X0: e.X, Y0: e.Y, X1: e.X + e.W, Y1: e.Y + e.H}, "„%s“ gemalt: %d Striche", e.Name, r.Striche)
+	return s.mitAnsicht(a, pinsel.Rahmen{X0: e.X, Y0: e.Y, X1: e.X + e.W, Y1: e.Y + e.H}, "„%s“ gemalt: %d Striche", e.Name, grund+r.Striche)
 }
 
 // mitAnsicht hängt eine Ansicht der Umgebung an die Antwort.

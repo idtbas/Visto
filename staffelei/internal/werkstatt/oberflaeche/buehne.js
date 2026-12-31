@@ -323,7 +323,11 @@ export async function zeitraffer(sekunden, alsVideo) {
 export async function rastere({ id, svg, w, h }) {
   const antwort = `/api/raster/${id}?w=${w}&h=${h}`;
   try {
-    const d = new DOMParser().parseFromString(svg.slice(svg.indexOf("<svg")), "image/svg+xml");
+    svg = svg.slice(svg.indexOf("<svg"));
+    const kopf = svg.slice(0, svg.indexOf(">"));
+    if (!/\sxmlns=/.test(kopf)) svg = svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+    if (/xlink:/.test(svg) && !/xmlns:xlink=/.test(kopf)) svg = svg.replace("<svg", '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+    const d = new DOMParser().parseFromString(svg, "image/svg+xml");
     const f = d.querySelector("parsererror");
     if (f) throw new Error("Das SVG ist fehlerhaft: " + f.textContent.replace(/\s+/g, " ").slice(0, 240));
     const s = d.documentElement;
