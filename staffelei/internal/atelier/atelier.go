@@ -249,7 +249,7 @@ func (a *Atelier) vorlageF() []float32 {
 }
 
 // NeueFreie legt eine durchsichtige Ebene für freie Striche an.
-func (a *Atelier) NeueFreie(name, maler string) (*Ebene, error) {
+func (a *Atelier) NeueFreie(name string) (*Ebene, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if e, err := a.finde(name); err == nil {
@@ -261,7 +261,8 @@ func (a *Atelier) NeueFreie(name, maler string) (*Ebene, error) {
 	}
 	e.buf = neuerPuffer(e.W, e.H, e.Grund)
 	a.fuegeEin(e, -1)
-	a.merkeOhneSperre("Freie Ebene „"+e.Name+"“", maler)
+	// Kein eigener Schritt im Verlauf: Gleich folgen die ersten Striche, und
+	// beides wird zusammen zurückgenommen.
 	go a.melde()
 	return e, nil
 }

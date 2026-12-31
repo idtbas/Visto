@@ -532,7 +532,7 @@ func (s *Staffelei) wStriche(_ context.Context, roh json.RawMessage) ([]Teil, er
 	if err != nil {
 		return nil, err
 	}
-	e, err := a.NeueFreie(p.Ebene, p.Maler) // gibt eine vorhandene Ebene zurück
+	e, err := a.NeueFreie(p.Ebene) // gibt eine vorhandene Ebene zurück
 	if err != nil {
 		return nil, err
 	}

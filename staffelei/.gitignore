@@ -1,2 +1,4 @@
 *.exe
 /staffelei
+/bilder
+node_modules

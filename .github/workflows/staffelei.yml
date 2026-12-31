@@ -1,0 +1,49 @@
+name: Staffelei
+on:
+  push:
+    paths: ["staffelei/**", ".github/workflows/staffelei.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: staffelei
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: staffelei/go.mod
+          cache-dependency-path: staffelei/go.sum
+      - name: Bauen
+        run: |
+          go vet ./...
+          go build -trimpath -ldflags "-s -w -H windowsgui" -o Staffelei.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Staffelei
+          path: staffelei/Staffelei.exe
+      - name: Tests
+        run: go test ./...
+      - name: Fertige App im Fenster prüfen
+        run: |
+          mkdir "$env:USERPROFILE\.local\bin", "$env:APPDATA\Claude" -Force | Out-Null
+          go build -o "$env:USERPROFILE\.local\bin\claude.exe" ./internal/werkstatt/testdata/claude
+          cd pruefung
+          npm install --no-save --no-package-lock playwright-core
+          node windows.mjs ..\Staffelei.exe ..\bilder
+      - name: Mit dem echten Claude Code prüfen
+        if: always()
+        run: |
+          Remove-Item "$env:USERPROFILE\.local\bin\claude.exe" -ErrorAction SilentlyContinue
+          irm https://claude.ai/install.ps1 | iex
+          cd pruefung
+          node windows.mjs ..\Staffelei.exe ..\bilder echt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bilder
+          path: staffelei/bilder
